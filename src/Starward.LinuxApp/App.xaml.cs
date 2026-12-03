@@ -4,16 +4,19 @@ namespace Starward.LinuxApp;
 
 public partial class App : Application
 {
-    private Window? _window;
+    public static App? Current { get; private set; }
+
+    public Window? MainWindow { get; private set; }
 
     public App()
     {
+        Current = this;
         InitializeComponent();
     }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        _window = new MainWindow();
-        _window.Activate();
+        MainWindow = new MainWindow();
+        MainWindow.Activate();
     }
 }
