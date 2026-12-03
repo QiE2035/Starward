@@ -1,7 +1,9 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<TargetFramework>net11.0-windows</TargetFramework>
+		<TargetFramework>net11.0</TargetFramework>
+		<!-- Windows APIs are guarded at runtime; the library must build on Linux for the port. -->
+		<NoWarn>$(NoWarn);CA1416</NoWarn>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
