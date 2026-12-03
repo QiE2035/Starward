@@ -84,3 +84,24 @@ dotnet build src/Starward/Starward.csproj -c Debug -f net11.0-desktop
 | UXAML | `CanvasSwapChainPanel`、`Invalid identifier character` 20 | 页面排除/改写；XAML 命名需避开 Uno 保留字 |
 
 结论：整体转换不能"一次性全绿"，必须像常规 Linux 移植那样先排除未迁移功能（截图捕获、Codec、Overlay、Widget、手柄、Win2D 背景/图表），让外壳与三条主流程先跑起来，再按里程碑恢复。**建议的第一批 `<Page Remove>` / `<Compile Remove>`**：`Features/Codec/**`、`Features/Screenshot`（捕获与转码部分）、`Features/Widget/**`、`Features/GamepadControl/**`、`Features/Overlay/**`、`Features/Background/AppBackground*`、`Studio/`、`Update/UpdateWindow` 以及使用 `CanvasSwapChainPanel` 的页面。
+
+## 第三轮：真实页面在 Uno 下编译（2026-12-03）
+
+新增 `src/Starward.XamlProbe`（Uno.Sdk 7.0.22 / net11.0-desktop / Library），以 `Link` 方式直接编译仓库里的**原始 XAML 与 code-behind**（不复制、不改动上游文件）：
+
+| 文件 | 行数 | 结果 |
+|---|---|---|
+| `src/Starward/Features/Setting/SettingPage.xaml` | 108 | 编译通过 |
+| `src/Starward/Features/Setting/AboutSetting.xaml` | 170 | 编译通过 |
+| `src/Starward/Features/ViewHost/BlankPage.xaml` | 20 | 编译通过 |
+| `src/Starward/Features/ViewHost/MainWindowCloseDialog.xaml` | 30 | 编译通过 |
+
+覆盖到的 Uno 能力：`PageBase` 继承、`NavigationView` 完整用法（`PaneHeader`/`MenuItems`/`ItemInvoked`/自定义 Resources）、`Frame.Navigate(typeof)`、`x:DefaultBindMode`、静态 `x:Bind`（`Lang.*`、`AppConfig.AppVersion`）、`IAsyncRelayCommand.IsRunning`、`ContentDialog` + `RadioButtons`、`EnumItemsSource<T>` 生成器、`FontIcon` 的 `ThemeResource` 字体、`Starward.Assets` 内容包。
+
+为隔离依赖，探针内提供了最小桩（`Stubs.cs`）：
+
+- `AppConfig`：`GetLogger<T>`、`AppVersion`、`EnablePreviewRelease`、`GetService<T>`；
+- 9 个设置子页面的空类（`SettingPage` 只做 `typeof()` 导航）；
+- `UpdateService.GetLatestVersionAsync`、`UpdateWindow.NewVersion`。
+
+**结论**：XAML 层对 Uno 7 没有结构性障碍；剩余工作是逐页补齐真实服务与 Windows API 替代，而不是改 XAML 写法。下一批目标：`GameLauncherPage`、`GachaLogPage`（依赖 GameInstall/Gacha 服务，需要先移植服务层）。
