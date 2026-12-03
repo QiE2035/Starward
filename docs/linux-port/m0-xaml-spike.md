@@ -70,3 +70,17 @@ dotnet build src/Starward/Starward.csproj -c Debug -f net11.0-desktop
 - 已实现 `src/Starward.Compat/ImageEx/ImageEx.cs`：沿用 `Scighost.WinUI.ImageEx` 命名空间与控制面（`Source`/`PlaceholderSource`/`Stretch`/`PlaceholderStretch`/`NineGrid`/`CornerRadius`、`ImageExOpened`/`ImageExFailed`、`ProvideCachedResourceAsync`），并带 `Themes/Generic.xaml` 默认模板；`dotnet build src/Starward.Compat` 通过。
 - `CommunityToolkit.WinUI.Controls.Primitives` / `.Helpers` / `.Behaviors` / `.Animations` 8.2.251219 均含 **`lib/net9.0/` 平台中立程序集**（同一包还有 `net9.0-windows10.0.x` 等）；Uno 转换时应保留这些包并让 NuGet 选中 `net9.0`，而不是删除后自行重写 `WrapPanel`/`VisualExtensions`。
 - `Image.NineGrid` 在 Uno 中未实现（`Uno0001`），模板里不再绑定它；控件仍保留该属性以兼容 XAML。
+
+## 第二轮转换探测（保留 CommunityToolkit `net9.0` + `Starward.Compat`）
+
+在上一轮基础上保留 `CommunityToolkit.WinUI.*` 包、引用 `Starward.Compat`，仍暂时去掉 `Starward.GameInstall`。错误从"控制/行为缺失"变成"Windows API 与独占功能缺失"，按类别统计（去重前）：
+
+| 类别 | 代表错误 | 处理方向 |
+| --- | --- | --- |
+| Win2D / ComputeSharp | `CanvasBitmap` 76、`CanvasDevice` 62、`CanvasEffectGraph` 20、`ID2D1PixelShader` 12、`D2DInput*` 系列 | 引用 `Uno.WinUI.Graphics2DSK`；effect/shader 文件排除或改写 |
+| Vanara P/Invoke | `Vanara` 68、`HWND` 12、`Kernel32` 8、`User32` 30、`Win32Error` 8 | 平台层用 libc P/Invoke 重写，或在页面层排除 |
+| 已移除项目引用 | `Starward.GameInstall` 72、`Starward.Codec` 60、`GameInstallProgressDTO` 等 | `GameInstall` 改 `net11.0`；Codec 功能排除到 M5 |
+| GameInput / 手柄 | `GameInputGamepadButtons` 16、`GameInputGamepadState` 8、`VirtualKeyCode` 14 | M4/M6 再迁移，先排除 |
+| UXAML | `CanvasSwapChainPanel`、`Invalid identifier character` 20 | 页面排除/改写；XAML 命名需避开 Uno 保留字 |
+
+结论：整体转换不能"一次性全绿"，必须像常规 Linux 移植那样先排除未迁移功能（截图捕获、Codec、Overlay、Widget、手柄、Win2D 背景/图表），让外壳与三条主流程先跑起来，再按里程碑恢复。**建议的第一批 `<Page Remove>` / `<Compile Remove>`**：`Features/Codec/**`、`Features/Screenshot`（捕获与转码部分）、`Features/Widget/**`、`Features/GamepadControl/**`、`Features/Overlay/**`、`Features/Background/AppBackground*`、`Studio/`、`Update/UpdateWindow` 以及使用 `CanvasSwapChainPanel` 的页面。
