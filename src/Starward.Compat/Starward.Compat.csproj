@@ -1,0 +1,12 @@
+<Project Sdk="Uno.Sdk">
+	<PropertyGroup>
+		<TargetFramework>net11.0-desktop</TargetFramework>
+		<LangVersion>preview</LangVersion>
+		<RootNamespace>Starward.Compat</RootNamespace>
+		<AssemblyName>Starward.Compat</AssemblyName>
+		<Nullable>enable</Nullable>
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+		<UnoFeatures>Skia;Toolkit</UnoFeatures>
+		<EnableDefaultXamlItems>true</EnableDefaultXamlItems>
+	</PropertyGroup>
+</Project>

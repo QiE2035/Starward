@@ -9,6 +9,7 @@
     <File Path=".editorconfig" />
   </Folder>
   <Project Path="src/Starward.Core/Starward.Core.csproj" />
+  <Project Path="src/Starward.Compat/Starward.Compat.csproj" />
   <Project Path="src/Starward.GameInstall/Starward.GameInstall.csproj" />
   <Project Path="src/Starward.Language/Starward.Language.csproj" />
   <Project Path="src/Starward.Linux/Starward.Linux.csproj" />

@@ -64,3 +64,9 @@
 ```bash
 dotnet build src/Starward/Starward.csproj -c Debug -f net11.0-desktop
 ```
+
+## 后续进展（同日）
+
+- 已实现 `src/Starward.Compat/ImageEx/ImageEx.cs`：沿用 `Scighost.WinUI.ImageEx` 命名空间与控制面（`Source`/`PlaceholderSource`/`Stretch`/`PlaceholderStretch`/`NineGrid`/`CornerRadius`、`ImageExOpened`/`ImageExFailed`、`ProvideCachedResourceAsync`），并带 `Themes/Generic.xaml` 默认模板；`dotnet build src/Starward.Compat` 通过。
+- `CommunityToolkit.WinUI.Controls.Primitives` / `.Helpers` / `.Behaviors` / `.Animations` 8.2.251219 均含 **`lib/net9.0/` 平台中立程序集**（同一包还有 `net9.0-windows10.0.x` 等）；Uno 转换时应保留这些包并让 NuGet 选中 `net9.0`，而不是删除后自行重写 `WrapPanel`/`VisualExtensions`。
+- `Image.NineGrid` 在 Uno 中未实现（`Uno0001`），模板里不再绑定它；控件仍保留该属性以兼容 XAML。
