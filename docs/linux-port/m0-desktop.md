@@ -26,3 +26,13 @@ second exit=0
 - Xvfb 下 10 秒后截图：视频画面**正确填充布局区域**（见 `m0-media.png`），与 Avalonia + LibVLC 的“独立小窗”不同。
 - libvlc 会先尝试 VAAPI 并打印 `vaInitialize`/`video output creation failed`，但随即回退软件渲染成功；真实会话有 GPU 时应走硬件解码。
 - 结论：背景视频可以用 MediaPlayerElement，无需 Win2D/VideoFrame 路径。
+
+## SNI 托盘（已通过注册与 Activate，菜单待 M1）
+
+- 实现：`src/Starward.Linux/Tray/StatusNotifierItemHost.cs`（低层 `Tmds.DBus.Protocol`，手写 Introspect / Properties.Get/GetAll/Set 与 Activate 等方法）+ `TrayService.cs`（注册 `org.kde.StatusNotifierItem-<pid>-1` 到 `org.kde.StatusNotifierWatcher`）。
+- 高层 `Tmds.DBus 0.21.2` 无法导出 `org.freedesktop.DBus.Properties`（GetAll 报 UnknownMethod），已改用低层协议。
+- 真实 Plasma 会话实测：
+  - `RegisteredStatusNotifierItems` 出现 `org.kde.StatusNotifierItem-596597-1/StatusNotifierItem`；
+  - `dbus-send … org.kde.StatusNotifierItem.Activate` 返回成功，窗口保持激活。
+- 未做：DBusMenu（右键菜单）、IconPixmap（当前只给 IconName，需随包安装图标）、SecondaryActivate 行为。
+- 测试：`tests/Starward.Tests/Tray/StatusNotifierItemHostTests.cs`（属性字典、服务名、Introspect XML、路径）。

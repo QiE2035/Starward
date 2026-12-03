@@ -13,4 +13,8 @@
     <ProjectReference Include="..\Starward.Core\Starward.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.95.2" />
+  </ItemGroup>
+
 </Project>
