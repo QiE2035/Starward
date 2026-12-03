@@ -1,3 +1,4 @@
+using System;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Starward.LinuxApp.Pages;
@@ -10,7 +11,13 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
         Nav.SelectedItem = Nav.MenuItems[0];
-        ContentFrame.Navigate(typeof(LauncherPage));
+        Type initial = Environment.GetEnvironmentVariable("STARWARD_PROBE") switch
+        {
+            "webview" => typeof(WebViewProbePage),
+            "media" => typeof(MediaProbePage),
+            _ => typeof(LauncherPage),
+        };
+        ContentFrame.Navigate(initial);
     }
 
     private void Nav_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)

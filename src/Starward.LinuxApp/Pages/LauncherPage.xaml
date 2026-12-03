@@ -9,5 +9,6 @@
         <Button Content="检测运行时" Click="OnDetectClick" />
         <TextBlock x:Name="StatusText" />
         <Button Content="WebView 探针" Click="OnWebViewProbeClick" />
+        <Button Content="媒体探针" Click="OnMediaProbeClick" />
     </StackPanel>
 </Page>

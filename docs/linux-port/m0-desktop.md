@@ -19,3 +19,10 @@ second exit=0
 - 运行后窗口列表出现 `Uno WebView <id>`，内容确实渲染（WebKitGTK 工作）。
 - 但嵌入尺寸不跟随布局：WebView 的 X11 子窗口保持约 **200×150**，布局区域 640×240 只显示左上角一块（见 `m0-webview.png`）。
 - 结论：WebView 可用于**固定尺寸的独立窗口**（登录/公告），不能依赖它填充布局；`WebResourceRequested` 在 Uno Linux 仍未实现，登录必须走 API 直连或外部浏览器。
+
+## MediaPlayerElement / libvlc（已通过）
+
+- 开启 `UnoFeatures=MediaPlayerElement`，`<MediaPlayerElement Source="file:///tmp/wvprobe/test.mp4" AutoPlay="True" />`。
+- Xvfb 下 10 秒后截图：视频画面**正确填充布局区域**（见 `m0-media.png`），与 Avalonia + LibVLC 的“独立小窗”不同。
+- libvlc 会先尝试 VAAPI 并打印 `vaInitialize`/`video output creation failed`，但随即回退软件渲染成功；真实会话有 GPU 时应走硬件解码。
+- 结论：背景视频可以用 MediaPlayerElement，无需 Win2D/VideoFrame 路径。

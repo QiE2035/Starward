@@ -21,4 +21,9 @@ public sealed partial class LauncherPage : Page
     {
         Frame?.Navigate(typeof(WebViewProbePage));
     }
+
+    private void OnMediaProbeClick(object sender, RoutedEventArgs e)
+    {
+        Frame?.Navigate(typeof(MediaProbePage));
+    }
 }
