@@ -1,0 +1,66 @@
+# M0 XAML 编译闸门实验记录
+
+日期：2026-12-03
+分支：`feat/linux-uno`
+
+## 目的
+
+验证已批准方案的核心假设：**在不依赖 Windows 的前提下，Uno 7 的 XAML 编译器能处理 Starward 的真实 XAML**，从而把"逐页迁移"限定为常规工作量，而不是不可逾越的障碍。
+
+## 方法
+
+在分支上临时把 `src/Starward/Starward.csproj` 改为：
+
+- `Sdk="Uno.Sdk/7.0.22"`
+- `TargetFramework=net11.0-desktop`
+- `UnoFeatures=Skia;Toolkit;Mvvm;MediaPlayerElement`
+- 移除 Windows 独占包（WindowsAppSDK、CsWinRT、Win2D、ComputeSharp、H.NotifyIcon、H.InputSimulator、Scighost.WinUI、Vanara.*、Starward.Codec/GameInput/Win2D）
+- 暂时去掉 `Starward.GameInstall` 项目引用（其 TFM 为 `net11.0-windows7.0`，NuGet 报 `NU1201`）
+- 执行 `dotnet build -f net11.0-desktop`
+
+实验后已用 `git checkout -- src/Starward/Starward.csproj` 还原，避免在闸门未通过前破坏 Windows 构建。
+
+## 结果
+
+**Uno 的 XAML 编译器在 Linux 上正常执行**（没有出现 WinUI 的 `XamlCompiler output file ... was not created` 崩溃），并给出可定位的具体错误：
+
+1. `UXAML0001: Unable to resolve ImageEx` / `The type {using:Scighost.WinUI.ImageEx}ImageEx could not be found`
+   影响 `AppBackground.xaml`、`AppBackgroundImageExStyle.xaml` 及所有继承其样式的页面；代码侧只有 `src/Starward/Controls/CachedImage.cs` 与 `src/Starward/Features/Screenshot/ImageViewWindow.xaml.cs` 使用 `Scighost.WinUI.ImageEx`。
+2. `UXAML0001: The type '{using:CommunityToolkit.WinUI.Controls}WrapPanel' could not be found`（ApocalypticShadowPage.xaml:308）
+   → 需要 `CommunityToolkit.WinUI.Controls.Primitives` 的 Uno 可用版本或本地 WrapPanel。
+3. `Property 'CommunityToolkit.WinUI.VisualExtensions.NormalizedCenterPoint' is not available`、`UIElementExtensions.ClipToBounds is not available`（BackgroundViewPage.xaml:160/163）
+   → 需要 Uno 兼容的附加属性实现或改用等价设置。
+4. `The type {using:Microsoft.Xaml.Interactivity}Interaction could not be found`
+   → 需要 `Microsoft.Xaml.Behaviors.WinUI.Managed`（或 Uno 兼容替代）。
+5. `AppBackgroundImageExStyle.xaml` 的 Style 在 ImageEx 缺失时无法解析 `Background`/`Foreground`/`IsTabStop`/`Template` 等属性（属 1 的连带错误）。
+
+## 结论
+
+- 闸门的核心不确定性已排除：**XAML 编译在 Linux 上可行**，迁移是"控制/附加属性/行为"的逐项替换，不是工具链死路。
+- 下一步最小修复集：
+  1. 用 `Starward.Compat.ImageEx` 替换 `Scighost.WinUI.ImageEx`（需覆盖 `Source`/`Stretch`/`CornerRadius`/`Background` 等实际使用面）。
+  2. 引入或内联 `WrapPanel`、`VisualExtensions.NormalizedCenterPoint`、`UIElementExtensions.ClipToBounds`。
+  3. 引入行为库或替换 `Interaction` 用法。
+  4. `Starward.GameInstall` 改为 `net11.0` + 平台条件编译，解除 `NU1201`。
+- 完成上述最小集后，重新跑闸门，目标是先让 `GameLauncherPage`/`SettingPage`/`GachaLogPage` 三页通过编译。
+
+## 复现
+
+临时改动要点（实验态，不是当前仓库状态）：
+
+```xml
+<Project Sdk="Uno.Sdk/7.0.22">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0-desktop</TargetFramework>
+    <UnoFeatures>Skia;Toolkit;Mvvm;MediaPlayerElement</UnoFeatures>
+    <DefineConstants>DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+  </PropertyGroup>
+</Project>
+```
+
+构建命令：
+
+```bash
+dotnet build src/Starward/Starward.csproj -c Debug -f net11.0-desktop
+```
