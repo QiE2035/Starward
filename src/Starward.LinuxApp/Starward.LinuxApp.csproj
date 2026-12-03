@@ -10,7 +10,7 @@
 		<Nullable>enable</Nullable>
 		<LangVersion>preview</LangVersion>
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-		<UnoFeatures>Skia;Toolkit</UnoFeatures>
+		<UnoFeatures>Skia;Toolkit;WebView</UnoFeatures>
 		<ApplicationManifest>app.manifest</ApplicationManifest>
 	</PropertyGroup>
 

@@ -1,0 +1,21 @@
+# M0 桌面能力验证记录（2026-12-03）
+
+## 单实例（已通过）
+
+- 实现：`src/Starward.Linux/Interop/SingleInstanceService.cs`，`XDG_RUNTIME_DIR` 下 Unix socket。
+- 首个实例监听；后续实例转发命令行 JSON 后退出；无外部进程。
+- 测试：`tests/Starward.Tests/Interop/SingleInstanceServiceTests.cs`（转发 / 释放 / 陈旧文件替换）。
+- 实测（Xvfb :99，两个进程）：
+
+```text
+second exit=0
+[starward] another instance is running; forwarded command line.
+[starward] second instance:
+```
+
+## WebView2 / GTK（部分通过，尺寸不可靠）
+
+- 开启 `UnoFeatures=WebView`，页面使用 `<WebView2 Source="file:///tmp/wvprobe/index.html" />`。
+- 运行后窗口列表出现 `Uno WebView <id>`，内容确实渲染（WebKitGTK 工作）。
+- 但嵌入尺寸不跟随布局：WebView 的 X11 子窗口保持约 **200×150**，布局区域 640×240 只显示左上角一块（见 `m0-webview.png`）。
+- 结论：WebView 可用于**固定尺寸的独立窗口**（登录/公告），不能依赖它填充布局；`WebResourceRequested` 在 Uno Linux 仍未实现，登录必须走 API 直连或外部浏览器。

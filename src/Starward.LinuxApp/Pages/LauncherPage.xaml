@@ -8,5 +8,6 @@
         <TextBlock Text="外壳已运行。下一步接入游戏路径、wine 前缀与启动。" />
         <Button Content="检测运行时" Click="OnDetectClick" />
         <TextBlock x:Name="StatusText" />
+        <Button Content="WebView 探针" Click="OnWebViewProbeClick" />
     </StackPanel>
 </Page>

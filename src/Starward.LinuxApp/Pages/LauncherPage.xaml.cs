@@ -16,4 +16,9 @@ public sealed partial class LauncherPage : Page
         var paths = new LinuxPathService();
         StatusText.Text = $"数据目录：{paths.DataDirectory}\n前缀目录：{paths.PrefixesDirectory}";
     }
+
+    private void OnWebViewProbeClick(object sender, RoutedEventArgs e)
+    {
+        Frame?.Navigate(typeof(WebViewProbePage));
+    }
 }
