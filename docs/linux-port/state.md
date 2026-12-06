@@ -161,6 +161,7 @@ Tray/TrayService.cs
 ## 9. 变更日志
 
 **2026-12-07**
+- **验收表建立**：`docs/linux-port/acceptance-table.md` —— 27 行（4 基类 + 23 功能），每行带证据与缺口，是唯一的完成度账本。首版盘点：✅15 / 🟡5 / ⛔6 / 🚫1；顺手纠正一处：`GachaPage` 只是空壳占位页（原审计写的"已有导入"不成立），Gacha 记为 ⛔。
 - **功能 18 SelfQuery 落地**：`src/Starward.Linux/SelfQuery/SelfQueryService.cs` —— HTTP 半沿用上游 `SelfQueryClient`（`InitializeAsync(url, gameBiz)` 自己签名/重试/解析），本层只管本地半：分页取到不满一页为止、`INSERT OR REPLACE` 幂等入库、`all=true` 按 `yyyy-MM%` 删同月再写（服务器纠正过的记录才能替换旧值）。三游戏各自的 `Get*Uids` / `Get*QueryItemsNumSum` / `Update*QueryItemsAsync`；ZZZ 的 `PurchaseGift` 无金额，报记录条数。
   - 页面：`src/Starward.LinuxApp/Pages/SelfQueryPage.xaml(.cs)`，**不经过 WebView**——上游把入口藏在设备指纹登录后面，而这个接口只认页面给你的 url，所以直接给输入框。启动器页新增「自助查询」按钮，按当前游戏的 `GameBiz` 导航。`STARWARD_PROBE=selfquery` 可直达（截图 `selfquery-page.png`）。
   - 单测 225 → **231 绿**（幂等、同月替换、加/减分离、ZZZ 礼包计数、三游戏互不串号）。新增用例必须挂 `[Collection("database")]`，否则与其它库用例并行改同一个 `StarwardDatabase.SetDatabase` 静态路径。

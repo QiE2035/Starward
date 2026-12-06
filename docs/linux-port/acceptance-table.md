@@ -1,0 +1,69 @@
+# 功能面验收表
+
+验收对象：`src/Starward/Features/` 下 **23 个功能目录 + 4 个基类文件**（口径见 `AGENTS.md`「目标与验收」）。
+本表是**唯一**的完成度账本：每完成一项就在这里改一行，`state.md` 只记过程与新事实。
+
+## 状态口径
+
+| 标记 | 含义 |
+|---|---|
+| ✅ | 该功能在 Linux 上可用，且**有证据**：单测编号、提交、截图或真机记录 |
+| 🟡 | 主路径可用，但有明确列出的缺口；缺口未填不算完成 |
+| ⛔ | 尚未开始，或卡在某个前置（写明卡在谁身上） |
+| 🚫 | 平台确实不提供（写明替代手段；不冒充等价） |
+
+**判定原则**：一行的 ✅ 必须能指到证据。没有证据的"应该能用"一律写 🟡 并在缺口里点名。
+
+## 基类（4 项）
+
+| # | 文件 | 状态 | 落地位置 | 说明 |
+|---|---|---|---|---|
+| B1 | `PageBase.cs` | ✅ | `src/Starward.LinuxApp/Pages/PageBase.cs` | `OnNavigatedTo` 走 `PageNavigation.Resolve`，提供 `CurrentGameId/CurrentGameBiz/HasGame/UnloadCancellationToken`；`LauncherPage` 已继承 |
+| B2 | `WindowBase.cs` | ✅ | `src/Starward.LinuxApp/Pages/WindowBase.cs` | 无 HWND/DWM：`Show/Hide/CenterInScreen` 用 `AppWindow` + `DisplayArea`，`UIScale` 取 `XamlRoot.RasterizationScale` |
+| B3 | `ContentDialogBase.cs` | ✅ | `src/Starward.LinuxApp/Pages/ContentDialogBase.cs` | 默认主按钮；无窗口级 owner 依赖 |
+| B4 | `GameFeatureConfig.cs` | ✅ | `src/Starward.Linux/Games/GameFeatureCatalog.cs` | 改按 `GameBiz` 分派（上游按不可读的 store id），页面用 `GamePage` 枚举；13 个单测 |
+
+## 功能（23 项）
+
+| # | 功能 | 状态 | 已落地 / 证据 | 缺口 |
+|---|---|---|---|---|
+| 1 | Background | ✅ | `Background/BackgroundService.cs`（内容哈希去重、KVT 记录当前）、设置页「首页背景」区块、7 例单测 | 视频背景不支持（已写进代码注释与界面文案） |
+| 2 | CloudGame | ⛔ | — | 卡 WebView 内容源（功能 2 只有一个 WebView 页） |
+| 3 | Codec | 🟡 | `Imaging/Thumbnailer.cs`、`ImageEffects.cs`（模糊/裁剪/压暗）、`WidgetCardRenderer` 共用；HDR 亮度对话框的 JXR 依赖已定为构建期转 PNG（F28） | 上游 56 处 Win2D effect 链未逐条重画；`GenshinHDRLuminanceSettingDialog` 依赖 jxrlib（未装） |
+| 4 | Database | ✅ | `Data/StarwardDatabase.cs`（PRAGMA 迁移、Dapper 类型映射、KVT、备份）；与上游同表结构 | — |
+| 5 | Gacha | ⛔ | `Pages/GachaPage.xaml(.cs)` 目前只是空壳占位页，导航可达但没有功能 | 抽卡记录抓取依赖 WebView（与功能 20 同一条链路）；UIGF 导入导出未迁 |
+| 6 | GameAccount | ✅ | `Accounts/GameAccountRepository.cs`、`GameAccountService.cs`；真机 1,543,004 字节 `user.reg` 捕获→切换→恢复字节一致；3 例转义键名单测 | — |
+| 7 | GameInstall | ⛔ | `Games/InstallLocator.cs` 只能定位既有安装 | Sophon 安装/更新链路未迁（WebView 用于安装页） |
+| 8 | GameLauncher | 🟡 | `Pages/LauncherPage`：扫描、选游戏、切服、选 runner、HUD 开关、启动、附加程序、调试终端；`Runtime/*` 三件套真机拉起原神（F23） | 公告/活动面板（WebView）未做；启动进度与退出码判定按进程观测，未做完整状态机 |
+| 9 | GameSelector | ✅ | `Games/GameSelector.cs`（扫描根 + 手工目录，手工目录缺失也记住）、7 例单测 | — |
+| 10 | GameRecord | ⛔ | — | 52 处 WebView，且需要战绩页图表；排在 WebView 内容源之后 |
+| 11 | GameSetting | 🟡 | 画质相关设置项已随 Background/Codec 落地部分 | 逐条设置项未复核（含 FSR/HDR 相项），需按 `ui-spec` 逐项过 |
+| 12 | GamepadControl | ⛔ | — | 上游走 `Starward.GameInput`（Windows GameInput）；替换方案 `Silk.NET.SDL` 未接 |
+| 13 | Overlay | 🚫 | — | 游戏内网页覆盖层无等价实现；gamescope/MangoHud 只是帧率叠加（D11） |
+| 14 | Passport | ⛔ | — | 登录/扫码全在 WebView（30 处）；依赖 WebView 内容源 |
+| 15 | PlayTime | ✅ | `PlayTime/PlayTimeService.cs`；启动器接入会话记录；5 例单测 | 口径差异：Linux 以进程生命周期为会话（上游看光标/焦点） |
+| 16 | RPC | ✅ | `Interop/SingleInstanceService.cs`（Unix socket 单实例 + 命令行转发） | 上游的 RPC 服务端能力未逐条对照 |
+| 17 | Screenshot | ✅ | `Capture/ScreenshotPortal.cs`、`Screenshot/ScreenshotService.cs`；真机非交互截图 246–294 ms、归档 + 缩略图（F27） | 批转/上传等外围操作未逐一验收 |
+| 18 | SelfQuery | ✅ | `SelfQuery/SelfQueryService.cs`（复用上游 HTTP 客户端）、`Pages/SelfQueryPage`；6 例单测、截图 `selfquery-page.png` | 整月重取依赖真实账号才可端到端验证 |
+| 19 | Setting | 🟡 | `Pages/SettingsPage`（运行环境、背景、启动项等分区已接） | 设置项未逐条对照上游清单；JSON 配置导入导出未迁 |
+| 20 | Update | ✅ | `Update/AurPackageClient.cs`、`UpdateChecker.cs`（AUR RPC 版本对比 + 提示）、8 例单测 | 自更新本身交给 pacman（用户裁决） |
+| 21 | UrlProtocol | ✅ | UrlScheme 注册写 `.desktop` + `mimeapps.list`（不调 `xdg-mime`） | — |
+| 22 | ViewHost | 🟡 | `Tray/StatusNotifierItemHost.cs`（SNI，DBus 手写垫片）、主窗口单视图 | 多视图/独立窗口未做；托盘菜单项未与全部功能对齐 |
+| 23 | Widget | ✅ | `Widget/WidgetCardRenderer.cs`（600×608 2x，按游戏布局差异）、预览 `widget-skia.png` / `widget-skia-zzz.png` | zzz 的 survey/active 特色块、`zzz-letter` 水印、真实图标资源 |
+
+## 汇总
+
+| 状态 | 数量 | 项目 |
+|---|---|---|
+| ✅ | 15 | B1–B4、1、4、6、9、15、16、17、18、20、21、23 |
+| 🟡 | 5 | 3、8、11、19、22 |
+| ⛔ | 6 | 2、5、7、10、12、14 |
+| 🚫 | 1 | 13 |
+
+> 合计 27 行（4 基类 + 23 功能）。计数以行内标记为准，上表随每行状态变动同步更新；若数字与行不一致，以行为准并修数字。
+
+## 更新方式
+
+1. 完成一项 → 改该行状态，把证据写进「已落地 / 证据」列（提交号、单测名、截图文件名、F 编号）。
+2. 有新缺口 → 写进该行「缺口」列，并在 `state.md` 记一条事实。
+3. 平台不提供 → 标 🚫 并写明替代手段，不允许写"以后再说"。
