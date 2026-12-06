@@ -162,6 +162,16 @@ Tray/TrayService.cs
 
 **2026-12-07**
 
+**2026-12-07（手柄按键）**
+
+- 功能 12 GamepadControl 落地：Windows 那边是 GameInput + GameInput 运行时 + `H.InputSimulator`，这里换成"内核进、内核出"——`/proc/bus/input/devices` 找手柄、`/dev/input/eventN` 读事件、`/dev/uinput` 发按键，零依赖。文件：`src/Starward.Linux/Gamepad/{InputDevices,InputEventReader,VirtualKeyboard,GamepadGuideService,GamepadHost,Libc}.cs`。
+- **实测坑 1（设备判定）**：`ydotoold virtual device`（我做注入用的守护进程建的那个）在按键位图里声明了**整个键盘+手柄区间**，只按"有 BTN_SOUTH/BTN_EAST"判定会把它当手柄接管。改成"有面键且**没有 KEY_A**"，并写了回归 `A_virtual_device_that_claims_every_key_is_not_a_gamepad`。
+- **实测坑 2（读自己的虚拟设备）**：合成设备刚创建，会话里的 libinput 就会打开它并读走事件，我们的 `read` 只能拿到 `-1/EAGAIN`。所以"发一个键再从同一设备读回来"这种断言在活动会话里不可靠；改成用 `EVIOCGBIT(EV_KEY)`（evtest 同一手段）核对内核确实登记了该键码。
+- **实测坑 3（阻塞读）**：event 节点上阻塞 `read` 永不返回（空闲时就挂着），必须 `O_NONBLOCK` + 轮询；`RandomAccess`/`pread` 对字符设备根本是另一个调用，不能用在事件流上。`Internal` 的 `Libc` 走 `LibraryImport`，测试项目要开 `AllowUnsafeBlocks`（生成代码用指针）。
+- `GamepadSettings` 存 KVT 三行（`Gamepad.Enabled`/`GuideKeys`/`ShareKeys`），默认 `meta` / `print`；设置页「手柄」区显示检测到的设备名、两个组合键输入框和保存（截图 `gamepad-settings.png`）。设备消失时 `GamepadHost.LastError` 记录原因，不再产生未观察的 Task 异常。
+- 未验证：**真手柄**（本机没有）——按键到桌面是否被接受、Guide 是否真能唤出启动器。热插拔未做。
+- 单测 330 绿。
+
 **2026-12-07（语音语言）**
 
 - 新增 `src/Starward.Linux/GameSetting/VoiceLanguageSetting.cs`：`VoiceLanguage{Chinese=0,English=1,Japanese=2,Korean=3}`、`IsSupported`、`KeyPath`（去掉 `HKEY_CURRENT_USER\` 前缀）、`Get`/`Set`（`WineRegistryFile`）。原神是 `GENERAL_DATA_h2389025596` 里的 `deviceVoiceLanguageType`（改写时保留其余 JSON 键），星铁是 `LanguageSettings_LocalAudioLanguage_h882585060` 的 `cn/en/jp/kr` 文本，绝区零两处都没有 → 明确不支持，不猜键名。

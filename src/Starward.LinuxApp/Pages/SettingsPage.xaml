@@ -58,6 +58,23 @@
                 <Button x:Name="ClearBackgroundButton" Content="清除" Click="OnClearBackgroundClick" />
             </StackPanel>
             <TextBlock x:Name="BackgroundStatusText" Opacity="0.6" FontSize="12" TextWrapping="Wrap" />
+            <TextBlock Margin="0,16,0,0" FontWeight="SemiBold" Text="手柄" />
+            <TextBlock Opacity="0.6" FontSize="12" TextWrapping="Wrap"
+                       Text="把游戏手柄的 Guide / Share 键变成按键：Guide 默认唤出系统启动器，Share 默认截图。走的是内核 evdev 与 uinput，不需要额外的运行库。" />
+
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <CheckBox x:Name="GamepadEnabledBox" Content="启用手柄按键" Click="OnGamepadEnabledClick" />
+                <TextBlock x:Name="GamepadDeviceText" VerticalAlignment="Center" Opacity="0.6" FontSize="12"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+            <TextBlock Opacity="0.6" FontSize="12" Text="Guide 键 / Share 键" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBox x:Name="GamepadGuideBox" Width="120" PlaceholderText="meta" />
+                <TextBox x:Name="GamepadShareBox" Width="120" PlaceholderText="print" />
+                <Button x:Name="GamepadSaveButton" Content="保存" Click="OnGamepadSaveClick" />
+            </StackPanel>
+            <TextBlock x:Name="GamepadStatusText" Opacity="0.6" FontSize="12" TextWrapping="Wrap" />
+
         </StackPanel>
     </ScrollViewer>
 </Page>

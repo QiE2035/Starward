@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.IO;
 using System.Reflection;
 using System.Threading.Tasks;
@@ -6,6 +8,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Starward.Linux;
 using Starward.Linux.Background;
+using Starward.Linux.Gamepad;
 using Starward.Linux.Interop;
 using Starward.Linux.Settings;
 using Starward.Linux.Update;
@@ -36,8 +39,13 @@ public sealed partial class SettingsPage : Page
         PathsText.Text = $"数据目录：{Paths.DataDirectory}\n日志目录：{Paths.LogDirectory}\n数据库：{Paths.DatabasePath}";
 
         LoadSettings();
+        LoadGamepad();
         App.TrayAvailabilityChanged += OnTrayAvailabilityChanged;
-        Unloaded += (_, _) => App.TrayAvailabilityChanged -= OnTrayAvailabilityChanged;
+        Unloaded += (_, _) =>
+        {
+            App.TrayAvailabilityChanged -= OnTrayAvailabilityChanged;
+            _gamepad.Stop();
+        };
 
         if (Environment.GetEnvironmentVariable("STARWARD_PROBE") == "settings")
         {
@@ -133,6 +141,132 @@ public sealed partial class SettingsPage : Page
     }
 
     private readonly BackgroundService _background = new();
+    private readonly GamepadHost _gamepad = new();
+    private GamepadSettings _gamepadSettings = GamepadSettings.Default;
+
+    /// <summary>
+    /// Shows the stored chords and starts the reader when the feature is on. Enumeration happens here rather
+    /// than at startup so a missing gamepad reads as a hint instead of a failure.
+    /// </summary>
+    private void LoadGamepad()
+    {
+        try
+        {
+            _gamepadSettings = GamepadSettings.Load();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            GamepadStatusText.Text = "读不到设置（数据库未就绪），保持默认值。";
+            return;
+        }
+
+        GamepadEnabledBox.IsChecked = _gamepadSettings.Enabled;
+        GamepadGuideBox.Text = _gamepadSettings.GuideChord;
+        GamepadShareBox.Text = _gamepadSettings.ShareChord;
+
+        var devices = InputDevices.Gamepads();
+        if (devices.Count == 0)
+        {
+            GamepadDeviceText.Text = "没有检测到手柄。";
+            return;
+        }
+        GamepadDeviceText.Text = "检测到：" + string.Join("、", devices.Select(x => x.Name));
+        if (!_gamepadSettings.Enabled)
+        {
+            GamepadStatusText.Text = "已关闭，勾上左边就生效。";
+            return;
+        }
+        StartGamepad(devices[0]);
+    }
+
+
+    private void StartGamepad(InputDevice device)
+    {
+        try
+        {
+            using VirtualKeyboard keyboard = VirtualKeyboard.Open();
+            keyboard.Create("Starward virtual keyboard", _gamepadSettings.ToMapping().AllKeys);
+            // The device has to outlive the tap, so the keyboard is handed to the host rather than disposed here.
+            var sink = new PersistentKeyboard(keyboard);
+            if (_gamepad.Start(device, _gamepadSettings.ToMapping(), sink))
+            {
+                GamepadStatusText.Text = $"已接管：{device.Name}（Guide {_gamepadSettings.GuideChord} / Share {_gamepadSettings.ShareChord}）";
+                Logger.Info($"gamepad reader started on {device.EventNode} ({device.Name}), guide={_gamepadSettings.GuideChord} share={_gamepadSettings.ShareChord}");
+            }
+            else
+            {
+                sink.Dispose();
+                GamepadStatusText.Text = "按键映射是空的，什么都没发。";
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            GamepadStatusText.Text = "用不了 uinput：" + ex.Message;
+        }
+    }
+
+
+    private void OnGamepadEnabledClick(object sender, RoutedEventArgs e)
+    {
+        _gamepadSettings = _gamepadSettings with { Enabled = GamepadEnabledBox.IsChecked == true };
+        SaveGamepad();
+    }
+
+
+    private void OnGamepadSaveClick(object sender, RoutedEventArgs e)
+    {
+        _gamepadSettings = _gamepadSettings with
+        {
+            GuideChord = GamepadGuideBox.Text.Trim(),
+            ShareChord = GamepadShareBox.Text.Trim(),
+        };
+        SaveGamepad();
+    }
+
+
+    private void SaveGamepad()
+    {
+        string? problem = _gamepadSettings.Validate();
+        if (problem is not null)
+        {
+            GamepadStatusText.Text = problem;
+            return;
+        }
+        try
+        {
+            _gamepadSettings.Save();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            GamepadStatusText.Text = "保存失败（数据库未就绪）：" + ex.Message;
+            return;
+        }
+        _gamepad.Stop();
+        if (_gamepadSettings.Enabled)
+        {
+            var device = InputDevices.Gamepads().FirstOrDefault();
+            if (device is null)
+            {
+                GamepadDeviceText.Text = "没有检测到手柄。";
+                return;
+            }
+            StartGamepad(device);
+        }
+        else
+        {
+            GamepadStatusText.Text = "已关闭。";
+        }
+    }
+
+
+    /// <summary>Keeps the uinput keyboard alive for as long as the reader uses it.</summary>
+    private sealed class PersistentKeyboard(VirtualKeyboard keyboard) : IKeyboardSink, IDisposable
+    {
+        public void Tap(IReadOnlyList<ushort> keys) => keyboard.Tap(keys);
+
+        public void Dispose() => keyboard.Dispose();
+    }
+
 
     private void OnImportBackgroundClick(object sender, RoutedEventArgs e)
     {
