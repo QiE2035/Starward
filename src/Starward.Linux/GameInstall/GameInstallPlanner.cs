@@ -208,24 +208,6 @@ public sealed class GameInstallPlanner
 
 
     /// <summary>Free bytes on the filesystem holding <paramref name="path"/>, or 0 when it cannot be read.</summary>
-    internal static long FreeSpace(string path)
-    {
-        try
-        {
-            string root = path;
-            while (!string.IsNullOrEmpty(root) && !Directory.Exists(root))
-            {
-                root = Path.GetDirectoryName(root) ?? string.Empty;
-            }
-            if (root.Length == 0)
-            {
-                return 0;
-            }
-            return new DriveInfo(root).AvailableFreeSpace;
-        }
-        catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
-        {
-            return 0;
-        }
-    }
+    internal static long FreeSpace(string path) =>
+        string.IsNullOrWhiteSpace(path) ? 0 : Games.FileOps.FreeBytes(path) ?? 0;
 }
