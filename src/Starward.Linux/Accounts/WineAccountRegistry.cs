@@ -39,14 +39,16 @@ public static class WineAccountRegistry
         var section = file.FindSection(sectionKey)
             ?? throw new InvalidOperationException($"The registry section '{sectionKey}' was not found.");
 
+        // Render instead of using RawText: a section that was created or edited in memory has no
+        // source text yet, and an empty string here would make the snapshot un-restorable.
         var sections = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            [sectionKey] = section.RawText,
+            [sectionKey] = Render(file, sectionKey, section),
         };
 
         if (file.FindSection(SdkSection) is { } sdk)
         {
-            sections[SdkSection] = sdk.RawText;
+            sections[SdkSection] = Render(file, SdkSection, sdk);
         }
 
         var blobName = biz.Server switch
@@ -60,7 +62,7 @@ public static class WineAccountRegistry
         var blob = section.GetBinary(blobName);
         var sha = blob is not null
             ? Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(blob))
-            : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(section.RawText)));
+            : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(section.Regenerate())));
 
         return new WineAccountSnapshot(
             Biz: biz.Value,
@@ -70,6 +72,14 @@ public static class WineAccountRegistry
             CapturedAt: DateTimeOffset.UtcNow,
             Sections: sections);
     }
+
+    /// <summary>
+    /// The section text to store: the original slice of the file when there is one, because only
+    /// that restores byte for byte; a regenerated section is the fallback for sections that were
+    /// created in memory and never saved.
+    /// </summary>
+    private static string Render(WineRegistryFile file, string key, WineRegistrySection section)
+        => file.GetSectionRaw(key) is { Length: > 0 } raw ? raw : section.Regenerate();
 
     public static void Apply(WineRegistryFile file, WineAccountSnapshot snapshot)
     {

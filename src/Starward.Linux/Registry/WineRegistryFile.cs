@@ -37,9 +37,18 @@ public sealed class WineRegistryFile
         return file;
     }
 
+    /// <summary>
+    /// Find a section by key, comparing names after unescaping.
+    /// </summary>
+    /// <remarks>
+    /// Callers pass plain names (<c>Software\miHoYo\原神</c>) while the file stores escaped ones
+    /// (<c>Software\miHoYo\S9fy5e</c>), so both sides are normalised before comparing.
+    /// </remarks>
     public WineRegistrySection? FindSection(string key)
     {
-        return _sections.FirstOrDefault(x => string.Equals(x.Key, key, StringComparison.OrdinalIgnoreCase));
+        string wanted = WineRegistryText.UnescapeKey(key);
+        return _sections.FirstOrDefault(x =>
+            string.Equals(WineRegistryText.UnescapeKey(x.Key), wanted, StringComparison.OrdinalIgnoreCase));
     }
 
     public WineRegistrySection GetOrAddSection(string key)

@@ -9,9 +9,43 @@ namespace Starward.Linux.Registry;
 /// </summary>
 internal static class WineRegistryText
 {
-    public static string EscapeKey(string key) => key.Replace("\\", "\\\\", StringComparison.Ordinal);
+    /// <summary>
+    /// Escape a key name the way <c>wine</c> writes it: backslashes doubled, anything outside
+    /// printable ASCII as <c>\xNNNN</c>.
+    /// </summary>
+    /// <remarks>
+    /// Non-ASCII key names are not rare: every game hive is <c>Software\miHoYo\原神</c>, and wine
+    /// stores it as <c>[Software\\miHoYo\\\x539f\x795e]</c>. Writing the raw CJK characters would
+    /// produce a file the next <c>reg</c> call cannot match.
+    /// </remarks>
+    public static string EscapeKey(string key)
+    {
+        var builder = new StringBuilder(key.Length + 16);
+        foreach (var ch in key)
+        {
+            switch (ch)
+            {
+                case '\\':
+                    builder.Append("\\\\");
+                    break;
+                default:
+                    if (ch < 0x20 || ch > 0x7e)
+                    {
+                        builder.Append("\\x").Append(((int)ch).ToString("x4", CultureInfo.InvariantCulture));
+                    }
+                    else
+                    {
+                        builder.Append(ch);
+                    }
 
-    public static string UnescapeKey(string key) => Unescape(key, allowHex: false);
+                    break;
+            }
+        }
+
+        return builder.ToString();
+    }
+
+    public static string UnescapeKey(string key) => Unescape(key, allowHex: true);
 
     public static string EscapeString(string value)
     {
@@ -38,7 +72,7 @@ internal static class WineRegistryText
                 default:
                     if (ch < 0x20 || ch > 0x7e)
                     {
-                        builder.Append("\\x").Append(((int)ch).ToString("X4", CultureInfo.InvariantCulture));
+                        builder.Append("\\x").Append(((int)ch).ToString("x4", CultureInfo.InvariantCulture));
                     }
                     else
                     {
