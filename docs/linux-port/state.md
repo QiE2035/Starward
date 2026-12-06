@@ -100,6 +100,9 @@ Tray/TrayService.cs
 | F24 | **`proton waitforexitandrun` 全程常驻**（只有 `proton run` 会提前返回），因此"游戏是否在跑"只能靠 `/proc` 观测；另 Proton 导出的 `WINEPREFIX` **带尾斜杠**（`.../pfx/`），比对前缀必须先 `TrimEnd('/')` | 采样 `/proc/*/environ`（F23 同一轮） |
 | F25 | 新 prefix 里第一个出现的进程是 `wineboot.exe`，不是游戏；"启动成功"必须用谓词匹配 `YuanShen.exe`，否则会把 prefix 初始化误判成游戏已起 | 同上 |
 | F26 | **`WEBKIT_DISABLE_DMABUF_RENDERER` 在进程内设置无效**：`Program.Main` 第一行 `Environment.SetEnvironmentVariable` 返回成功（日志有标记），WebKit 仍建 DMABUF（`Failed to create GBM buffer` 2 条、页面全白）；只有**进程启动时环境里就有**才生效。解法：启动时按 NVIDIA 判定 + `STARWARD_REEXEC` 防环，自重启一次；实测重启后 0 条 GBM 报错、`STARWARD_PROBE=webview` 页面正常渲染（`m0-webview-gate-pass.png`），全量单测 66 绿 | `unset WEBKIT_DISABLE_DMABUF_RENDERER STARWARD_REEXEC; STARWARD_PROBE=webview ./Starward.LinuxApp`（2026-12-07） |
+| F27 | **`MessageWriter` 携带自己的写偏移**：把它当参数传给辅助方法（或塞进 `Action<MessageWriter>` 回调）传的是**副本**，正文写进副本、原 writer 的 `CreateMessage()` 只带表头 → dbus-daemon 收到与签名不符的消息，直接把连接掐掉（客户端看到 `Remote peer disconnected`，服务端连异常都不会抛）。一切 reply 正文必须和 `CreateReplyWriter` 在**同一个作用域**里写完，或改 `ref MessageWriter`（`using` 声明不能取 ref，要用 `using (...)` 块） | `busctl --user call <name> /MenuBar com.canonical.dbusmenu GetLayout iias 0 1 0`（2026-12-07） |
+| F28 | 菜单节点在 `av` 里**必须包一层 variant**：先 `WriteSignature("(ia{sv}av)")` 再写 struct；Tmds 没有 `WriteVariant` 的 struct 重载，漏了这层同样被 daemon 掐连接 | 同上，`GetLayout` 能解出 8 行 |
+| F29 | 托盘菜单真机闭环：应用在真实会话总线上 `registered=True`，`RegisteredStatusNotifierItems` 里出现本进程条目；点「设置」（id 6）窗口从隐藏状态恢复并跳到设置页（`tray-menu-action.png`），点「退出」（id 8）进程结束，无残留 | `busctl --user call org.kde.StatusNotifierItem-<pid>-1 /MenuBar com.canonical.dbusmenu Event isvu 6 clicked s "" 0`（2026-12-07） |
 
 ---
 
@@ -161,6 +164,13 @@ Tray/TrayService.cs
 ## 9. 变更日志
 
 **2026-12-07**
+
+**2026-12-07（托盘右键菜单）**
+
+- 功能 22 ViewHost 的最后一块缺口补上：`src/Starward.Linux/Tray/DbusMenuHost.cs` 实现 `com.canonical.dbusmenu`（GetLayout / GetProperty / GetGroupProperties / Event / EventGroup / AboutToShow / AboutToShowGroup / Properties.Get+GetAll+Set / Introspect，Version=3）。菜单项由 `MenuItem(Id, Label, Action)` 描述，分隔符走 `MenuItem.Separator(id)`；`App.BuildTrayMenu()` 给出 8 行：打开 / 抽卡记录 / 战绩 / 运行环境 / 设置 / 退出。
+- 两个致命坑都是同一个根因（F27、F28）：`MessageWriter` 是携带写偏移的 ref struct，交给辅助方法或回调就变成"写进副本、原 writer 只发表头"，daemon 校验不符后直接断连；`av` 里的节点还要先写 variant 签名。写法统一成"同一作用域写完正文"。
+- 真机验收（F29）：真实会话总线上 `registered=True`，面板侧 `GetLayout` 能解出全部 8 行与中文标签；点「设置」跳转、点「退出」退出进程。截图 `tray-menu-action.png`。
+- 回归 `tests/Starward.Tests/Tray/DbusMenuHostTests.cs`（5 例，其中 3 例走真实总线，`STARWARD_DBUS=1` 门控）。全量单测 335 绿。
 
 **2026-12-07（手柄按键）**
 

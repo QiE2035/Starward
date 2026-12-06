@@ -93,6 +93,25 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// Bring the window forward and show the page registered under <paramref name="tag"/>; used by the tray menu.
+    /// </summary>
+    public void NavigateTo(string tag)
+    {
+        AppWindow.Show();
+        Activate();
+
+        foreach (object entry in Nav.MenuItems)
+        {
+            if (entry is NavigationViewItem { Tag: string entryTag } && entryTag == tag)
+            {
+                Nav.SelectedItem = entry;
+                return;
+            }
+        }
+    }
+
+
     private void Nav_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
         if (args.SelectedItem is not NavigationViewItem { Tag: string tag })

@@ -11,12 +11,14 @@ public sealed class TrayService : IAsyncDisposable
 {
     private readonly DBusConnection _connection;
     private readonly StatusNotifierItemHost _host;
+    private readonly DbusMenuHost? _menu;
     private bool _disposed;
 
-    private TrayService(DBusConnection connection, StatusNotifierItemHost host, string serviceName, bool registered)
+    private TrayService(DBusConnection connection, StatusNotifierItemHost host, DbusMenuHost? menu, string serviceName, bool registered)
     {
         _connection = connection;
         _host = host;
+        _menu = menu;
         ServiceName = serviceName;
         IsRegistered = registered;
     }
@@ -27,6 +29,16 @@ public sealed class TrayService : IAsyncDisposable
     public bool IsRegistered { get; }
 
     public StatusNotifierItemHost Host => _host;
+
+    /// <summary>The right-click menu, when one was supplied; null means the item has no menu.</summary>
+    public DbusMenuHost? Menu => _menu;
+
+    /// <summary>Raised with the action name of the clicked menu row.</summary>
+    public event EventHandler<string>? MenuActionInvoked
+    {
+        add { if (_menu is not null) _menu.ActionInvoked += value; }
+        remove { if (_menu is not null) _menu.ActionInvoked -= value; }
+    }
 
     public event EventHandler? Activated
     {
@@ -42,7 +54,7 @@ public sealed class TrayService : IAsyncDisposable
 
     public static string GetServiceName(int processId) => $"org.kde.StatusNotifierItem-{processId}-1";
 
-    public static async Task<TrayService> StartAsync(TrayItemInfo? info = null, CancellationToken cancellationToken = default)
+    public static async Task<TrayService> StartAsync(TrayItemInfo? info = null, IReadOnlyList<MenuItem>? menu = null, CancellationToken cancellationToken = default)
     {
         var connection = new DBusConnection(DBusAddress.Session);
         await connection.ConnectAsync().ConfigureAwait(false);
@@ -50,8 +62,16 @@ public sealed class TrayService : IAsyncDisposable
         string serviceName = GetServiceName(Environment.ProcessId);
         await connection.RequestNameAsync(serviceName, new RequestNameOptions()).ConfigureAwait(false);
 
-        var host = new StatusNotifierItemHost(info ?? TrayItemInfo.Default);
+        TrayItemInfo item = info ?? TrayItemInfo.Default;
+        var host = new StatusNotifierItemHost(item);
         connection.AddMethodHandler(host);
+
+        DbusMenuHost? menuHost = null;
+        if (menu is { Count: > 0 })
+        {
+            menuHost = new DbusMenuHost(menu, item.MenuPath);
+            connection.AddMethodHandler(menuHost);
+        }
 
         bool registered = false;
         try
@@ -64,7 +84,7 @@ public sealed class TrayService : IAsyncDisposable
             Debug.WriteLine($"[tray] StatusNotifierWatcher unavailable: {ex.Message}");
         }
 
-        return new TrayService(connection, host, serviceName, registered);
+        return new TrayService(connection, host, menuHost, serviceName, registered);
     }
 
     private static MessageBuffer BuildRegisterMessage(DBusConnection connection, string serviceName)
@@ -90,6 +110,10 @@ public sealed class TrayService : IAsyncDisposable
 
         _disposed = true;
         _connection.RemoveMethodHandler(_host.Path);
+        if (_menu is not null)
+        {
+            _connection.RemoveMethodHandler(_menu.Path);
+        }
         _connection.Dispose();
         return ValueTask.CompletedTask;
     }

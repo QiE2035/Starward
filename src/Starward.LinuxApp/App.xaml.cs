@@ -76,15 +76,59 @@ public partial class App : Application
         _ = StartTrayAsync();
     }
 
+    /// <summary>The rows the panel shows on right-click; ids follow the DBusMenu contract (1-based, 0 is the root).</summary>
+    private static MenuItem[] BuildTrayMenu() =>
+    [
+        new MenuItem(1, "打开 Starward", "show"),
+        MenuItem.Separator(2),
+        new MenuItem(3, "抽卡记录", "gacha"),
+        new MenuItem(4, "战绩", "record"),
+        new MenuItem(5, "运行环境", "environment"),
+        new MenuItem(6, "设置", "settings"),
+        MenuItem.Separator(7),
+        new MenuItem(8, "退出", "quit"),
+    ];
+
+
+    private void ShowMainWindow()
+    {
+        if (MainWindow is null)
+        {
+            return;
+        }
+        MainWindow.AppWindow.Show();
+        MainWindow.Activate();
+    }
+
+
+    private void HandleTrayAction(string action)
+    {
+        switch (action)
+        {
+            case "show":
+                ShowMainWindow();
+                break;
+            case "quit":
+                Exit();
+                break;
+            default:
+                if (MainWindow is MainWindow window)
+                {
+                    window.NavigateTo(action);
+                }
+                break;
+        }
+    }
+
+
     private async Task StartTrayAsync()
     {
         try
         {
-            _tray = await TrayService.StartAsync(TrayItemInfo.Default);
-            _tray.Activated += (_, _) =>
-            {
-                MainWindow?.DispatcherQueue.TryEnqueue(() => MainWindow.Activate());
-            };
+            _tray = await TrayService.StartAsync(TrayItemInfo.Default, BuildTrayMenu());
+            // The menu lives on a DBus thread; hop to the UI thread before touching windows.
+            _tray.Activated += (_, _) => MainWindow?.DispatcherQueue.TryEnqueue(ShowMainWindow);
+            _tray.MenuActionInvoked += (_, action) => MainWindow?.DispatcherQueue.TryEnqueue(() => HandleTrayAction(action));
             Console.Error.WriteLine($"[starward] tray registered={_tray.IsRegistered} name={_tray.ServiceName}");
             TrayAvailabilityChanged?.Invoke(null, EventArgs.Empty);
         }
