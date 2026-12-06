@@ -300,3 +300,12 @@ Tray/TrayService.cs
 - 8 例夹具测试 `RecordReportTests`；截图 `docs/linux-port/game-record-boards.png`。
 - 平台差异（F31）：Windows 用 Win2D 画曲线图，Linux 只把同一批数字摊成「标签/数值」行——读的是"打到几层、多少星、几次战斗"，列表能答，图表不能额外给出信息。
 - 未验：真实 Cookie 下的三张面板（无账号）。深境螺旋排名只有角色 id，没有名字表，故只打数值。
+
+## 2026-12-07 · 安装链路的两个内核原语（功能 7 前置）
+
+- 新增 `src/Starward.Linux/Games/FileOps.cs`：`FreeBytes(path)`（不存在则向上找最近存在的祖先再读 `DriveInfo`）、`HasRoomFor(path, required, headroom)`、`TryLinkOrCopyAsync(source, destination)`（`link(2)` P/Invoke，失败退化为复制，返回是否真链接）。
+- `GameInstallPlanner.FreeSpace` 改为委托 `FileOps.FreeBytes`，删掉重复实现；空路径仍返回 0。
+- 6 例测试 `FileOpsTests`（链接共享 inode：删源后目标仍可读、目标已存在时被替换、源缺失先抛、未来目录按卷测量、剩余空间比较）。
+- **F34（功能 7 的现状，已核到代码级）**：`Starward.GameInstall` 在本机 `net11.0` **能编译**（0 错误）。三处 `Kernel32.CreateHardLink` —— `Service/HardLinkService.cs:68`、`GameInstallRunner.cs:430`、`HotUpdate/GenshinHotUpdateStep.cs:173` —— **全部被文件系统类型判断挡住**（前两处 `DriveFormat is "NTFS" or "ReFS"` 才走链接，第三处在根目录相同且 NTFS/ReFS 时才尝试），本机 `/home` 是 **btrfs**，因此 `canHardLink` 恒为 false、直接走 `File.Copy`，**不会抛 `DllNotFoundException`**。
+- **F35（由此产生的代价）**：非 NTFS/ReFS 上安装/打补丁不做硬链接复用——已有相同 MD5 的文件要整份复制（多占磁盘、多花 I/O），`GameFileDatabase` 也不会积累条目（`TryHardLinkAsync` 提前 return false）。这是性能与空间问题，不是功能阻塞。
+- 未做：真实安装（原神 ~100GB / 崩坏3 ~20GB），受磁盘与带宽限制未启动；`DownloadService` 是 `internal` 且依赖 `IHttpClientFactory` + `ILogger`，要复用需先给出 `IServiceProvider` 装配。
