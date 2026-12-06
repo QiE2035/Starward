@@ -88,9 +88,10 @@
                         <ComboBox x:Name="FpsBox" MinWidth="88" Visibility="Collapsed" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="8">
+                        <CheckBox x:Name="HdrCheck" Content="HDR" MinWidth="0" Visibility="Collapsed" />
                         <Button x:Name="SaveGraphicsButton" Content="保存画面设置" Click="OnSaveGraphicsClick" />
                         <TextBlock x:Name="GraphicsHint" VerticalAlignment="Center" Opacity="0.6" FontSize="12"
-                                   TextWrapping="Wrap" MaxWidth="520" />
+                                   TextWrapping="Wrap" MaxWidth="480" />
                     </StackPanel>
                 </StackPanel>
                 <TextBlock x:Name="PlayTimeText" Opacity="0.7" FontSize="12" TextWrapping="Wrap" />

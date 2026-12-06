@@ -383,6 +383,7 @@ var game = SelectedGame;
     {
         FpsBox.ItemsSource = null;
         FpsBox.Visibility = Visibility.Collapsed;
+        HdrCheck.Visibility = Visibility.Collapsed;
         var biz = new GameBiz(game.Game.GameId);
         if (!GraphicsSetting.IsSupported(biz))
         {
@@ -414,6 +415,13 @@ var game = SelectedGame;
                 FpsBox.ItemsSource = options.Select(x => $"{x} 帧").ToList();
                 FpsBox.SelectedIndex = Array.IndexOf(options, fps.Value) is var index and >= 0 ? index : 1;
                 FpsBox.Visibility = Visibility.Visible;
+            }
+
+            if (GraphicsSetting.SupportsHdr(biz))
+            {
+                // Unset means the game never turned it on, which reads as "off" rather than unknown.
+                HdrCheck.IsChecked = GraphicsSetting.GetHdr(file, biz) == true;
+                HdrCheck.Visibility = Visibility.Visible;
             }
 
             SaveGraphicsButton.IsEnabled = true;
@@ -450,6 +458,10 @@ var game = SelectedGame;
             string regPath = UserRegistryPath(game);
             WineRegistryFile file = WineRegistryFile.Load(regPath);
             GraphicsSetting.SetResolution(file, biz, new ResolutionSetting(width, height, FullscreenCheck.IsChecked == true));
+            if (HdrCheck.Visibility == Visibility.Visible)
+            {
+                GraphicsSetting.SetHdr(file, biz, HdrCheck.IsChecked == true);
+            }
             if (FpsBox.Visibility == Visibility.Visible && FpsBox.SelectedIndex >= 0)
             {
                 int fps = FpsBox.SelectedIndex switch { 0 => 30, 2 => 120, _ => 60 };

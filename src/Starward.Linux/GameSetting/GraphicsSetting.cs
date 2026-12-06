@@ -46,6 +46,9 @@ public static class GraphicsSetting
 
     public const string GraphicsQuality = "GraphicsSettings_GraphicsQuality_h523255858";
 
+    /// <summary>Genshin only: 1 turns HDR on for the game's own output.</summary>
+    public const string GenshinHdr = "WINDOWS_HDR_ON_h3132281285";
+
 
     /// <summary>Whether this game keeps its window size in the registry at all.</summary>
     public static bool IsSupported(GameBiz biz) => biz.Game is GameBiz.hk4e or GameBiz.hkrpg or GameBiz.nap or GameBiz.bh3;
@@ -195,6 +198,39 @@ public static class GraphicsSetting
         node["FPS"] = fps;
         file.SetDWord(key, GraphicsQuality, 0);
         file.SetBinary(key, GraphicsModel, [.. Encoding.UTF8.GetBytes(node.ToJsonString(JsonOptions) + "\0")]);
+        return true;
+    }
+
+
+    /// <summary>Whether this game has an HDR switch of its own.</summary>
+    public static bool SupportsHdr(GameBiz biz) => biz.Game is GameBiz.hk4e;
+
+
+    /// <summary>Whether Genshin has HDR enabled, or null when the switch was never written.</summary>
+    public static bool? GetHdr(WineRegistryFile file, GameBiz biz)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        if (biz.Game is not GameBiz.hk4e)
+        {
+            return null;
+        }
+
+        // A missing value means the game never wrote the switch, which is not the same as "off".
+        return file.GetDWord(KeyPath(biz), GenshinHdr) is { } value ? value == 1 : null;
+    }
+
+
+    /// <summary>Flips Genshin's HDR switch. The luminance curves are a separate file and are not touched here.</summary>
+    /// <returns>False for a game without that switch.</returns>
+    public static bool SetHdr(WineRegistryFile file, GameBiz biz, bool enabled)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        if (biz.Game is not GameBiz.hk4e)
+        {
+            return false;
+        }
+
+        file.SetDWord(KeyPath(biz), GenshinHdr, enabled ? 1u : 0u);
         return true;
     }
 

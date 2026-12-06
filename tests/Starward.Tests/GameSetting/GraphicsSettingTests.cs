@@ -181,4 +181,21 @@ public class GraphicsSettingTests
         Assert.Contains("\"FPS\":30", written);
         Assert.Equal(30, GraphicsSetting.GetTargetFps(reloaded, biz));
     }
+
+
+    [Fact]
+    public void Genshin_hdr_is_a_single_dword_and_other_games_have_no_switch()
+    {
+        var genshin = new GameBiz(GameBiz.hk4e_cn);
+        var file = Prefix(genshin);
+
+        Assert.Null(GraphicsSetting.GetHdr(file, genshin));
+        Assert.True(GraphicsSetting.SetHdr(file, genshin, true));
+        Assert.True(GraphicsSetting.GetHdr(RoundTrip(file), genshin));
+        Assert.True(GraphicsSetting.SetHdr(file, genshin, false));
+        Assert.False(GraphicsSetting.GetHdr(RoundTrip(file), genshin));
+
+        Assert.False(GraphicsSetting.SetHdr(file, new GameBiz(GameBiz.hkrpg_cn), true));
+        Assert.Null(GraphicsSetting.GetHdr(file, new GameBiz(GameBiz.nap_cn)));
+    }
 }
