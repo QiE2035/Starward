@@ -33,6 +33,23 @@ public sealed partial class MainWindow : Window
         };
         ContentFrame.Navigate(initial);
 
+        if (Environment.GetEnvironmentVariable("STARWARD_PROBE") == "hyplogin")
+        {
+            // Probe hook: hand the page a callback URL so the handover path can be captured without an account.
+            DispatcherQueue.TryEnqueue(async () =>
+            {
+                await System.Threading.Tasks.Task.Delay(3000);
+                if (ContentFrame.Content is HypLoginPage page)
+                {
+                    string? callback = Environment.GetEnvironmentVariable("STARWARD_PROBE_CALLBACK");
+                    if (!string.IsNullOrEmpty(callback))
+                    {
+                        page.ProbeCallback(callback);
+                    }
+                }
+            });
+        }
+
         if (Environment.GetEnvironmentVariable("STARWARD_PROBE") == "record")
         {
             // Probe hook: type a cookie from the environment so the record path can be captured headlessly.

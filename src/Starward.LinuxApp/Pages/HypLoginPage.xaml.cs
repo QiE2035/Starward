@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
+using Starward.Linux.Passport;
 using Starward.Linux.Web;
 
 namespace Starward.LinuxApp.Pages;
@@ -59,18 +60,32 @@ public sealed partial class HypLoginPage : Page
 
     private void OnNavigationStarting(string? uri)
     {
-        // The scheme, not the string: the page's own URL carries schema=starward-hyp-login as a
-        // query parameter, so a plain substring test fires on the very first navigation.
-        var isCallback = uri is not null
-            && (uri.StartsWith(CallbackScheme + ":", StringComparison.OrdinalIgnoreCase)
-                || uri.Contains("hyp-connect", StringComparison.OrdinalIgnoreCase));
-        if (!isCallback)
+        if (!HypLoginCallbackParser.IsCallback(uri))
         {
+            // The page's own URL mentions the callback in a query parameter, so only the parser decides.
             return;
         }
 
         _callback = uri;
-        StatusText.Text = "回调已收到：" + uri;
+        HypLoginCallback? parsed = HypLoginCallbackParser.Parse(uri);
+        if (parsed is null)
+        {
+            StatusText.Text = "登录页返回了回调，但没有 login_ticket：可能是取消了登录。";
+            return;
+        }
+
+        // The exchange itself needs the ticket to be live, so the page only reports what came back;
+        // the account layer turns it into a session where the user is looking at the account list.
+        StatusText.Text = parsed.HasToken
+            ? $"登录成功：已拿到 ticket（{parsed.LoginTicket.Length} 字符）与 token（{parsed.TokenType}）。"
+            : $"已拿到登录 ticket（{parsed.LoginTicket.Length} 字符），等待换取 token。";
+    }
+
+
+    /// <summary>Feeds the page a callback URL, for headless captures.</summary>
+    public void ProbeCallback(string uri)
+    {
+        OnNavigationStarting(uri);
     }
 
     /// <summary>

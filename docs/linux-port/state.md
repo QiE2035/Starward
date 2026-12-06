@@ -104,6 +104,7 @@ Tray/TrayService.cs
 | F28 | 菜单节点在 `av` 里**必须包一层 variant**：先 `WriteSignature("(ia{sv}av)")` 再写 struct；Tmds 没有 `WriteVariant` 的 struct 重载，漏了这层同样被 daemon 掐连接 | 同上，`GetLayout` 能解出 8 行 |
 | F29 | 托盘菜单真机闭环：应用在真实会话总线上 `registered=True`，`RegisteredStatusNotifierItems` 里出现本进程条目；点「设置」（id 6）窗口从隐藏状态恢复并跳到设置页（`tray-menu-action.png`），点「退出」（id 8）进程结束，无残留 | `busctl --user call org.kde.StatusNotifierItem-<pid>-1 /MenuBar com.canonical.dbusmenu Event isvu 6 clicked s "" 0`（2026-12-07） |
 | F30 | 抽卡链接在游戏目录里就能读出来，不必等 WebView：`<install>/<Game>_Data/webCaches/<ver>/Cache/Cache_Data/data_2` 里从上一次打开记录页留下的 URL 是最新一次的；kernel 侧只按字节找前缀（`https://webstatic.mihoyo.com/hk4e/event/e20190909gacha`）取到 NUL/引号为止。真机读到 1800 字符的链接并成功发起请求，接口回 `authkey timeout`（缓存来自 2026-12-05，早已过期），页面把这种情况显示为「抽卡链接已失效，请在游戏内重新打开抽卡记录页后再读取一次」 | `STARWARD_PROBE=gacha STARWARD_PROBE_SYNC=~/Games/hk4e_cn`（2026-12-07，`gacha-sync.png`） |
+| F31 | HYP 登录回调两种形态都能认：`starward-hyp-login://callback?…` 与 `https://hyp-api.mihoyo.com/hyp/hyp-connect:callback?…`（含 `%xx` 解码、`+`→空格、以及 pairs 落在 `#` 之后的形态）。页面自身的 URL 里带着 `hyp-connect` 字样，**不能用 substring 判回调**，必须按 scheme/前缀匹配 | 真机 `STARWARD_PROBE=hyplogin STARWARD_PROBE_CALLBACK=…`，状态行显示「登录成功：已拿到 ticket（12 字符）与 token（4）」（`hyp-login-callback.png`，2026-12-07） |
 
 ---
 
@@ -165,6 +166,12 @@ Tray/TrayService.cs
 ## 9. 变更日志
 
 **2026-12-07**
+
+**2026-12-07（HYP 登录回调）**
+
+- `src/Starward.Linux/Passport/HypLoginCallback.cs`：`HypLoginCallbackParser.IsCallback` / `Parse` → `HypLoginCallback(LoginTicket, TokenId, TokenType)`，`HasToken`。原先页面用 `uri.Contains("hyp-connect")` 判回调——页面自己的地址里就含这个词，第一次导航就会误判；现在只认自定义 scheme 前缀与服务回调前缀。
+- 回调在页面里的落地：`HypLoginPage.OnNavigationStarting` 只做判定与报数，token 交换留给账号层；`ProbeCallback` 让无账号也能截到这条状态（`docs/linux-port/hyp-login-callback.png`）。
+- 回归 `tests/Starward.Tests/Passport/HypLoginCallbackTests.cs`（6 例：scheme 形态、https 形态、页面自身 URL 不算、缺 ticket、percent 解码、fragment 形态）。全量单测 348 绿。
 
 **2026-12-07（抽卡链接与同步）**
 
