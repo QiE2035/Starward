@@ -161,6 +161,14 @@ Tray/TrayService.cs
 ## 9. 变更日志
 
 **2026-12-07**
+
+**2026-12-07（战绩页）**
+
+- 新增 `src/Starward.Linux/GameRecord/GameRecordService.cs`：三游戏的「角色列表 + 实时便笺」，走 `Starward.Core.GameRecord` 的 Hyperion（国服/B 服）与 Hoyolab（国际服）客户端；设备指纹存 KVT `GameRecord.DeviceInfo`，损坏时重随机；`miHoYoApiException` 统一包成 `GameRecordException`，消息用 API 原文（先前重复追加 `(-100)` 已修）。
+- 新增 `src/Starward.LinuxApp/Pages/GameRecordPage.xaml(.cs)`：Cookie 输入 → 角色列表（昵称/等级/区服/UID）→ 便笺（三游戏各自字段），导航「战绩」入口 + `STARWARD_PROBE=record`（配 `STARWARD_PROBE_COOKIE`）。
+- 单测 `GameRecordServiceTests` 11 例，其中 `STARWARD_RECORD=1` 门控的真机用例证明 Cookie 头 + 设备指纹 + 错误映射整条链路可用（无效 Cookie 得到 `(-100)`）；全量 291 绿。截图 `game-record.png`。
+- 缺口（写进验收表第 10 行）：真实账号下的角色列表/便笺未跑；深境螺旋/模拟宇宙/式舆等分栏详情未迁。
+
 - **抽卡统计图（功能 5 的第二半）**：`src/Starward.Linux/Gacha/GachaStatistics.cs`（`GachaBucket(Uid, GachaType, Total, FiveStar, FourStar)` + `PullsPerFiveStar`、`GachaSummary.Buckets/Uids/Total/ForUid`、`GachaStatistics.TableFor(GameBiz)`/`Collect(GameBiz|string table, uids?)`，SQL 里 `CAST(GachaType AS INTEGER)` 分组、`CAST(RankType AS INTEGER) >= 5` 记五星——导入器把 rank_type 存成文本，不能靠隐式亲和力）+ `src/Starward.Linux/Gacha/GachaChartRenderer.cs`（720 宽横向条形图，Skia 重画；右侧预留 230px 放"抽数"和"五星 N · 均 X 抽"，否则长条会把两段文字压在一起——第一版就是这么翻车的）+ `GachaPoolName`（按 game 映射 100/200/301/302/400、1/2/11/12、1/2/3/5，未知 id 显示"N 号卡池"）。
   - 页面：`GachaPage` 每个账号行加「统计图」按钮（`Tag="{Binding}"` 传整行，`OnChartClick` → `ChartAsync`），图写 `<data>/Starward/gacha-charts/<游戏>-<uid>.png`，状态栏回显完整路径。应用内实测：导入 25 条 → 点按钮 → 生成 720×228 PNG（`docs/linux-port/gacha-chart-live.png`、页面 `gacha-chart-page.png`）。
   - 单测 `tests/Starward.Tests/Gacha/GachaStatisticsTests.cs` 7 例（分池计数、无五星时均抽为 null、多账号隔离、图有/无条形像素对照、卡池名映射与回退、未知游戏抛 `NotSupportedException`、`STARWARD_CHART_PREVIEW` 门控出图）。全量 **280 绿**。

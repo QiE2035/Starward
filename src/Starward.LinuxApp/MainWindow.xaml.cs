@@ -24,12 +24,26 @@ public sealed partial class MainWindow : Window
             "media" => typeof(MediaProbePage),
             "environment" => typeof(EnvironmentPage),
             "selfquery" => typeof(SelfQueryPage),
+            "record" => typeof(GameRecordPage),
             "window" => typeof(LauncherPage),
             "settings" => typeof(SettingsPage),
             "installinfo" => typeof(LauncherPage),
             _ => typeof(LauncherPage),
         };
         ContentFrame.Navigate(initial);
+
+        if (Environment.GetEnvironmentVariable("STARWARD_PROBE") == "record")
+        {
+            // Probe hook: type a cookie from the environment so the record path can be captured headlessly.
+            DispatcherQueue.TryEnqueue(async () =>
+            {
+                await System.Threading.Tasks.Task.Delay(1500);
+                if (ContentFrame.Content is GameRecordPage page)
+                {
+                    page.ProbeRoles(Environment.GetEnvironmentVariable("STARWARD_PROBE_COOKIE") ?? string.Empty);
+                }
+            });
+        }
 
         if (Environment.GetEnvironmentVariable("STARWARD_PROBE") == "gacha")
         {
@@ -89,6 +103,7 @@ public sealed partial class MainWindow : Window
         var page = tag switch
         {
             "gacha" => typeof(GachaPage),
+            "record" => typeof(GameRecordPage),
             "environment" => typeof(EnvironmentPage),
             "selfquery" => typeof(SelfQueryPage),
             "window" => typeof(LauncherPage),

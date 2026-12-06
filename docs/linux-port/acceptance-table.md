@@ -36,7 +36,7 @@
 | 7 | GameInstall | ⛔ | 已有 `InstallPlanner`（真实 API 计划：原神 5.5.0 8 包/74.6G 下载/149.3G 磁盘）+ 启动器「安装信息」，截图 `install-plan.png` | 下载/校验/解压/断点续传/Sophon chunk 全未迁；安装入口不存在 |
 | 8 | GameLauncher | 🟡 | `Pages/LauncherPage`：扫描、选游戏、切服、选 runner、HUD 开关、启动、附加程序、调试终端；`Runtime/*` 三件套真机拉起原神（F23） | 公告/活动面板（WebView）未做；启动进度与退出码判定按进程观测，未做完整状态机 |
 | 9 | GameSelector | ✅ | `Games/GameSelector.cs`（扫描根 + 手工目录，手工目录缺失也记住）、7 例单测 | — |
-| 10 | GameRecord | ⛔ | — | 52 处 WebView，且需要战绩页图表；排在 WebView 内容源之后 |
+| 10 | GameRecord | 🟡 | `GameRecord/GameRecordService.cs`（三游戏角色/便笺，Hyperion+Hoyolab 双通道，设备指纹存 KVT `GameRecord.DeviceInfo`）；`Pages/GameRecordPage.xaml(.cs)` Cookie 输入 + 角色列表 + 便笺；单测 `GameRecordServiceTests`(11，含 `STARWARD_RECORD=1` 真机报错路径)；截图 `game-record.png` | 真实 Cookie 下的角色列表/便笺未跑（没有可用账号）；战绩详情（深境螺旋/模拟宇宙/式舆防卫战等分栏）未迁；上游 Those 页面里 52 处 WebView 依赖仍要等内容源 |
 | 11 | GameSetting | 🟡 | `SettingsPage`：版本与更新（AUR 只提示不安装）、系统集成（.desktop/mimeapps 注册）、**数据与日志（路径展示 + 打开目录 + 数据库备份）**、首页背景、**启动与记录（每日切分 + 关闭到托盘）**；截图 `settings-data.png`、`settings-behaviour.png` | 逐条设置项未复核（画质/FSR/HDR 相关项），需按 `ui-spec` 过一遍 |
 | 12 | GamepadControl | ⛔ | — | 上游走 `Starward.GameInput`（Windows GameInput）；替换方案 `Silk.NET.SDL` 未接 |
 | 13 | Overlay | 🚫 | — | 游戏内网页覆盖层无等价实现；gamescope/MangoHud 只是帧率叠加（D11） |
