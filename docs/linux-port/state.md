@@ -162,6 +162,14 @@ Tray/TrayService.cs
 
 **2026-12-07**
 
+**2026-12-07（安装/更新计划）**
+
+- 新增 `src/Starward.Linux/GameInstall/GameInstallPlanner.cs`：`GameInstallPlan(GameBiz, InstalledVersion, TargetVersion, PredownloadVersion, DownloadBytes, InstallBytes, DiskFreeBytes, IsPatch)` + `IsFreshInstall`/`IsUpToDate`/`IsInstalledNewer`/`HasPredownload`/`EnoughSpace`/`Describe()`/`Compare()`。数据源是 `HoYoPlayClient.GetGamePackageAsync` + 本地 `config.ini` 的 `game_version`；有匹配 `RequiredClientVersion` 的补丁就用补丁，否则完整包。
+- **新事实（本机实测，2026-12-07）**：国服官方包信息里 原神 = 5.5.0、绝区零 = 3.2.0，而本机 `~/Games` 的客户端写的是 7.2.0 / 3.4.0 —— **渠道客户端（B 服）与官方包的版本号不是同一套编号**。因此计划里加了 `IsInstalledNewer`，本地更新时报「本地 X 高于官方 Y（渠道客户端），不在这条路径更新」，不把用户引向降级。截图 `install-plan.png`。
+- `Starward.GameInstall`（上游）**不能直接引用**：`net11.0` 但用了 `Vanara.PInvoke`，Linux 跑不了；Sophon 下载/校验/解包只能重写，已列入验收表第 7 行缺口。
+- 启动器页详情区加「检查更新」+ 结果文本；`GameId.FromGameBiz(new GameBiz(...))` 拿到真正的 store id（现造 id 会得到「服务端没有 … 的安装包信息」）。
+- 单测 `GameInstallPlannerTests` 13 例（含 `STARWARD_LIVE=1` 门控真机拉包，实测 40 GiB 级完整包）；全量 304 绿。
+
 **2026-12-07（战绩页）**
 
 - 新增 `src/Starward.Linux/GameRecord/GameRecordService.cs`：三游戏的「角色列表 + 实时便笺」，走 `Starward.Core.GameRecord` 的 Hyperion（国服/B 服）与 Hoyolab（国际服）客户端；设备指纹存 KVT `GameRecord.DeviceInfo`，损坏时重随机；`miHoYoApiException` 统一包成 `GameRecordException`，消息用 API 原文（先前重复追加 `(-100)` 已修）。

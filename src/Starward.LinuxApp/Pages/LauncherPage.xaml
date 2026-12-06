@@ -45,6 +45,12 @@
                 <TextBlock x:Name="GameTitle" FontSize="18" />
                 <TextBlock x:Name="GamePathText" Opacity="0.7" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
 
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="PlanButton" Content="检查更新" Click="OnPlanClick" />
+                    <TextBlock x:Name="PlanText" VerticalAlignment="Center" Opacity="0.75" FontSize="12"
+                               TextWrapping="Wrap" MaxWidth="520" />
+                </StackPanel>
+
                 <!-- Four buttons do not fit beside the label in a 1024-wide window, so they sit in a
                      2×2 grid under it rather than running off the edge. -->
                 <StackPanel Spacing="8">

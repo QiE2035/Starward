@@ -10,6 +10,8 @@ using Starward.Core;
 using Starward.Core.HoYoPlay;
 using Starward.Linux;
 using Starward.Linux.Games;
+using Starward.Linux.GameInstall;
+using Starward.Linux.Hosting;
 using Starward.Linux.Hosting;
 using Starward.Linux.Interop;
 using Tmds.DBus.Protocol;
@@ -271,8 +273,51 @@ var game = SelectedGame;
             : $"{game.Game.DisplayName} 暂无渠道客户端，区服由客户端本身决定。";
 
         StatusText.Text = "";
+        PlanText.Text = "";
         UpdateDebugShellHint();
     }
+
+    private void OnPlanClick(object sender, RoutedEventArgs e) => _ = ShowPlanAsync();
+
+
+    /// <summary>
+    /// Asks the package API what updating this game would cost. Nothing is downloaded: the plan is
+    /// the installer's estimate, which is all the launcher needs before it hands over to a real install.
+    /// </summary>
+    private async Task ShowPlanAsync()
+    {
+        var game = SelectedGame;
+        if (game is null)
+        {
+            return;
+        }
+
+        PlanButton.IsEnabled = false;
+        PlanText.Text = "正在查询更新…";
+        try
+        {
+            var planner = new GameInstallPlanner(CoreClientFactory.CreateHoYoPlayClient());
+            // The package API keys on the launcher's own game id, so the biz has to be resolved to it first.
+            GameId? gameId = GameId.FromGameBiz(new GameBiz(game.Game.GameId));
+            if (gameId is null)
+            {
+                PlanText.Text = $"{game.Game.GameId} 不在官方游戏清单里，无法查询更新。";
+                return;
+            }
+            GameInstallPlan plan = await planner.GetPlanAsync(gameId, game.Directory);
+            PlanText.Text = plan.Describe();
+            Logger.Info($"install plan {game.Game.GameId}: {plan.Describe()}");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or NotSupportedException)
+        {
+            PlanText.Text = "查询失败：" + ex.Message;
+        }
+        finally
+        {
+            PlanButton.IsEnabled = true;
+        }
+    }
+
 
     private void UpdateDebugShellHint()
     {
