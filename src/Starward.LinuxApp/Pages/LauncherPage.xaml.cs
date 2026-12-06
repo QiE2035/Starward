@@ -108,6 +108,15 @@ public sealed partial class LauncherPage : PageBase
         }
     }
 
+    private void OnNoticesClick(object sender, RoutedEventArgs e)
+    {
+        if (HasGame)
+        {
+            Frame.Navigate(typeof(NoticesPage), CurrentGameBiz);
+        }
+    }
+
+
     private void OnOpenInWindowClick(object sender, RoutedEventArgs e)
     {
         var game = SelectedGame;

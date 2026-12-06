@@ -67,6 +67,7 @@
                         <Button x:Name="SwitchChannelButton" Content="切到 B 服" Click="OnSwitchChannelClick" />
                         <Button Grid.Column="1" x:Name="SelfQueryButton" Content="自助查询" Click="OnSelfQueryClick" />
                         <Button Grid.Row="1" x:Name="OpenInWindowButton" Content="独立窗口" Click="OnOpenInWindowClick" />
+                        <Button Grid.Row="1" Grid.Column="1" x:Name="NoticesButton" Content="公告" Click="OnNoticesClick" />
                         <Button Grid.Row="1" Grid.Column="1" x:Name="CloudGameButton" Content="云游戏" Click="OnCloudGameClick" IsEnabled="False" />
                     </Grid>
                     <ProgressRing x:Name="SwitchProgress" Width="18" Height="18" IsActive="False" HorizontalAlignment="Left" />
