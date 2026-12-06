@@ -161,6 +161,10 @@ Tray/TrayService.cs
 ## 9. 变更日志
 
 **2026-12-07**
+- **Widget 卡片渲染完成（共享骨架）**：`WidgetCardRenderer.Render(WidgetCardSpec)` 输出 600×608（300×304 设计稿 2x），含封面裁切 + 纵向压暗、账号 chip（头像圆裁/首字占位、昵称省略号）、更新时间右对齐、体力区（数字 + `/上限` + 回复倒计时）、下方行面板；布局按游戏区分（zzz：X=12/W=576/pad 18 + 底部渐隐与近黑底板；其余 X=14/W=572/pad 24）。预览 `docs/linux-port/widget-skia.png`、`widget-skia-zzz.png`。
+  - **仍缺**：zzz 的 survey/active 特色块与 `zzz-letter` 水印、各游戏真实图标资源（现用圆点/菱形占位）。
+- 单测 88 → **99 绿**（尺寸、面板压暗、字形像素、金色数值、封面 cover 裁切、缺图回退、三种布局、长昵称省略）。
+
 - **截图链路打通**：`ScreenshotPortal`（`org.freedesktop.portal.Screenshot`，请求路径按规范由 unique name + handle_token 预计算，`Response` 信号读 `(u, a{sv})` → `uri`）、`ScreenshotService`（把 portal 落盘的文件移入 Starward 截图目录、生成 320 缩略图，非 0 响应码视为用户取消）。真机实测（2026-12-07）：非交互截图 **246–294 ms** 返回，`~/图片/Screenshot_20261207_*.png`，295,964 字节，随后归档并出缩略图。
 - **F27**：XDG portal 在本机 KDE 上**不弹授权框**、非交互截图直接成功；portal 写入的是用户配置的本地化目录（中文系统为 `~/图片`），所以要靠返回的 `uri` 而不是猜路径。
 - 单测 84 → **88 绿**（请求路径、`file://` 转路径、选项字典、服务归档与取消、时间戳命名）。
