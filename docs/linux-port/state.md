@@ -114,9 +114,9 @@ Tray/TrayService.cs
 | # | 假设 | 状态 | 验证方法 |
 |---|---|---|---|
 | A1 | 米哈游反作弊两关：wdfldr 缺失 → code 1114；启动者非 `steam.exe` → code 643 | ✅ **已验证（2026-12-06）**：直调 `proton waitforexitandrun` 即由 `steam.exe` 拉起，`game_security_protection.exe` 正常启动，游戏进到协议/登录层，无 1114/643 | `m1-genshin-agreement.png`、F17 |
-| A2 | `STEAM_COMPAT_APP_ID` 取值影响 protonfixes 行为 | 未验证 | 对比不同 APP_ID 下日志 |
+| A2 | `STEAM_COMPAT_APP_ID` 取值影响 protonfixes 行为 | ✅ **已读源码判定（2026-12-07）**：`proton:1615-1635` 只用它查三张按 appid 的兼容性表（noxalia / nohardwarescheduling / gamedrive），对 hk4e/hkrpg/nap 无命中；`SteamGameId` 另有若干分支但同样是我们之外的 appid。结论：不设、设占位值都不影响这三款游戏 | `sed -n '1605,1640p' …/dwproton/proton` |
 | A3 | 同 prefix 已有进程时，反作弊是否拒绝后续启动 | ⏸ **用户裁定不必验证**（2026-12-06）：反作弊已通过，双开属边缘场景，按"启动前检测同 prefix 进程组并提示"处理即可 | — |
-| A4 | B 服账号在 `user.reg` 中的键名是否与官服一致 | 未验证 | 对比 B 服/官服登录后的 reg 差异 |
+| A4 | B 服账号在 `user.reg` 中的键名是否与官服一致 | ✅ **已验证（2026-12-07）**：B 服会话的键名带渠道段 —— `MIHOYOSDK_ADL_PROD_CN_14_0_h4052138443`（官服是 `…_CN_h3123967166`）。`Accounts/WineAccountRegistry.cs` 按渠道前缀解析并在无匹配时回退原键名，真实 `user.reg` 上 capture/apply 字节级无损（`GameAccountTests`） | 真实前缀 `user.reg` + 单测 |
 | A5 | 星布谷地（`hyg_cn`）在 dwproton 下可运行 | 未验证 | 单独试跑 |
 
 ---
