@@ -118,7 +118,7 @@ Tray/TrayService.cs
 
 | 缺口 | 影响 | 处置 | 状态 |
 |---|---|---|---|
-| **Uno Linux WebView 子窗口尺寸** | 原以为卡 7 功能 / 183 处引用 | **F20 实测：7.0.65 已正确跟随布局**，无需 fork 修尺寸；剩余问题变成 ①NVIDIA DMABUF 白屏（env 规避，F21）②`WebResourceRequested` 缺实现（F22，登录改成脚本桥/API 直连） | 尺寸：已排除；DMABUF：已找到规避；资源拦截：待设计替代 |
+| **Uno Linux WebView 子窗口尺寸** | 原以为卡 7 功能 / 183 处引用 | **F20 实测：7.0.65 已正确跟随布局**，无需 fork 修尺寸；①NVIDIA DMABUF 白屏：`WebViewEnvironment.ApplyDefaults()` 在 `Program.Main` 里按 `/proc/driver/nvidia/version` 判定后设 `WEBKIT_DISABLE_DMABUF_RENDERER=1`（用户显式设过则不覆盖）②`WebResourceRequested` 缺实现：改用**本地回环 HTTP 服务**供给虚拟域内容（`https://starward.local/*` → `http://127.0.0.1:<port>/*`），随对应功能（CutsceneResourceWindow、HypLoginWindow）一起落地 | 尺寸：已排除；DMABUF：已实现默认值；资源拦截：方案已定，待随功能实现 |
 | Win2D/ComputeSharp 效果（effect graph、滤镜） | 5 功能 / ~200 处 | SkiaSharp 自绘 + `RuntimeEffect` | 未开始（第二主线） |
 | `Tmds.DBus` 高层 `Properties.GetAll` 报 `UnknownMethod` | 托盘 | 现用手写低层 = **shim** | 待补 issue 或 fork |
 | Uno `Image.NineGrid` 未实现（Uno0001） | 9-slice 显示 | 模板中已移除绑定 | 待上游 |
