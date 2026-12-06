@@ -161,6 +161,10 @@ Tray/TrayService.cs
 ## 9. 变更日志
 
 **2026-12-07**
+- **抽卡导入落地（功能 5 的一半）**：`src/Starward.Linux/Gacha/UigfImporter.cs` —— UIGF v4 四个品类（`hk4e`/`hkrpg`/`nap`/`hk4e_ugc`）写进本地四张表，`INSERT OR REPLACE` 按 `(uid,id)`，重复导入不增行、新文件纠正旧行。7 例单测（幂等/纠正/缺 uid 跳过/未知键忽略/非 JSON 报错/路径不存在）。
+  - **UIGF 的事实**：uid 与 lang 挂在 archive 上、不在 item 上（第一版按 item 取 uid 过滤成 0 条，是测试抓出来的）；星穹铁道表多一列 `GachaId NOT NULL`，UIGF 没有这个字段，导入记 0 = "卡池未知"，写进页面说明。
+  - `GachaPage` 从空壳换成「路径输入 + 导入 + 账号列表（按 uid 聚合，含五星数）」，app 内实测导入 3 条（截图 `gacha-import.png`）；`STARWARD_PROBE=gacha` + `STARWARD_PROBE_UIGF` 可无指针复现。
+  - 未做：UIGF **导出**、抽卡链接读取（WebView 主线）、统计图。
 - **22 ViewHost 多视图落地**：`src/Starward.LinuxApp/SecondaryWindow.cs` —— 一个 `Frame` 一个窗口，`Open(pageType, parameter, title)` 用**与窗口内导航完全相同的参数**，页面分不出被放进了哪个窗口。启动器新增「独立窗口」按钮；`STARWARD_PROBE=window` 自动开第二窗口。实测同一进程出现两个顶层窗口（`Starward`、`Starward · 原神`），第二个窗口独立渲染正常（截图 `second-window.png`）。Uno 7 + X11 支持多 `Window`，这条以前没验证过。
   - 页面按导航参数预选游戏：`LauncherPage.LoadGames` 里按 `CurrentGameBiz` 找下标，独立窗口打开即定位到该游戏。
 - **验收表建立**：`docs/linux-port/acceptance-table.md` —— 27 行（4 基类 + 23 功能），每行带证据与缺口，是唯一的完成度账本。首版盘点：✅15 / 🟡5 / ⛔6 / 🚫1；顺手纠正一处：`GachaPage` 只是空壳占位页（原审计写的"已有导入"不成立），Gacha 记为 ⛔。
