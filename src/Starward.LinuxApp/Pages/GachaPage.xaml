@@ -4,7 +4,7 @@
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:pages="using:Starward.LinuxApp.Pages"
       Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
-    <ScrollViewer>
+    <ScrollViewer x:Name="GachaScroll">
         <StackPanel Margin="32,24" Spacing="16" MaxWidth="1100" HorizontalAlignment="Left">
 
             <TextBlock FontSize="24" Text="抽卡记录" />
@@ -58,22 +58,26 @@
                         <DataTemplate>
                             <Border BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,0,8"
                                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
-                                <Grid ColumnSpacing="12">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0" Spacing="4">
-                                        <TextBlock FontWeight="SemiBold" Text="{Binding Title}" />
-                                        <TextBlock Opacity="0.7" Text="{Binding Detail}" />
+                                <StackPanel Spacing="8">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock FontWeight="SemiBold" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Opacity="0.7" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
-                                    <Button Grid.Column="1" VerticalAlignment="Center" Content="统计图"
-                                            Tag="{Binding}" Click="OnChartClick" />
-                                </Grid>
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button Content="统计图" Tag="{Binding}" Click="OnChartClick" />
+                                        <Button Content="五星记录" Tag="{Binding}" Click="OnPityClick" />
+                                    </StackPanel>
+                                </StackPanel>
                             </Border>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+            </StackPanel>
+
+            <StackPanel x:Name="PitySection" Spacing="8" Visibility="Collapsed">
+                <TextBlock FontSize="18" FontWeight="SemiBold" x:Name="PityTitle" Text="五星记录" />
+                <TextBlock x:Name="PityText" TextWrapping="Wrap" FontFamily="Cascadia Mono, monospace"
+                           IsTextSelectionEnabled="True" />
             </StackPanel>
 
             <TextBlock Opacity="0.55" TextWrapping="Wrap"

@@ -137,6 +137,27 @@ public sealed partial class GachaPage : PageBase
     }
 
 
+    /// <summary>Shows the five-star history of the first account, for headless captures.</summary>
+    public void ProbePity()
+    {
+        if (AccountList.ItemsSource is IEnumerable<AccountRow> rows)
+        {
+            if (rows.FirstOrDefault() is { Game: { } game } first)
+            {
+                ShowPity(first, game);
+            }
+        }
+    }
+
+
+    /// <summary>Scrolls the page to the end, for headless captures of sections below the fold.</summary>
+    public Task ScrollToBottomAsync()
+    {
+        GachaScroll.ChangeView(null, GachaScroll.ScrollableHeight, null);
+        return Task.CompletedTask;
+    }
+
+
     /// <summary>Runs an export to a path supplied by the environment, for headless captures.</summary>
     public void ProbeExport(string path)
     {
@@ -280,6 +301,66 @@ public sealed partial class GachaPage : PageBase
             ImportStatus.Text = ex.Message;
         }
     }
+
+
+    private void OnPityClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: AccountRow { Game: { } game } row })
+        {
+            return;
+        }
+
+        ShowPity(row, game);
+    }
+
+
+    /// <summary>
+    /// The five-star history is text rather than a chart: what a player reads here is "which pull number it
+    /// came on", and a row of numbers answers that more precisely than a bar.
+    /// </summary>
+    private void ShowPity(AccountRow row, string game)
+    {
+        try
+        {
+            var biz = GameIdFrom(game);
+            var histories = GachaPity.Collect(biz, row.Uid);
+            var lines = new List<string>();
+            foreach (var history in histories)
+            {
+                lines.Add($"{PoolName(history.GachaType)} · 共 {history.Entries.Count} 个五星 · "
+                          + (history.AveragePulls is { } average ? $"平均 {average:F1} 抽" : "还没有五星")
+                          + $" · 当前垫 {history.CurrentPity} 抽");
+                foreach (var entry in history.Entries.OrderByDescending(x => x.Time))
+                {
+                    lines.Add($"    {entry.Time:yyyy-MM-dd HH:mm}  {entry.Name}  第 {entry.Pulls} 抽");
+                }
+                lines.Add("");
+            }
+
+            PityTitle.Text = $"{game} · UID {row.Uid} 的五星记录";
+            PityText.Text = lines.Count > 0 ? string.Join('\n', lines).TrimEnd() : "本地还没有这个账号的抽卡记录。";
+            PitySection.Visibility = Visibility.Visible;
+        }
+        catch (Exception ex) when (ex is NotSupportedException or InvalidOperationException)
+        {
+            ImportStatus.Text = ex.Message;
+        }
+    }
+
+
+    /// <summary>Pool ids as the games report them; unknown ids fall back to the raw number rather than guessing.</summary>
+    private static string PoolName(int gachaType) => gachaType switch
+    {
+        1 => "常驻跃迁",
+        2 => "角色活动跃迁",
+        11 => "角色活动祈愿",
+        12 => "武器活动祈愿",
+        200 => "常驻祈愿",
+        301 => "角色活动祈愿",
+        302 => "武器活动祈愿",
+        500 => "集录祈愿",
+        _ => $"池 {gachaType}",
+    };
 
 
     private static GameBiz GameIdFrom(string game) => game switch
