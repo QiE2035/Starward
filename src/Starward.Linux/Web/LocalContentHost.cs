@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -17,6 +18,12 @@ namespace Starward.Linux.Web;
 /// of teaching WebKit a fake host, the files are served by a real HTTP server and the page loads
 /// <c>http://127.0.0.1:{port}/…</c> — an ordinary request, so no private API is involved.
 /// </remarks>
+/// <para>
+/// A page that was written to talk to its own host over relative URLs needs more than its files.
+/// With <c>upstream</c> set, any path without a local file is forwarded verbatim to that host, so
+/// the page keeps one origin and its API calls stay same-origin — which is exactly what the
+/// Windows build got for free by answering the real host name.
+/// </para>
 public sealed class LocalContentHost : IDisposable, IAsyncDisposable
 {
     private static readonly Dictionary<string, string> ContentTypes = new(StringComparer.OrdinalIgnoreCase)
@@ -42,14 +49,25 @@ public sealed class LocalContentHost : IDisposable, IAsyncDisposable
         [".txt"] = "text/plain; charset=utf-8",
     };
 
+    private static readonly string[] HopByHopHeaders =
+    [
+        "Connection", "Keep-Alive", "Proxy-Authenticate", "Proxy-Authorization",
+        "TE", "Trailer", "Transfer-Encoding", "Upgrade", "Host", "Content-Length",
+    ];
+
     private readonly string _contentRoot;
+    private readonly Uri? _upstream;
+    private readonly string? _upstreamOrigin;
+    private readonly HttpClient _http = new(new SocketsHttpHandler { AllowAutoRedirect = false });
     private readonly HttpListener _listener;
     private readonly CancellationTokenSource _cts = new();
     private Task? _pump;
 
-    private LocalContentHost(string contentRoot, HttpListener listener, Uri baseAddress)
+    private LocalContentHost(string contentRoot, Uri? upstream, HttpListener listener, Uri baseAddress)
     {
         _contentRoot = contentRoot;
+        _upstream = upstream;
+        _upstreamOrigin = upstream is null ? null : upstream.GetLeftPart(UriPartial.Authority);
         _listener = listener;
         BaseAddress = baseAddress;
     }
@@ -63,7 +81,7 @@ public sealed class LocalContentHost : IDisposable, IAsyncDisposable
     /// Bind a listener on <paramref name="port"/> (0 picks a free port) serving
     /// <paramref name="contentRoot"/>.
     /// </summary>
-    public static LocalContentHost Start(string contentRoot, int port = 0)
+    public static LocalContentHost Start(string contentRoot, int port = 0, string? upstream = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(contentRoot);
         var root = Path.GetFullPath(contentRoot);
@@ -87,7 +105,8 @@ public sealed class LocalContentHost : IDisposable, IAsyncDisposable
         listener.Prefixes.Add(prefix);
         listener.Start();
 
-        var host = new LocalContentHost(root, listener, new Uri(prefix));
+        var upstreamUri = string.IsNullOrWhiteSpace(upstream) ? null : new Uri(upstream);
+        var host = new LocalContentHost(root, upstreamUri, listener, new Uri(prefix));
         host._pump = host.PumpAsync(host._cts.Token);
         return host;
     }
@@ -130,6 +149,12 @@ public sealed class LocalContentHost : IDisposable, IAsyncDisposable
             }
 
             var resolved = Resolve(path);
+            if (resolved is null && _upstream is not null)
+            {
+                await ProxyAsync(context).ConfigureAwait(false);
+                return;
+            }
+
             if (resolved is null)
             {
                 response.StatusCode = (int)HttpStatusCode.NotFound;
@@ -141,10 +166,25 @@ public sealed class LocalContentHost : IDisposable, IAsyncDisposable
             }
 
             var bytes = await File.ReadAllBytesAsync(resolved).ConfigureAwait(false);
-            response.StatusCode = (int)HttpStatusCode.OK;
-            response.ContentType = ContentTypes.TryGetValue(Path.GetExtension(resolved), out var type)
+            var contentType = ContentTypes.TryGetValue(Path.GetExtension(resolved), out var type)
                 ? type
                 : "application/octet-stream";
+
+            // A bundle built for its own host hard-codes absolute API URLs; left alone they leave the
+            // loopback origin and die on CORS. Pointing them back here keeps every request same-origin,
+            // which is what the real host does anyway.
+            if (_upstreamOrigin is not null && IsTextual(contentType))
+            {
+                var text = Encoding.UTF8.GetString(bytes);
+                var rewritten = text.Replace(_upstreamOrigin, BaseAddress.GetLeftPart(UriPartial.Authority), StringComparison.Ordinal);
+                if (!ReferenceEquals(rewritten, text))
+                {
+                    bytes = Encoding.UTF8.GetBytes(rewritten);
+                }
+            }
+
+            response.StatusCode = (int)HttpStatusCode.OK;
+            response.ContentType = contentType;
             response.Headers["Cache-Control"] = "no-store";
             response.ContentLength64 = bytes.Length;
             await response.OutputStream.WriteAsync(bytes).ConfigureAwait(false);
@@ -165,6 +205,81 @@ public sealed class LocalContentHost : IDisposable, IAsyncDisposable
             }
         }
     }
+
+    /// <summary>
+    /// Forward a request to the upstream host and copy the answer back, so a page that expects to
+    /// live on that host keeps working from loopback.
+    /// </summary>
+    private async Task ProxyAsync(HttpListenerContext context)
+    {
+        var request = context.Request;
+        var response = context.Response;
+
+        var target = new Uri(_upstream!, request.Url!.PathAndQuery);
+        using var outgoing = new HttpRequestMessage(new HttpMethod(request.HttpMethod), target);
+
+        if (request.HasEntityBody)
+        {
+            var body = new MemoryStream();
+            await request.InputStream.CopyToAsync(body).ConfigureAwait(false);
+            body.Position = 0;
+            outgoing.Content = new StreamContent(body);
+            if (!string.IsNullOrEmpty(request.ContentType))
+            {
+                outgoing.Content.Headers.TryAddWithoutValidation("Content-Type", request.ContentType);
+            }
+        }
+
+        foreach (string name in request.Headers)
+        {
+            if (HopByHopHeaders.Contains(name, StringComparer.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var values = request.Headers.GetValues(name);
+            if (values is null)
+            {
+                continue;
+            }
+
+            if (!outgoing.Headers.TryAddWithoutValidation(name, values))
+            {
+                outgoing.Content?.Headers.TryAddWithoutValidation(name, values);
+            }
+        }
+
+        using var upstreamResponse = await _http.SendAsync(outgoing, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
+        response.StatusCode = (int)upstreamResponse.StatusCode;
+        foreach (var header in upstreamResponse.Headers)
+        {
+            if (HopByHopHeaders.Contains(header.Key, StringComparer.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            response.Headers[header.Key] = string.Join(", ", header.Value);
+        }
+
+        foreach (var header in upstreamResponse.Content.Headers)
+        {
+            if (header.Key.Equals("Content-Length", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            response.Headers[header.Key] = string.Join(", ", header.Value);
+        }
+
+        var payload = await upstreamResponse.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+        response.ContentLength64 = payload.Length;
+        await response.OutputStream.WriteAsync(payload).ConfigureAwait(false);
+    }
+
+    private static bool IsTextual(string contentType)
+        => contentType.StartsWith("text/", StringComparison.OrdinalIgnoreCase)
+            || contentType.Contains("javascript", StringComparison.OrdinalIgnoreCase)
+            || contentType.Contains("json", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Map a request path to a file inside the content root, refusing anything that escapes it.
@@ -214,5 +329,6 @@ public sealed class LocalContentHost : IDisposable, IAsyncDisposable
         }
 
         _cts.Dispose();
+        _http.Dispose();
     }
 }

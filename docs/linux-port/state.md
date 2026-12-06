@@ -166,6 +166,11 @@ Tray/TrayService.cs
   - 修掉"当前版本：dev"：**Uno.Sdk 把三个版本特性生成器都关掉了**（`GenerateAssemblyVersionAttribute` / `FileVersion` / `InformationalVersion` = false，因为它打包时注入版本），所以 `<Version>` 写了也不进程序集。在 `Starward.LinuxApp.csproj` 里显式置 true，并把 `Version` 定为 `0.1.0`、`IncludeSourceRevisionInInformationalVersion=false`。启动日志现在有 `version=0.1.0.0` 可核。
 - **WebView 闸门复验通过（wv-gate）**：`STARWARD_PROBE=webview` → 应用自检到 `WEBKIT_DISABLE_DMABUF_RENDERER` 缺失就把自己带该变量重启（`src/Starward.Linux/Interop/WebViewEnvironment.cs:16` 的 `DmaBufSwitch`），随后回环 HTTP（`127.0.0.1:40457`）供页、WebKitGTK 渲染：**中文正常、三色块正常、布局无裁切**，截图 `webview-gate.png`。结论：不是宿主机缺陷，是 WebKitGTK 的 DMABUF 渲染器与本机 GPU 栈不兼容，用开关规避即可——**不需要 fork Uno host**（推翻早前"必须修 host"的判断）。
   - 判据边界：闸门证明的是"WebKitGTK 能在 Uno 的 Skia 窗口里正确显示内容"，不是"米哈游页面的脚本/网络请求都能跑"。真页面（登录、抽卡记录）还要逐页验。
+- **HYP 登录页落地（功能 13 的一半）**：`src/Starward.LinuxApp/Pages/HypLoginPage.xaml(.cs)`，`STARWARD_PROBE=hyplogin` 可截。
+  - 内容来源：`Starward.Assets 0.7.1` NuGet 里的 `Assets/Web/hyp_cn`（5.2 MB 签名 JS，Windows 版就是它），由 `LocalContentHost` 回环供给，不再依赖 `WebResourceRequested` 虚拟主机。
+  - **关键突破：回环 HTTP + 反代 + 源改写**。`LocalContentHost.Start(root, upstream: "https://hyp-api.mihoyo.com")` 新增两份能力：①没有本地文件的路径原样反代到 upstream（`ProxyAsync`，逐跳头过滤）；②供给 `.html/.js/.css/.json` 时把 `upstream` 的 origin 字面替换成回环 origin。原因：bundle 里的 API 是**绝对地址** `https://hyp-api.mihoyo.com/hyp/hyp-connect/...`（`main_1_20_2_cn_*.js`），从 `127.0.0.1` 直连必然跨域失败——只反代不改写时页面报"网络请求异常"；改写后**登录页完整渲染**（游戏卡片、星布谷地、崩坏 art、预约角标），说明 API 数据已取回，截图 `hyp-login.png`。
+  - 回调：`schema=starward-hyp-login` 是页面自己的查询参数，**用 `uri.StartsWith("starward-hyp-login:")` 判**，不能用 `Contains`（首次导航就会误命中）。注：Uno 的 `WebView2` 控制级 `NavigationStarting` 事件存在，`args` 有 `Uri`（未验证有 `Cancel`，本轮没用到）。
+  - 未验证：真正的账号登录→回调带 token 这一步没跑（需要账号）；`loginThirdparty` 第三方登录、`deviceFp` 真实性都没做，用的是占位值 `starward-linux`。
 - **抽卡导入落地（功能 5 的一半）**：`src/Starward.Linux/Gacha/UigfImporter.cs` —— UIGF v4 四个品类（`hk4e`/`hkrpg`/`nap`/`hk4e_ugc`）写进本地四张表，`INSERT OR REPLACE` 按 `(uid,id)`，重复导入不增行、新文件纠正旧行。7 例单测（幂等/纠正/缺 uid 跳过/未知键忽略/非 JSON 报错/路径不存在）。
   - **UIGF 的事实**：uid 与 lang 挂在 archive 上、不在 item 上（第一版按 item 取 uid 过滤成 0 条，是测试抓出来的）；星穹铁道表多一列 `GachaId NOT NULL`，UIGF 没有这个字段，导入记 0 = "卡池未知"，写进页面说明。
   - `GachaPage` 从空壳换成「路径输入 + 导入 + 账号列表（按 uid 聚合，含五星数）」，app 内实测导入 3 条（截图 `gacha-import.png`）；`STARWARD_PROBE=gacha` + `STARWARD_PROBE_UIGF` 可无指针复现。

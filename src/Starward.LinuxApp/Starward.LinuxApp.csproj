@@ -27,5 +27,8 @@
 		<ProjectReference Include="..\Starward.Compat\Starward.Compat.csproj" />
 		<ProjectReference Include="..\Starward.Core\Starward.Core.csproj" />
 		<ProjectReference Include="..\Starward.Linux\Starward.Linux.csproj" />
+		<!-- The HYP login page is signed JS shipped as a NuGet content package; the port needs the same
+		     bytes the Windows build serves, not a reimplementation of miHoYo's login form. -->
+		<PackageReference Include="Starward.Assets" Version="0.7.1" />
 	</ItemGroup>
 </Project>

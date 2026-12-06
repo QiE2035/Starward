@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 using Starward.Linux.Web;
 using Xunit;
 
@@ -123,5 +124,105 @@ public sealed class LocalContentHostTests : IDisposable
     public void A_missing_root_is_rejected()
     {
         Assert.Throws<DirectoryNotFoundException>(() => LocalContentHost.Start(Path.Combine(_root, "missing")));
+    }
+
+    [Fact]
+    public async Task Forwards_paths_without_a_local_file_to_the_upstream()
+    {
+        using var upstream = new StubServer("/hyp/hyp-connect/api", """{"retcode":0}""");
+        using var host = LocalContentHost.Start(_root, upstream: upstream.BaseAddress.ToString());
+
+        var (status, body) = await GetAsync(new Uri(host.BaseAddress, "hyp/hyp-connect/api?launcher_id=jGHBHlcOq1"));
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal("""{"retcode":0}""", body);
+    }
+
+
+    [Fact]
+    public async Task Local_files_win_over_the_upstream()
+    {
+        using var upstream = new StubServer("/", "from upstream");
+        using var host = LocalContentHost.Start(_root, upstream: upstream.BaseAddress.ToString());
+
+        var (status, body) = await GetAsync(new Uri(host.BaseAddress, "note.txt"));
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal("plain", body);
+    }
+
+
+    [Fact]
+    public async Task Served_text_points_the_upstream_origin_back_at_loopback()
+    {
+        using var upstream = new StubServer("/hyp/x", "x");
+        var origin = upstream.BaseAddress.GetLeftPart(UriPartial.Authority);
+        File.WriteAllText(Path.Combine(_root, "api.js"), $"""fetch("{origin}/hyp/x")""");
+        using var host = LocalContentHost.Start(_root, upstream: upstream.BaseAddress.ToString());
+
+        var (status, body) = await GetAsync(new Uri(host.BaseAddress, "api.js"));
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        // The bundle hard-codes the host it was built for; after the rewrite it names the loopback
+        // server instead, which keeps the request same-origin.
+        Assert.Contains($"{host.BaseAddress.GetLeftPart(UriPartial.Authority)}/hyp/x", body);
+        Assert.DoesNotContain(origin, body);
+    }
+
+
+    private sealed class StubServer : IDisposable
+    {
+        private readonly HttpListener _listener = new();
+        private readonly Task _pump;
+
+        public StubServer(string path, string payload)
+        {
+            var probe = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+            probe.Start();
+            var port = ((IPEndPoint)probe.LocalEndpoint).Port;
+            probe.Stop();
+
+            BaseAddress = new Uri($"http://127.0.0.1:{port}/");
+            _listener.Prefixes.Add(BaseAddress.ToString());
+            _listener.Start();
+            _pump = Task.Run(async () =>
+            {
+                while (_listener.IsListening)
+                {
+                    HttpListenerContext context;
+                    try
+                    {
+                        context = await _listener.GetContextAsync();
+                    }
+                    catch (Exception)
+                    {
+                        return;
+                    }
+
+                    var body = Encoding.UTF8.GetBytes(payload);
+                    context.Response.StatusCode = 200;
+                    context.Response.ContentType = "application/json";
+                    context.Response.ContentLength64 = body.Length;
+                    await context.Response.OutputStream.WriteAsync(body);
+                    context.Response.Close();
+                }
+            });
+        }
+
+        public Uri BaseAddress { get; }
+
+        public void Dispose()
+        {
+            _listener.Stop();
+            _listener.Close();
+            try
+            {
+                _pump.Wait(TimeSpan.FromSeconds(2));
+            }
+            catch (AggregateException)
+            {
+                // teardown races are expected
+            }
+        }
     }
 }

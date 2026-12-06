@@ -14,6 +14,7 @@ public sealed partial class MainWindow : Window
         Type initial = Environment.GetEnvironmentVariable("STARWARD_PROBE") switch
         {
             "webview" => typeof(WebViewProbePage),
+            "hyplogin" => typeof(HypLoginPage),
             "media" => typeof(MediaProbePage),
             "environment" => typeof(EnvironmentPage),
             "selfquery" => typeof(SelfQueryPage),

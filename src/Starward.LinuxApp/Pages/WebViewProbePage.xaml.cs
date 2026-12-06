@@ -23,6 +23,18 @@ public sealed partial class WebViewProbePage : Page
     {
         base.OnNavigatedTo(e);
 
+        // A remote URL bypasses the loopback host: the gate proved local rendering, this proves the
+        // network stack (TLS, redirects, script) that the real login and record pages need.
+        var url = Environment.GetEnvironmentVariable("STARWARD_WEBVIEW_URL");
+        if (!string.IsNullOrEmpty(url))
+        {
+            ContentHost.Visibility = Microsoft.UI.Xaml.Visibility.Visible;
+            ErrorText.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
+            ContentHost.Source = new Uri(url);
+            AddressText.Text = $"内容源：{url}（远程，验证网络与脚本）";
+            return;
+        }
+
         var root = Environment.GetEnvironmentVariable("STARWARD_WEBVIEW_ROOT") ?? "/tmp/wvprobe";
         try
         {
