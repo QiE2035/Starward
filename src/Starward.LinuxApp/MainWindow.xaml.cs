@@ -70,6 +70,22 @@ public sealed partial class MainWindow : Window
             });
         }
 
+        if (Environment.GetEnvironmentVariable("STARWARD_PROBE") == "cloud"
+            && Environment.GetEnvironmentVariable("STARWARD_PROBE_CLOUD") is { Length: > 0 })
+        {
+            DispatcherQueue.TryEnqueue(async () =>
+            {
+                await System.Threading.Tasks.Task.Delay(2500);
+                // The page needs a game in hand; the probe supplies one the way the launcher does.
+                ContentFrame.Navigate(typeof(LauncherPage), new GameBiz(GameBiz.hk4e_cn));
+                await System.Threading.Tasks.Task.Delay(800);
+                if (ContentFrame.Content is LauncherPage launcher)
+                {
+                    launcher.ProbeCloud();
+                }
+            });
+        }
+
         if (Environment.GetEnvironmentVariable("STARWARD_PROBE") == "graphics")
         {
             DispatcherQueue.TryEnqueue(async () =>

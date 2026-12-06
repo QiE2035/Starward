@@ -210,6 +210,7 @@ public sealed partial class LauncherPage : PageBase
             using var connection = new DBusConnection(DBusAddress.Session);
             await connection.ConnectAsync();
             await OpenUriPortal.OpenAsync(connection, url);
+            Logger.Info($"opened the cloud game page {url}");
         }
         catch (Exception ex) when (ex is InvalidOperationException or TimeoutException or OperationCanceledException or System.IO.IOException)
         {
@@ -294,6 +295,13 @@ var game = SelectedGame;
 
 
     /// <summary>The prefix's <c>user.reg</c>, which is where the game keeps its own settings.</summary>
+    /// <summary>Opens the selected game's cloud page, for headless checks of the portal call.</summary>
+    public void ProbeCloud()
+    {
+        OnCloudGameClick(this, new RoutedEventArgs());
+    }
+
+
     /// <summary>Applies a size given as "2560x1440" or "2560x1440w", for headless checks of the write path.</summary>
     public void ProbeApplyResolution(string spec)
     {

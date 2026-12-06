@@ -166,6 +166,12 @@ Tray/TrayService.cs
 
 ## 9. 变更日志
 
+### 2026-12-07 · 云游戏入口真机验证（功能 2）
+
+- 加探针 `STARWARD_PROBE=cloud` + `STARWARD_PROBE_CLOUD=1`：页面先带 `GameBiz.hk4e_cn` 导航（否则 `CurrentGameBiz` 为空、按钮回调直接 return），2.5 s 后直接调 `OnCloudGameClick`。
+- 结果：`OpenUriPortal` 走 `org.freedesktop.portal.OpenURI` 成功，日志 `INF opened the cloud game page https://ys.mihoyo.com/cloud/#/download`；本机默认浏览器 `microsoft-edge.desktop`，进程里出现 `msedge`。功能 2 从 🟡 改 ✅（网页版；云客户端在 Linux 不存在，`/proc` 探测恒 false 是平台事实）。
+- 顺手在成功路径补了一行 `Logger.Info`，此前只记失败。
+
 ### 2026-12-07 · 功能 11 收口口径
 - 音频音量四键在 `GameSettingService.cs:20-23` 只有常量声明、无任何读写方法，取值语义（0–10 还是浮点）未知，故不实现——按项目纪律「不发明上游没有的行为」。
 - 因此功能 11 剩余只有两项，都不由本机决定：HDR 亮度曲线要 jxrlib（未装）；界面内切换要在真实前缀下跑一次游戏（本机前缀是我为了读注册表拷进去的 AAGL 副本，没有对应客户端目录）。
