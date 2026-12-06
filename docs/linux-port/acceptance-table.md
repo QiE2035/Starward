@@ -45,7 +45,7 @@
 | 16 | RPC | ✅ | `Interop/SingleInstanceService.cs`（Unix socket 单实例 + 命令行转发） | 上游的 RPC 服务端能力未逐条对照 |
 | 17 | Screenshot | ✅ | `Capture/ScreenshotPortal.cs`、`Screenshot/ScreenshotService.cs`；真机非交互截图 246–294 ms、归档 + 缩略图（F27） | 批转/上传等外围操作未逐一验收 |
 | 18 | SelfQuery | ✅ | `SelfQuery/SelfQueryService.cs`（复用上游 HTTP 客户端）、`Pages/SelfQueryPage`；6 例单测、截图 `selfquery-page.png` | 整月重取依赖真实账号才可端到端验证 |
-| 19 | Setting | 🟡 | `Pages/SettingsPage`（运行环境、背景、启动项等分区已接） | 设置项未逐条对照上游清单；JSON 配置导入导出未迁 |
+| 19 | Setting | 🟡 | `Pages/SettingsPage`（版本与更新/系统集成/数据与日志/启动与记录/首页背景/手柄六个分区）；`Interop/AutostartRegistration.cs` 登录自启（5 例测试，真机隔离 XDG 验证写入 `autostart/com.starward.linux.desktop`） | 设置项未逐条对照上游清单；JSON 配置导入导出未迁 |
 | 20 | Update | ✅ | `Update/AurPackageClient.cs`、`UpdateChecker.cs`（AUR RPC 版本对比 + 提示）、8 例单测 | 自更新本身交给 pacman（用户裁决） |
 | 21 | UrlProtocol | ✅ | UrlScheme 注册写 `.desktop` + `mimeapps.list`（不调 `xdg-mime`） | — |
 | 22 | ViewHost | 🟡 | `Tray/StatusNotifierItemHost.cs`（SNI）、`Tray/DbusMenuHost.cs`（`com.canonical.dbusmenu`：GetLayout/GetProperty/GetGroupProperties/Event/EventGroup/AboutToShow(+Group)/Properties/Introspect）、`SecondaryWindow`（独立窗口内同页同参数，双窗口实测通过，截图 `second-window.png`）；真机 `registered=True`，菜单点击「设置」跳到设置页（`tray-menu-action.png`）、「退出」结束进程；单测 `DbusMenuHostTests`(5) | 窗口内 WebView 内容仍等 WebView 主线 |

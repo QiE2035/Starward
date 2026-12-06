@@ -367,12 +367,76 @@ public sealed partial class SettingsPage : Page
         CloseWindowBox.Items.Add(new ComboBoxItem { Content = "最小化到托盘", IsEnabled = App.TrayRegistered });
         CloseWindowBox.SelectedIndex = _settings.CloseWindow == CloseWindowOption.MinimizeToTray && App.TrayRegistered ? 1 : 0;
 
+        AutostartRegistration registration = Autostart;
+        AutostartCheck.IsChecked = registration.IsEnabled;
+        AutostartHint.Text = registration.IsEnabled
+            ? $"已写入 {registration.FilePath}；登录时以托盘方式启动。"
+            : "未设置自动启动。";
+
         TrayHint.Text = App.TrayRegistered
             ? "托盘项已注册，最小化后可从托盘回到窗口。"
             : "当前桌面没有可用的托盘（StatusNotifierWatcher），“最小化到托盘”不可选，关闭窗口即退出。";
 
         _loadingSettings = false;
     }
+
+    private static AutostartRegistration Autostart => new(Paths.ConfigHome);
+
+
+    private static string? ExecutablePath()
+    {
+        // Under `dotnet Starward.LinuxApp.dll` ProcessPath is the muxer; the apphost is what a session
+        // manager must start, so prefer the assembly's own launcher when the host is the muxer.
+        string? path = Environment.ProcessPath;
+        if (path is null)
+        {
+            return null;
+        }
+        return Path.GetFileNameWithoutExtension(path) is "dotnet" ? null : path;
+    }
+
+
+    private void OnAutostartClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            AutostartRegistration registration = Autostart;
+            if (AutostartCheck.IsChecked == true)
+            {
+                string? executable = ExecutablePath();
+                if (executable is null)
+                {
+                    AutostartCheck.IsChecked = false;
+                    AutostartHint.Text = "当前是以 dotnet 宿主启动的，无法写入自启项；请用发布后的可执行文件启动。";
+                    return;
+                }
+                registration.Enable(executable);
+            }
+            else
+            {
+                registration.Disable();
+            }
+            AutostartHint.Text = registration.IsEnabled
+                ? $"已写入 {registration.FilePath}；登录时以托盘方式启动。"
+                : "未设置自动启动。";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            AutostartCheck.IsChecked = Autostart.IsEnabled;
+            AutostartHint.Text = $"写入自启项失败：{ex.Message}";
+        }
+    }
+
+
+    /// <summary>Probe: flip the autostart entry so a headless run can prove the file lands where the session reads it.</summary>
+    public void ProbeAutostart(bool enable)
+    {
+        AutostartCheck.IsChecked = enable;
+        OnAutostartClick(AutostartCheck, new RoutedEventArgs());
+        // Bring the row into view so a headless capture shows the state that was just written.
+        AutostartCheck.StartBringIntoView();
+    }
+
 
     private void OnTrayAvailabilityChanged(object? sender, EventArgs e)
     {

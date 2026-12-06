@@ -47,6 +47,8 @@
                 <ComboBox x:Name="CloseWindowBox" Width="220" SelectionChanged="OnCloseWindowChanged" />
             </StackPanel>
             <TextBlock x:Name="TrayHint" Opacity="0.6" FontSize="12" TextWrapping="Wrap" />
+            <CheckBox x:Name="AutostartCheck" Content="登录时自动启动（隐藏窗口）" Click="OnAutostartClick" />
+            <TextBlock x:Name="AutostartHint" Opacity="0.6" FontSize="12" TextWrapping="Wrap" />
 
             <TextBlock Margin="0,16,0,0" FontWeight="SemiBold" Text="首页背景" />
             <TextBlock Opacity="0.6" FontSize="12" TextWrapping="Wrap"

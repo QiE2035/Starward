@@ -96,6 +96,21 @@ public sealed partial class MainWindow : Window
             });
         }
 
+        if (Environment.GetEnvironmentVariable("STARWARD_PROBE") == "settings"
+            && Environment.GetEnvironmentVariable("STARWARD_PROBE_AUTOSTART") is { Length: > 0 } autostart)
+        {
+            // Probe hook: write or remove the autostart entry so the file can be checked from the shell,
+            // which is the only way to see it without clicking a checkbox.
+            DispatcherQueue.TryEnqueue(async () =>
+            {
+                await System.Threading.Tasks.Task.Delay(1500);
+                if (ContentFrame.Content is SettingsPage page)
+                {
+                    page.ProbeAutostart(autostart == "1");
+                }
+            });
+        }
+
         if (Environment.GetEnvironmentVariable("STARWARD_PROBE") == "installinfo")
         {
             // Probe hook: ask for install metadata without a pointer, so the numbers can be captured.

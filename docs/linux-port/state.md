@@ -309,3 +309,11 @@ Tray/TrayService.cs
 - **F34（功能 7 的现状，已核到代码级）**：`Starward.GameInstall` 在本机 `net11.0` **能编译**（0 错误）。三处 `Kernel32.CreateHardLink` —— `Service/HardLinkService.cs:68`、`GameInstallRunner.cs:430`、`HotUpdate/GenshinHotUpdateStep.cs:173` —— **全部被文件系统类型判断挡住**（前两处 `DriveFormat is "NTFS" or "ReFS"` 才走链接，第三处在根目录相同且 NTFS/ReFS 时才尝试），本机 `/home` 是 **btrfs**，因此 `canHardLink` 恒为 false、直接走 `File.Copy`，**不会抛 `DllNotFoundException`**。
 - **F35（由此产生的代价）**：非 NTFS/ReFS 上安装/打补丁不做硬链接复用——已有相同 MD5 的文件要整份复制（多占磁盘、多花 I/O），`GameFileDatabase` 也不会积累条目（`TryHardLinkAsync` 提前 return false）。这是性能与空间问题，不是功能阻塞。
 - 未做：真实安装（原神 ~100GB / 崩坏3 ~20GB），受磁盘与带宽限制未启动；`DownloadService` 是 `internal` 且依赖 `IHttpClientFactory` + `ILogger`，要复用需先给出 `IServiceProvider` 装配。
+
+## 2026-12-07 · 登录自启（功能 19 的一项）
+
+- 新增 `src/Starward.Linux/Interop/AutostartRegistration.cs`：按 freedesktop 契约写 `$XDG_CONFIG_HOME/autostart/com.starward.linux.desktop`（`Exec=<exe> --minimized`、`X-GNOME-Autostart-enabled=true`），`Enable`/`Disable`/`IsEnabled`/`PointsAt`，权限 0600；不 spawn 任何进程。
+- 设置页「启动与记录」加「登录时自动启动（隐藏窗口）」勾选 + 说明行；以 `dotnet` 宿主启动时拒绝写入并说明原因（那时 `Environment.ProcessPath` 是 muxer，写进去的自启项起不来）。
+- 探针 `STARWARD_PROBE=settings` + `STARWARD_PROBE_AUTOSTART=1|0` 写完即用 shell 读文件核对。
+- 真机（隔离 `XDG_CONFIG_HOME`）：文件内容 `Exec=/home/.../net11.0-desktop/Starward.LinuxApp --minimized`，权限 `-rw-------`。
+- 5 例测试 `AutostartRegistrationTests`。
