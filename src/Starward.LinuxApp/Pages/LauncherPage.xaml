@@ -69,6 +69,14 @@
                 <TextBlock x:Name="ChannelHint" Opacity="0.6" FontSize="12" TextWrapping="Wrap"
                            Text="切服只改 config.ini 的 channel 一行，原文件会留一份带时间戳的备份。" />
 
+                <StackPanel Spacing="4">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button x:Name="InstallInfoButton" Content="安装信息" Click="OnInstallInfoClick" />
+                        <ProgressRing x:Name="InstallInfoProgress" Width="18" Height="18" IsActive="False" />
+                    </StackPanel>
+                    <TextBlock x:Name="InstallInfoText" Opacity="0.7" FontSize="12" TextWrapping="Wrap" />
+                </StackPanel>
+
                 <StackPanel Spacing="6">
                     <TextBlock FontSize="14" Text="运行时" />
                     <ComboBox x:Name="RuntimePicker" MinWidth="360" SelectionChanged="OnRuntimeChanged" />

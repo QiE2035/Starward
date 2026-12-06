@@ -2,12 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Starward.Core;
+using Starward.Core.HoYoPlay;
 using Starward.Linux;
 using Starward.Linux.Games;
+using Starward.Linux.Hosting;
 using Starward.Linux.Interop;
 using Tmds.DBus.Protocol;
 using Starward.Linux.Process;
@@ -23,6 +26,10 @@ namespace Starward.LinuxApp.Pages;
 public sealed partial class LauncherPage : PageBase
 {
     private readonly LinuxPathService _paths = new();
+
+    /// <summary>Where a new install would go: ~/Games, the same root the scanner reads.</summary>
+    private readonly string _gamesRoot = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Games");
     private readonly RuntimeCatalog _catalog;
     private readonly GameSelector _selector = new();
     private IReadOnlyList<RuntimeEntry> _runtimes = [];
@@ -113,6 +120,71 @@ public sealed partial class LauncherPage : PageBase
     /// Cloud games are browser pages, not installed clients, so "play" is a URL. The button carries
     /// the same per-game mapping the Windows card uses and stays disabled for games without one.
     /// </summary>
+    /// <summary>
+    /// Ask the launcher API what a fresh install of the selected game would cost. This is metadata
+    /// only: it downloads nothing, which is why the numbers can be shown before any install exists.
+    /// </summary>
+    /// <summary>Probe entry point: same code path as the button, without a pointer.</summary>
+    public Task ProbeInstallInfoAsync() => QueryInstallInfoAsync();
+
+    /// <summary>Probe helper: the install block sits below the fold at the default window size.</summary>
+    public void ProbeScrollToInstallInfo() => InstallInfoButton.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.1 });
+
+    private async void OnInstallInfoClick(object sender, RoutedEventArgs e) => await QueryInstallInfoAsync();
+
+    private async Task QueryInstallInfoAsync()
+    {
+        if (SelectedGame is not { } selected)
+        {
+            return;
+        }
+
+        InstallInfoButton.IsEnabled = false;
+        InstallInfoProgress.IsActive = true;
+        InstallInfoText.Text = "正在向启动器查询…";
+        try
+        {
+            var biz = new GameBiz(selected.Game.GameId);
+            GameId? gameId = GameId.FromGameBiz(biz);
+            if (gameId is null)
+            {
+                InstallInfoText.Text = "启动器接口不认识这个游戏。";
+                return;
+            }
+
+            using var http = CoreClientFactory.CreateHttpClient();
+            var client = CoreClientFactory.CreateHoYoPlayClient(http);
+            var packages = await client.GetGamePackageAsync([gameId]);
+            var package = packages.FirstOrDefault();
+            if (package is null)
+            {
+                InstallInfoText.Text = "启动器没有返回这个游戏的安装包信息。";
+                return;
+            }
+
+            InstallPlan plan = InstallPlanner.Build(package, biz, includeAudio: false);
+            long free = InstallPlanner.FreeBytes(_gamesRoot);
+            InstallInfoText.Text =
+                $"最新 {plan.Version}：{plan.Archives.Count} 个压缩包，下载 {Format(plan.DownloadBytes)}，"
+                + $"解压后占 {Format(plan.RequiredBytes)}；{_gamesRoot} 剩余 {Format(free)}"
+                + $"（{(InstallPlanner.HasRoom(plan, _gamesRoot) ? "空间够" : "空间不足")}）。"
+                + "语音包另算，每个语种十几 G。";
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or IOException)
+        {
+            InstallInfoText.Text = $"查询失败：{ex.Message}";
+        }
+        finally
+        {
+            InstallInfoButton.IsEnabled = true;
+            InstallInfoProgress.IsActive = false;
+        }
+    }
+
+    private static string Format(long bytes) => bytes >= 1L << 30
+        ? $"{bytes / (double)(1L << 30):F1} G"
+        : $"{bytes / (double)(1L << 20):F0} M";
+
     private async void OnCloudGameClick(object sender, RoutedEventArgs e)
     {
         if (CurrentGameBiz.Value is not { } biz || Starward.Linux.Games.CloudGameService.GetDownloadUrl(biz) is not { } url)

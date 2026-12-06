@@ -26,6 +26,7 @@ public sealed partial class MainWindow : Window
             "selfquery" => typeof(SelfQueryPage),
             "window" => typeof(LauncherPage),
             "settings" => typeof(SettingsPage),
+            "installinfo" => typeof(LauncherPage),
             _ => typeof(LauncherPage),
         };
         ContentFrame.Navigate(initial);
@@ -47,6 +48,21 @@ public sealed partial class MainWindow : Window
                     {
                         page.ProbeExport(export);
                     }
+                }
+            });
+        }
+
+        if (Environment.GetEnvironmentVariable("STARWARD_PROBE") == "installinfo")
+        {
+            // Probe hook: ask for install metadata without a pointer, so the numbers can be captured.
+            DispatcherQueue.TryEnqueue(async () =>
+            {
+                await System.Threading.Tasks.Task.Delay(2500);
+                if (ContentFrame.Content is LauncherPage page)
+                {
+                    await page.ProbeInstallInfoAsync();
+                    await System.Threading.Tasks.Task.Delay(600);
+                    page.ProbeScrollToInstallInfo();
                 }
             });
         }
@@ -77,6 +93,7 @@ public sealed partial class MainWindow : Window
             "selfquery" => typeof(SelfQueryPage),
             "window" => typeof(LauncherPage),
             "settings" => typeof(SettingsPage),
+            "installinfo" => typeof(LauncherPage),
             _ => typeof(LauncherPage),
         };
 

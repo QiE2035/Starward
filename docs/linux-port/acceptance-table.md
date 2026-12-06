@@ -33,7 +33,7 @@
 | 4 | Database | ✅ | `Data/StarwardDatabase.cs`（PRAGMA 迁移、Dapper 类型映射、KVT、备份）；与上游同表结构 | — |
 | 5 | Gacha | ⛔ | `Pages/GachaPage.xaml(.cs)` 目前只是空壳占位页，导航可达但没有功能 | 抽卡记录抓取依赖 WebView（与功能 20 同一条链路）；UIGF 导入导出未迁 |
 | 6 | GameAccount | ✅ | `Accounts/GameAccountRepository.cs`、`GameAccountService.cs`；真机 1,543,004 字节 `user.reg` 捕获→切换→恢复字节一致；3 例转义键名单测 | — |
-| 7 | GameInstall | ⛔ | `Games/InstallLocator.cs` 只能定位既有安装 | Sophon 安装/更新链路未迁（WebView 用于安装页） |
+| 7 | GameInstall | ⛔ | 已有 `InstallPlanner`（真实 API 计划：原神 5.5.0 8 包/74.6G 下载/149.3G 磁盘）+ 启动器「安装信息」，截图 `install-plan.png` | 下载/校验/解压/断点续传/Sophon chunk 全未迁；安装入口不存在 |
 | 8 | GameLauncher | 🟡 | `Pages/LauncherPage`：扫描、选游戏、切服、选 runner、HUD 开关、启动、附加程序、调试终端；`Runtime/*` 三件套真机拉起原神（F23） | 公告/活动面板（WebView）未做；启动进度与退出码判定按进程观测，未做完整状态机 |
 | 9 | GameSelector | ✅ | `Games/GameSelector.cs`（扫描根 + 手工目录，手工目录缺失也记住）、7 例单测 | — |
 | 10 | GameRecord | ⛔ | — | 52 处 WebView，且需要战绩页图表；排在 WebView 内容源之后 |
