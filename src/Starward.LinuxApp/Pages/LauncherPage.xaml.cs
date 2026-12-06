@@ -43,6 +43,10 @@ public sealed partial class LauncherPage : PageBase
     private IReadOnlyList<ExtraProgram> _extras = [];
 
     private readonly GameIconService _iconService;
+
+    private InstallService? _installer;
+
+    private bool _pollingInstall;
     private System.Diagnostics.Process? _gameProcess;
 
     public LauncherPage()
@@ -50,6 +54,7 @@ public sealed partial class LauncherPage : PageBase
         InitializeComponent();
         _extraStore = new ExtraProgramStore(_paths.DataDirectory);
         _iconService = new GameIconService(Path.Combine(_paths.DataDirectory, "icons"));
+        InstallPathBox.Text = _gamesRoot;
         _catalog = new RuntimeCatalog(new ProtonLocator(), new PrefixMetadataStore(), _paths.PrefixesDirectory);
         LoadRuntimes();
         LoadGames();
@@ -293,10 +298,145 @@ var game = SelectedGame;
         LoadVoiceLanguage(game);
         LoadGraphics(game);
         UpdateDebugShellHint();
+        InstallPathBox.Text = game.Directory;
+        InstallText.Text = "";
         _ = ShowGameIconAsync(game);
     }
 
     private void OnPlanClick(object sender, RoutedEventArgs e) => _ = ShowPlanAsync();
+
+
+    /// <summary>
+    /// Starts (or resumes) an install for the selected game using the upstream pipeline.
+    /// </summary>
+    /// <remarks>
+    /// The pipeline is the same code the Windows build runs: this only creates the request and then polls it,
+    /// because it reports progress by being asked rather than through events.
+    /// </remarks>
+    private async void OnInstallClick(object sender, RoutedEventArgs e)
+    {
+        var game = SelectedGame;
+        if (game is null)
+        {
+            return;
+        }
+
+        string target = string.IsNullOrWhiteSpace(InstallPathBox.Text) ? game.Directory : InstallPathBox.Text.Trim();
+        GameId? gameId = GameId.FromGameBiz(new GameBiz(game.Game.GameId));
+        if (gameId is null)
+        {
+            InstallText.Text = $"{game.Game.GameId} 不在官方游戏清单里，无法安装。";
+            return;
+        }
+
+        try
+        {
+            _installer ??= new InstallService();
+            await _installer.InitializeAsync();
+            InstallSnapshot snapshot = await _installer.StartAsync(gameId, target);
+            InstallText.Text = snapshot.Describe();
+            PauseInstallButton.IsEnabled = true;
+            StopInstallButton.IsEnabled = true;
+            Logger.Info($"install started for {snapshot.GameBiz} into {snapshot.InstallPath}");
+            StartInstallPolling(gameId);
+        }
+        catch (Exception ex) when (ex is ArgumentException or HttpRequestException or TaskCanceledException or InvalidOperationException)
+        {
+            InstallText.Text = "无法开始安装：" + ex.Message;
+            Logger.Warn($"install did not start: {ex.Message}");
+        }
+    }
+
+
+    private void OnPauseInstallClick(object sender, RoutedEventArgs e)
+    {
+        if (_installer is null || CurrentCoreGameId() is not { } gameId)
+        {
+            return;
+        }
+
+        InstallSnapshot snapshot = _installer.Pause(gameId, InstallPathBox.Text.Trim());
+        InstallText.Text = snapshot.Describe();
+        PauseInstallButton.IsEnabled = false;
+    }
+
+
+    /// <summary>Headless hook: starts an install into <c>STARWARD_PROBE_INSTALL_DIR</c>.</summary>
+    public void ProbeInstall()
+    {
+        InstallPathBox.Text = Environment.GetEnvironmentVariable("STARWARD_PROBE_INSTALL_DIR") ?? InstallPathBox.Text;
+        OnInstallClick(this, new RoutedEventArgs());
+    }
+
+
+    /// <summary>Headless hook: stops whatever install is running.</summary>
+    public void ProbeStopInstall() => OnStopInstallClick(this, new RoutedEventArgs());
+
+
+    private void OnStopInstallClick(object sender, RoutedEventArgs e)
+    {
+        if (_installer is null || CurrentCoreGameId() is not { } gameId)
+        {
+            return;
+        }
+
+        InstallSnapshot snapshot = _installer.Stop(gameId, InstallPathBox.Text.Trim());
+        InstallText.Text = snapshot.Describe();
+        PauseInstallButton.IsEnabled = false;
+        StopInstallButton.IsEnabled = false;
+    }
+
+
+    private GameId? CurrentCoreGameId() =>
+        SelectedGame is { } game ? GameId.FromGameBiz(new GameBiz(game.Game.GameId)) : null;
+
+
+    /// <summary>Refreshes the pipeline's progress until the task leaves the running states.</summary>
+    private void StartInstallPolling(GameId gameId)
+    {
+        if (_pollingInstall)
+        {
+            return;
+        }
+
+        _pollingInstall = true;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                while (_installer is not null)
+                {
+                    await Task.Delay(500).ConfigureAwait(false);
+                    InstallSnapshot? snapshot = _installer.Find(gameId);
+                    if (snapshot is null)
+                    {
+                        break;
+                    }
+
+                    DispatcherQueue.TryEnqueue(() =>
+                    {
+                        InstallText.Text = snapshot.Describe();
+                        PauseInstallButton.IsEnabled = snapshot.IsRunning;
+                        StopInstallButton.IsEnabled = snapshot.IsRunning;
+                    });
+
+                    if (!snapshot.IsRunning)
+                    {
+                        Logger.Info($"install task for {snapshot.GameBiz} ended: {snapshot.State} {snapshot.Error}");
+                        break;
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException)
+            {
+                Logger.Warn($"install polling stopped: {ex.Message}");
+            }
+            finally
+            {
+                _pollingInstall = false;
+            }
+        });
+    }
 
 
     /// <summary>

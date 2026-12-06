@@ -166,6 +166,15 @@ Tray/TrayService.cs
 
 ## 9. 变更日志
 
+### 2026-12-07 · 安装栈直接复用上游并跑通下载阶段（功能 7）
+
+- 推翻旧结论：`Starward.GameInstall` **能在 Linux 上编译**（0 错；csproj 里 `EnableWindowsTargeting` 注释本就写着"Windows API 只做运行时守卫，库必须能在 Linux 构建"）。因此不再重写安装栈，改为 `ProjectReference` 直接托管。
+- 新增 `src/Starward.Linux/GameInstall/GameInstallHost.cs`（DI 容器：`AddLogging` 桥到我们的 `Logger`、`AddHttpClient`、`AddFusionCache`、`AddStarwardGameInstall`，并把 FusionCache/HttpClient 的日志压到 Warning，否则每条缓存操作一行把管线日志埋掉）与 `InstallService.cs`（`InitializeAsync` / `StartAsync` / `PrepareAsync` / `Pause` / `Stop` / `Find` / `All`，`InstallSnapshot.Describe()` 生成进度行文本）。
+- 三个集成坑（都曾让测试红）：`LauncherConfig` 无法由 GameId 推导，必须先 `UpdateLauncherClientMapAsync`；`HoYoPlayService` 是 **scoped**，建映射与读映射必须同一个 scope；`StartOrContinueTask` 在无 context 时**只返回 `Stop`、不执行**，要先 `CreateContextAsync`。
+- 启动器页接上「安装到 + 安装/更新 + 暂停 + 停止 + 进度行」。**UI 线程上不能用 `GetAwaiter().GetResult()` 等初始化**（异步续体回不到 UI 线程 → 点了没反应、日志无 `install started`），改成 `async void` + `await`。
+- 真机（2026-12-07，`STARWARD_PROBE=install`，目标 `/tmp/inst-t/target`）：`install launcher map ready: jGHBHlcOq1, VYTpXlbWo8` → `install started for hk4e_cn` → `[PrepareStep] Prepare install task, path: /tmp/inst-t/target, audio: Chinese, category: CATEGORY_SCENARIO_FULL.` → `[GameChannelSdkStep] SDK resource is null, skip.` → `[ChunkInstallStep] Start downloading 2974 chunk files, network: 146431312377 bytes, storage: 150369157764 bytes.`，35 s 落盘 331 MB，进度行 `Downloading · 0.2% · 235.1 MiB/136.37 GiB`（截图 `install-page.png`）。
+- 未做完：146 GB 全流程没跑（解包/校验/完整性修复/语音包/目录迁移/卸载都还没在 Linux 上验），因此行 7 仍记 🟡。
+
 ### 2026-12-07 · 游戏图标来自启动器 API（功能 3）
 
 - 上游事实：图标不在安装包，也不在仓库里，只由启动器 API 的 `display.icon.url` 提供；`GameInfo : GameId`，`GameBiz` 是 `GameBiz` 类型不是字符串，图标在 `Display.Icon`。

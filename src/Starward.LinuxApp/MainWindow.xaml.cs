@@ -31,6 +31,7 @@ public sealed partial class MainWindow : Window
             "notices" => typeof(NoticesPage),
             "installinfo" => typeof(LauncherPage),
             "graphics" => typeof(LauncherPage),
+            "install" => typeof(LauncherPage),
             _ => typeof(LauncherPage),
         };
         ContentFrame.Navigate(initial);
@@ -82,6 +83,21 @@ public sealed partial class MainWindow : Window
                 if (ContentFrame.Content is LauncherPage launcher)
                 {
                     launcher.ProbeCloud();
+                }
+            });
+        }
+
+        if (Environment.GetEnvironmentVariable("STARWARD_PROBE") == "install")
+        {
+            // Probe hook: run a real install through the upstream pipeline into a scratch directory.
+            DispatcherQueue.TryEnqueue(async () =>
+            {
+                await System.Threading.Tasks.Task.Delay(2500);
+                if (ContentFrame.Content is LauncherPage launcher)
+                {
+                    launcher.ProbeInstall();
+                    await System.Threading.Tasks.Task.Delay(12000);
+                    launcher.ScrollToBottom();
                 }
             });
         }
@@ -215,6 +231,7 @@ public sealed partial class MainWindow : Window
             "notices" => typeof(NoticesPage),
             "installinfo" => typeof(LauncherPage),
             "graphics" => typeof(LauncherPage),
+            "install" => typeof(LauncherPage),
             _ => typeof(LauncherPage),
         };
 

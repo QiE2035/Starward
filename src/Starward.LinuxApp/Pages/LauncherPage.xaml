@@ -59,6 +59,15 @@
                                TextWrapping="Wrap" MaxWidth="520" />
                 </StackPanel>
 
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="安装到" VerticalAlignment="Center" FontSize="12" Opacity="0.75" />
+                    <TextBox x:Name="InstallPathBox" Width="300" PlaceholderText="~/Games/hk4e_cn" />
+                    <Button x:Name="InstallButton" Content="安装 / 更新" Click="OnInstallClick" />
+                    <Button x:Name="PauseInstallButton" Content="暂停" Click="OnPauseInstallClick" IsEnabled="False" />
+                    <Button x:Name="StopInstallButton" Content="停止" Click="OnStopInstallClick" IsEnabled="False" />
+                </StackPanel>
+                <TextBlock x:Name="InstallText" Opacity="0.75" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+
                 <!-- Four buttons do not fit beside the label in a 1024-wide window, so they sit in a
                      2×2 grid under it rather than running off the edge. -->
                 <StackPanel Spacing="8">

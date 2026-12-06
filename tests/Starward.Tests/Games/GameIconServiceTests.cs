@@ -124,7 +124,7 @@ public class GameIconServiceTests
         IReadOnlyList<GameIcon> icons = await service.RefreshAllAsync(CoreClientFactory.CreateHoYoPlayClient());
 
         Assert.NotEmpty(icons);
-        GameIcon cn = Assert.Single(icons.Where(x => x.Path.EndsWith("hk4e_cn.png", StringComparison.Ordinal)));
+        GameIcon cn = Assert.Single(icons, x => x.Path.EndsWith("hk4e_cn.png", StringComparison.Ordinal));
         Assert.True(cn.Bytes > 1000, $"icon is only {cn.Bytes} bytes");
         using var decoded = SKBitmap.Decode(cn.Path);
         Assert.NotNull(decoded);
