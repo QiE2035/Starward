@@ -2,9 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Starward.Linux;
+using Starward.Core;
+using Starward.Core.HoYoPlay;
+using Starward.Linux.Hosting;
 using Starward.Linux.Runtime;
 using Windows.ApplicationModel.DataTransfer;
 
@@ -25,6 +29,57 @@ public sealed partial class EnvironmentPage : Page
         InitializeComponent();
         _catalog = new RuntimeCatalog(new ProtonLocator(), new PrefixMetadataStore(), _paths.PrefixesDirectory);
         RunScan();
+        _ = FetchVersionsAsync();
+        if (Environment.GetEnvironmentVariable("STARWARD_PROBE") == "environment")
+        {
+            // Probe mode: scroll the official-version section into view for a headless capture.
+            Loaded += async (_, _) =>
+            {
+                await Task.Delay(2500);
+                MainScroll.ChangeView(null, 520, null);
+            };
+        }
+    }
+
+    private async void FetchVersion_Click(object sender, RoutedEventArgs e) => await FetchVersionsAsync();
+
+    private async Task FetchVersionsAsync()
+    {
+        FetchVersionButton.IsEnabled = false;
+        VersionHint.Text = "正在查询 HoYoPlay…";
+        try
+        {
+            var client = CoreClientFactory.CreateHoYoPlayClient();
+            var ids = new[] { GameBiz.hk4e_cn, GameBiz.hkrpg_cn, GameBiz.nap_cn }
+                .Select(biz => GameId.FromGameBiz(biz))
+                .Where(id => id is not null)
+                .Select(id => id!)
+                .ToArray();
+
+            var versions = await CoreClientFactory.GetVersionsAsync(client, ids);
+            VersionList.ItemsSource = versions
+                .Select(v => new VersionRow
+                {
+                    Title = v.DisplayName,
+                    Subtitle = v.Version is null ? "查询失败" : $"{v.Version}{(v.HasPreDownload ? $"，预下载 {v.PreDownloadVersion}" : "")}",
+                })
+                .ToArray();
+
+            VersionHint.Text = versions.Count == 0
+                ? "查询失败：网络不通或接口变更，稍后重试。"
+                : "数据来自米哈游 HoYoPlay 接口，直接复用 Starward.Core 的客户端；这里只做展示，不触发更新。";
+        }
+        finally
+        {
+            FetchVersionButton.IsEnabled = true;
+        }
+    }
+
+    private sealed class VersionRow
+    {
+        public string Title { get; init; } = "";
+
+        public string Subtitle { get; init; } = "";
     }
 
     private void RunScan()
