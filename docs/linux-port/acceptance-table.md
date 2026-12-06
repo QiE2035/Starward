@@ -40,7 +40,7 @@
 | 11 | GameSetting | 🟡 | `SettingsPage`：版本与更新（AUR 只提示不安装）、系统集成（.desktop/mimeapps 注册）、**数据与日志（路径展示 + 打开目录 + 数据库备份，stdio 备份复用 SQLite backup API）**、首页背景；截图 `settings-data.png` |  画质相关设置项已随 Background/Codec 落地部分 | 逐条设置项未复核（含 FSR/HDR 相项），需按 `ui-spec` 逐项过 |
 | 12 | GamepadControl | ⛔ | — | 上游走 `Starward.GameInput`（Windows GameInput）；替换方案 `Silk.NET.SDL` 未接 |
 | 13 | Overlay | 🚫 | — | 游戏内网页覆盖层无等价实现；gamescope/MangoHud 只是帧率叠加（D11） |
-| 14 | Passport | ⛔ | — | 登录/扫码全在 WebView（30 处）；依赖 WebView 内容源 |
+| 14 | Passport | 🟡 | `Pages/HypLoginPage`：真 HYP 登录页在回环 HTTP 上完整渲染（反代 hyp-api + 源改写），截图 `hyp-login.png`；回调用 `starward-hyp-login:` 前缀判 | 未验：账号登录→token 回调、第三方登录（tp/gl/fb/ap/tw）、真实 `deviceFp`；扫码登录未做 |
 | 15 | PlayTime | ✅ | `PlayTime/PlayTimeService.cs`；启动器接入会话记录；5 例单测 | 口径差异：Linux 以进程生命周期为会话（上游看光标/焦点） |
 | 16 | RPC | ✅ | `Interop/SingleInstanceService.cs`（Unix socket 单实例 + 命令行转发） | 上游的 RPC 服务端能力未逐条对照 |
 | 17 | Screenshot | ✅ | `Capture/ScreenshotPortal.cs`、`Screenshot/ScreenshotService.cs`；真机非交互截图 246–294 ms、归档 + 缩略图（F27） | 批转/上传等外围操作未逐一验收 |
