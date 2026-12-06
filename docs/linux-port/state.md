@@ -161,6 +161,10 @@ Tray/TrayService.cs
 ## 9. 变更日志
 
 **2026-12-07**
+- **截图链路打通**：`ScreenshotPortal`（`org.freedesktop.portal.Screenshot`，请求路径按规范由 unique name + handle_token 预计算，`Response` 信号读 `(u, a{sv})` → `uri`）、`ScreenshotService`（把 portal 落盘的文件移入 Starward 截图目录、生成 320 缩略图，非 0 响应码视为用户取消）。真机实测（2026-12-07）：非交互截图 **246–294 ms** 返回，`~/图片/Screenshot_20261207_*.png`，295,964 字节，随后归档并出缩略图。
+- **F27**：XDG portal 在本机 KDE 上**不弹授权框**、非交互截图直接成功；portal 写入的是用户配置的本地化目录（中文系统为 `~/图片`），所以要靠返回的 `uri` 而不是猜路径。
+- 单测 84 → **88 绿**（请求路径、`file://` 转路径、选项字典、服务归档与取消、时间戳命名）。
+
 - **Skia 最小集落地**：`src/Starward.Linux/Imaging/Thumbnailer.cs`（缩放/裁剪/尺寸探测）、`ThumbnailCache.cs`（按路径+mtime+大小做键、临时文件写穿、按源失效）。10 个单测覆盖长边缩放、不放大小图、非图片字节、区域裁剪与越界、JPEG 质量、缓存复用与失效；全量 76 绿。
 - **踩到一个 Skia 崩溃**：`SKCodec.Create(Stream)` / `SKBitmap.Decode(Stream)` 走托管流适配器时会读到 `Stream` 末尾之外，进程直接崩（`SKFrontBufferedManagedStream.OnPeek`）。改成读全量字节 → `SKData.CreateCopy` → `SKCodec/SKBitmap`，并把原因写进代码注释。
 

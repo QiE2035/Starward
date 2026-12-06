@@ -13,7 +13,7 @@
 | 闸门 | 规模 | 结论 |
 |---|---|---|
 | **WebView2** | **183 处**，分布在 Gacha(25)、GameRecord(52)、Passport(30)、Update(26)、GameLauncher(21)、GameInstall(17)、ViewHost(12) | **第一优先**。~~子窗口固定尺寸~~ 已在 Uno 7.0.65 复测排除（F20）；真正要解决的是 NVIDIA DMABUF 白屏（已由启动自重启规避，F26）与 `WebResourceRequested` 缺口（改回环 HTTP 供内容） |
-| **Win2D / Canvas** | ~200 处，Codec(33+23)、Widget(33+28)、Screenshot(31+14)、Background(11)、GameSetting(6+5) | 用 SkiaSharp 等价替代；只实现实际用到的 effect |
+| **Win2D / Canvas** | ~200 处，Codec(33+23)、Widget(33+28)、Screenshot(31+14)、Background(11)、GameSetting(6+5) | 用 SkiaSharp 等价替代；只实现实际用到的 effect。**Screenshot 采集已用 XDG portal 打通**（F27），Codec 缩略图/裁剪已完成 |
 | **Vanara.PInvoke** | 分散在 Overlay(3)、Screenshot(7)、Setting(4)、Codec(1)、GameSelector(1)、UrlProtocol(1) 等 | 逐点换成 libc / XDG / portal，不留 P/Invoke 壳 |
 | **DispatcherQueue** | ~30 处 | Uno 有 `DispatcherQueue`，改名即可 |
 
