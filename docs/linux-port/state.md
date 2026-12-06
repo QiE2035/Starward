@@ -162,6 +162,13 @@ Tray/TrayService.cs
 
 **2026-12-07**
 
+**2026-12-07（语音语言）**
+
+- 新增 `src/Starward.Linux/GameSetting/VoiceLanguageSetting.cs`：`VoiceLanguage{Chinese=0,English=1,Japanese=2,Korean=3}`、`IsSupported`、`KeyPath`（去掉 `HKEY_CURRENT_USER\` 前缀）、`Get`/`Set`（`WineRegistryFile`）。原神是 `GENERAL_DATA_h2389025596` 里的 `deviceVoiceLanguageType`（改写时保留其余 JSON 键），星铁是 `LanguageSettings_LocalAudioLanguage_h882585060` 的 `cn/en/jp/kr` 文本，绝区零两处都没有 → 明确不支持，不猜键名。
+- 启动器页新增「语音语言」下拉：读 `prefixes/<gameId>/pfx/user.reg`；前缀不存在时提示"启动一次后再来设置"（截图 `voice-language.png` 即此状态）；写入前用 `ProcessWatcher.IsRunningAsync` 拦住运行中的游戏（wine 退出时会整份重写 user.reg，会在它下面把改动吞掉）。
+- **实测事实（2026-12-07，本机真 wine）**：用 dwproton 的 `files/bin/wine` 建临时前缀、往 `user.reg` 塞一条 400 字节**单行**逗号分隔 hex 值，`wine reg query` 原样读回（末尾标记 `TAILMARK` 的十六进制可见）——所以我们改写的二进制值不按 wine 的 `,\` 折行也不影响 wine 解析；字节级一致只在"不动该值"时成立。
+- 单测 `VoiceLanguageSettingTests` 8 例：JSON 读、改写保留其余键、坏 JSON 兜底、星铁字符串、未知值返回 null、不支持的游戏、key path 跟渠道走、真实 1.5 MB AAGL 前缀改写后重解析（98 个节全部仍可取回 + 新值生效）。全量 312 绿。
+
 **2026-12-07（安装/更新计划）**
 
 - 新增 `src/Starward.Linux/GameInstall/GameInstallPlanner.cs`：`GameInstallPlan(GameBiz, InstalledVersion, TargetVersion, PredownloadVersion, DownloadBytes, InstallBytes, DiskFreeBytes, IsPatch)` + `IsFreshInstall`/`IsUpToDate`/`IsInstalledNewer`/`HasPredownload`/`EnoughSpace`/`Describe()`/`Compare()`。数据源是 `HoYoPlayClient.GetGamePackageAsync` + 本地 `config.ini` 的 `game_version`；有匹配 `RequiredClientVersion` 的补丁就用补丁，否则完整包。

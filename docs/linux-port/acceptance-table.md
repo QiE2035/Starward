@@ -37,7 +37,7 @@
 | 8 | GameLauncher | 🟡 | `Pages/LauncherPage`：扫描、选游戏、切服、选 runner、HUD 开关、启动、附加程序、调试终端；`Runtime/*` 三件套真机拉起原神（F23） | 公告/活动面板（WebView）未做；启动进度与退出码判定按进程观测，未做完整状态机 |
 | 9 | GameSelector | ✅ | `Games/GameSelector.cs`（扫描根 + 手工目录，手工目录缺失也记住）、7 例单测 | — |
 | 10 | GameRecord | 🟡 | `GameRecord/GameRecordService.cs`（三游戏角色/便笺，Hyperion+Hoyolab 双通道，设备指纹存 KVT `GameRecord.DeviceInfo`）；`Pages/GameRecordPage.xaml(.cs)` Cookie 输入 + 角色列表 + 便笺；单测 `GameRecordServiceTests`(11，含 `STARWARD_RECORD=1` 真机报错路径)；截图 `game-record.png` | 真实 Cookie 下的角色列表/便笺未跑（没有可用账号）；战绩详情（深境螺旋/模拟宇宙/式舆防卫战等分栏）未迁；上游 Those 页面里 52 处 WebView 依赖仍要等内容源 |
-| 11 | GameSetting | 🟡 | `SettingsPage`：版本与更新（AUR 只提示不安装）、系统集成（.desktop/mimeapps 注册）、**数据与日志（路径展示 + 打开目录 + 数据库备份）**、首页背景、**启动与记录（每日切分 + 关闭到托盘）**；截图 `settings-data.png`、`settings-behaviour.png` | 逐条设置项未复核（画质/FSR/HDR 相关项），需按 `ui-spec` 过一遍 |
+| 11 | GameSetting | 🟡 | `GameSetting/VoiceLanguageSetting.cs` 语音语言读写（原神 `GENERAL_DATA_h2389025596` 的 JSON 字段、星铁 `LanguageSettings_LocalAudioLanguage_h882585060` 的 `cn/en/jp/kr`），保留 JSON 其余键、NUL 结尾；启动器页「语音语言」下拉（无前缀时提示先启动一次）；单测 `VoiceLanguageSettingTests`(8，含 1.5 MB 真实 AAGL 前缀改写后 98 个节全部可取回)；截图 `voice-language.png` | 分辨率/帧率/HDR 亮度三组设置未迁（同属注册表，可复用同一套读写）；真实前缀下的界面内切换未跑（本机前缀目录为空）；改写后的二进制值不按 wine 的 `,\` 折行（已用真实 wine `reg query` 验证仍能原样读出） |
 | 12 | GamepadControl | ⛔ | — | 上游走 `Starward.GameInput`（Windows GameInput）；替换方案 `Silk.NET.SDL` 未接 |
 | 13 | Overlay | 🚫 | — | 游戏内网页覆盖层无等价实现；gamescope/MangoHud 只是帧率叠加（D11） |
 | 14 | Passport | 🟡 | `Pages/HypLoginPage`：真 HYP 登录页在回环 HTTP 上完整渲染（反代 hyp-api + 源改写），截图 `hyp-login.png`；回调用 `starward-hyp-login:` 前缀判 | 未验：账号登录→token 回调、第三方登录（tp/gl/fb/ap/tw）、真实 `deviceFp`；扫码登录未做 |

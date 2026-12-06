@@ -11,6 +11,8 @@ using Starward.Core.HoYoPlay;
 using Starward.Linux;
 using Starward.Linux.Games;
 using Starward.Linux.GameInstall;
+using Starward.Linux.GameSetting;
+using Starward.Linux.Registry;
 using Starward.Linux.Hosting;
 using Starward.Linux.Hosting;
 using Starward.Linux.Interop;
@@ -274,10 +276,114 @@ var game = SelectedGame;
 
         StatusText.Text = "";
         PlanText.Text = "";
+        LoadVoiceLanguage(game);
         UpdateDebugShellHint();
     }
 
     private void OnPlanClick(object sender, RoutedEventArgs e) => _ = ShowPlanAsync();
+
+
+    /// <summary>The prefix's <c>user.reg</c>, which is where the game keeps its own settings.</summary>
+    private string UserRegistryPath(GameInstallation game)
+        => Path.Combine(_paths.PrefixDirectory(game.Game.GameId), "pfx", "user.reg");
+
+
+    private bool _voiceLoading;
+
+
+    /// <summary>
+    /// Fills the voice-language list from the prefix. A prefix only appears after the first launch, so the
+    /// control stays empty with a hint until then rather than inventing a value.
+    /// </summary>
+    private void LoadVoiceLanguage(GameInstallation game)
+    {
+        _voiceLoading = true;
+        try
+        {
+            VoiceBox.ItemsSource = null;
+            VoiceBox.SelectedIndex = -1;
+            VoiceBox.IsEnabled = false;
+
+            var biz = new GameBiz(game.Game.GameId);
+            if (!VoiceLanguageSetting.IsSupported(biz))
+            {
+                VoiceHint.Text = $"{game.Game.DisplayName} 的语音语言不写在注册表里。";
+                return;
+            }
+
+            string regPath = UserRegistryPath(game);
+            if (!File.Exists(regPath))
+            {
+                VoiceHint.Text = "这个游戏还没有前缀，启动一次后再来设置。";
+                return;
+            }
+
+            WineRegistryFile file = WineRegistryFile.Load(regPath);
+            var options = Enum.GetValues<VoiceLanguage>()
+                .Select(x => new VoiceOption(x, VoiceLanguageSetting.DisplayName(x)))
+                .ToList();
+            VoiceBox.ItemsSource = options;
+            VoiceLanguage? current = VoiceLanguageSetting.Get(file, biz);
+            VoiceBox.SelectedItem = options.FirstOrDefault(x => x.Language == current);
+            VoiceBox.IsEnabled = true;
+            VoiceHint.Text = current is null ? "注册表里还没有语音语言。" : $"当前：{VoiceLanguageSetting.DisplayName(current.Value)}";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            VoiceHint.Text = "读取前缀失败：" + ex.Message;
+        }
+        finally
+        {
+            _voiceLoading = false;
+        }
+    }
+
+
+    private async void OnVoiceChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_voiceLoading || VoiceBox.SelectedItem is not VoiceOption option)
+        {
+            return;
+        }
+        var game = SelectedGame;
+        if (game is null)
+        {
+            return;
+        }
+
+        string regPath = UserRegistryPath(game);
+        VoiceHint.Text = "正在写入…";
+        try
+        {
+            // The game must not be running: wine rewrites user.reg when the prefix shuts down, which would
+            // silently drop a change made underneath it.
+            if (new ProcessWatcher().IsRunningAsync(Path.Combine(_paths.PrefixDirectory(game.Game.GameId), "pfx")).GetAwaiter().GetResult())
+            {
+                VoiceHint.Text = "游戏正在运行，退出后再改。";
+                return;
+            }
+
+            WineRegistryFile file = WineRegistryFile.Load(regPath);
+            if (!VoiceLanguageSetting.Set(file, new GameBiz(game.Game.GameId), option.Language))
+            {
+                VoiceHint.Text = "这个游戏不支持在这里设置。";
+                return;
+            }
+            file.Save(regPath);
+            VoiceHint.Text = $"已设为{VoiceLanguageSetting.DisplayName(option.Language)}，下次启动生效。";
+            Logger.Info($"voice language {game.Game.GameId} -> {option.Language} ({regPath})");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            VoiceHint.Text = "写入失败：" + ex.Message;
+        }
+    }
+
+
+    private sealed record VoiceOption(VoiceLanguage Language, string Name)
+    {
+        public override string ToString() => Name;
+    }
 
 
     /// <summary>
