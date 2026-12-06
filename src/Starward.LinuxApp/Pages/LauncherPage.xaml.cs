@@ -23,14 +23,31 @@ public sealed partial class LauncherPage : Page
     private readonly InstallLocator _installLocator = new();
     private IReadOnlyList<RuntimeEntry> _runtimes = [];
     private IReadOnlyList<GameInstallation> _games = [];
+    private readonly ExtraProgramStore _extraStore;
+    private IReadOnlyList<ExtraProgram> _extras = [];
     private System.Diagnostics.Process? _gameProcess;
 
     public LauncherPage()
     {
         InitializeComponent();
+        _extraStore = new ExtraProgramStore(_paths.DataDirectory);
         _catalog = new RuntimeCatalog(new ProtonLocator(), new PrefixMetadataStore(), _paths.PrefixesDirectory);
         LoadRuntimes();
         LoadGames();
+        LoadExtras();
+
+        if (Environment.GetEnvironmentVariable("STARWARD_PROBE") == "extras")
+        {
+
+            // Probe hook: scroll to the bottom so the extras section can be captured headlessly.
+            Loaded += async (_, _) =>
+            {
+                // Let the layout settle, then jump to the bottom: the extras section is the only
+                // thing below the fold, and headless captures cannot scroll.
+                await Task.Delay(1500);
+                MainScroll.ChangeView(null, double.MaxValue, null);
+            };
+        }
 
         bool hudAvailable = EnvironmentPage.MangoHudLayerPresent();
         HudSwitch.IsEnabled = hudAvailable;
@@ -84,6 +101,20 @@ public sealed partial class LauncherPage : Page
             ? _runtimes[RuntimePicker.SelectedIndex].Runtime
             : _runtimes.FirstOrDefault(x => x.IsRecommended)?.Runtime;
 
+    private void LoadExtras()
+    {
+        _extras = _extraStore.Load();
+        ExtraProgramList.ItemsSource = _extras
+            .Select(x => new ExtraRow
+            {
+                Title = string.IsNullOrEmpty(x.Name) ? x.Path : x.Name,
+                Subtitle = $"{x.Timing switch { ExtraProgramTiming.Manual => "手动", _ => "随游戏启动" }}{(x.Enabled ? "" : " · 已停用")} · {x.Path}",
+                Path = x.Path,
+                ManualVisibility = x.Timing == ExtraProgramTiming.Manual ? Visibility.Visible : Visibility.Collapsed,
+            })
+            .ToArray();
+    }
+
     // ------------------------------------------------------------- selection
 
     private void OnGameSelected(object sender, SelectionChangedEventArgs e)
@@ -112,6 +143,32 @@ public sealed partial class LauncherPage : Page
             : $"{game.Game.DisplayName} 暂无渠道客户端，区服由客户端本身决定。";
 
         StatusText.Text = "";
+        UpdateDebugShellHint();
+    }
+
+    private void UpdateDebugShellHint()
+    {
+        var game = SelectedGame;
+        var runtime = SelectedRuntime;
+        if (game is null || runtime is null)
+        {
+            DebugShellButton.IsEnabled = false;
+            DebugShellHint.Text = "";
+            return;
+        }
+
+        var terminal = DebugShell.Resolve();
+        DebugShellButton.IsEnabled = terminal is not null;
+        try
+        {
+            DebugShellHint.Text = terminal is null
+                ? "没有找到终端模拟器（konsole/gnome-terminal/xterm…），调试终端不可用。"
+                : DebugShell.Describe(terminal, BuildPlan(game, runtime));
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or ArgumentException or DirectoryNotFoundException)
+        {
+            DebugShellHint.Text = $"调试命令无法生成：{ex.Message}";
+        }
     }
 
     // ---------------------------------------------------------- actions
@@ -178,27 +235,38 @@ public sealed partial class LauncherPage : Page
         }
     }
 
+    private ProtonLaunchPlan BuildPlan(GameInstallation game, ProtonRuntime runtime)
+    {
+        // The session validates the directories, so create them first: previewing the debug shell
+        // command must not depend on the game having been launched once.
+        Directory.CreateDirectory(PrefixRoot(game));
+        Directory.CreateDirectory(ClientRoot());
+
+        return new ProtonSession().Build(new ProtonLaunchRequest(
+            runtime,
+            PrefixRoot(game),
+            ClientRoot(),
+            game.Directory,
+            game.ExecutablePath,
+            EnableMangoHud: HudSwitch.IsOn));
+    }
+
+    private string PrefixRoot(GameInstallation game) => Path.Combine(_paths.PrefixesDirectory, game.Game.GameId);
+
+    /// <summary>Proton only needs this directory to exist; it is not a real Steam installation.</summary>
+    private string ClientRoot() => Directory.CreateDirectory(Path.Combine(_paths.DataDirectory, "steamclient")).FullName;
+
     private async Task<string> LaunchAsync(GameInstallation game, ProtonRuntime runtime)
     {
-        var prefixRoot = Path.Combine(_paths.PrefixesDirectory, game.Game.GameId);
-        Directory.CreateDirectory(prefixRoot);
-
-        // Proton only needs this to exist; it is not a real Steam installation.
-        var clientRoot = Path.Combine(_paths.DataDirectory, "steamclient");
-        Directory.CreateDirectory(clientRoot);
+        var prefixRoot = Directory.CreateDirectory(PrefixRoot(game)).FullName;
+        ClientRoot();
 
         if (await new ProcessWatcher(pollInterval: TimeSpan.FromMilliseconds(500)).IsRunningAsync(Path.Combine(prefixRoot, "pfx")))
         {
             return "这个 prefix 里已经有进程在跑，先关掉再启动。";
         }
 
-        var plan = new ProtonSession().Build(new ProtonLaunchRequest(
-            runtime,
-            prefixRoot,
-            clientRoot,
-            game.Directory,
-            game.ExecutablePath,
-            EnableMangoHud: HudSwitch.IsOn));
+        var plan = BuildPlan(game, runtime);
 
         var runner = new ProcessRunner(new RuntimeExecutablePolicy([runtime.RootDirectory]));
         var request = new ProcessRequest(
@@ -218,9 +286,175 @@ public sealed partial class LauncherPage : Page
             p => p.Executable.EndsWith(game.Game.ExecutableName, StringComparison.OrdinalIgnoreCase),
             TimeSpan.FromSeconds(90));
 
-        return started
-            ? $"{game.Game.DisplayName} 已启动。prefix：{plan.WinePrefix}，日志：{Path.Combine(prefixRoot, "logs")}"
-            : "proton 已拉起，但 90 秒内没看到游戏进程。日志在 " + Path.Combine(prefixRoot, "logs");
+        if (!started)
+        {
+            return "proton 已拉起，但 90 秒内没看到游戏进程。日志在 " + Path.Combine(prefixRoot, "logs");
+        }
+
+        var spawned = StartExtraPrograms(ExtraProgramTiming.AfterGameStart, plan);
+        return $"{game.Game.DisplayName} 已启动。prefix：{plan.WinePrefix}，日志：{Path.Combine(prefixRoot, "logs")}"
+            + (spawned.Count == 0 ? "" : $"，附加程序：{string.Join("、", spawned)}");
+    }
+
+    private List<string> StartExtraPrograms(ExtraProgramTiming timing, ProtonLaunchPlan plan)
+    {
+        var started = new List<string>();
+        foreach (var program in _extras.Where(x => x.Enabled && x.Timing == timing))
+        {
+            var process = StartExtraProgram(program, plan);
+            if (process is null)
+            {
+                continue;
+            }
+
+            started.Add(program.Name.Length == 0 ? Path.GetFileName(program.Path) : program.Name);
+        }
+        return started;
+    }
+
+    /// <summary>
+    /// Spawns one extra program with the game's prefix environment. Failures return null: a helper
+    /// program must never take the game down with it.
+    /// </summary>
+    private System.Diagnostics.Process? StartExtraProgram(ExtraProgram program, ProtonLaunchPlan plan)
+    {
+        try
+        {
+            var info = new System.Diagnostics.ProcessStartInfo(program.Path)
+            {
+                WorkingDirectory = plan.WorkingDirectory,
+                UseShellExecute = false,
+            };
+            foreach (var argument in program.Arguments)
+            {
+                info.ArgumentList.Add(argument);
+            }
+            foreach (var pair in plan.Environment)
+            {
+                info.Environment[pair.Key] = pair.Value;
+            }
+            foreach (var name in plan.EnvironmentToUnset)
+            {
+                info.Environment.Remove(name);
+            }
+
+            return System.Diagnostics.Process.Start(info);
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            StatusText.Text = $"附加程序 {program.Name} 启动失败：{ex.Message}";
+            return null;
+        }
+    }
+
+    // ------------------------------------------------------- extra programs
+
+    private void OnAddExtraProgram(object sender, RoutedEventArgs e)
+    {
+        var path = ExtraPathBox.Text.Trim();
+        if (path.Length == 0)
+        {
+            StatusText.Text = "先填可执行文件路径。";
+            return;
+        }
+
+        var program = new ExtraProgram
+        {
+            Name = ExtraNameBox.Text.Trim(),
+            Path = path,
+            Timing = ExtraTimingBox.SelectedIndex == 1 ? ExtraProgramTiming.AfterGameStart : ExtraProgramTiming.Manual,
+        };
+
+        _extras = [.. _extras, program];
+        _extraStore.Save(_extras);
+        ExtraNameBox.Text = "";
+        ExtraPathBox.Text = "";
+        LoadExtras();
+    }
+
+    private void OnRemoveExtraProgram(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is not string path)
+        {
+            return;
+        }
+
+        _extras = _extras.Where(x => x.Path != path).ToArray();
+        _extraStore.Save(_extras);
+        LoadExtras();
+    }
+
+    private void OnRunExtraProgram(object sender, RoutedEventArgs e)
+    {
+        var game = SelectedGame;
+        var runtime = SelectedRuntime;
+        if (game is null || runtime is null)
+        {
+            return;
+        }
+
+        if ((sender as FrameworkElement)?.Tag is not string path)
+        {
+            return;
+        }
+
+        var program = _extras.FirstOrDefault(x => x.Path == path);
+        if (program is null)
+        {
+            return;
+        }
+
+        var process = StartExtraProgram(program, BuildPlan(game, runtime));
+        StatusText.Text = process is null
+            ? $"附加程序 {(program.Name.Length == 0 ? path : program.Name)} 没能启动。"
+            : $"已启动 {program.Name}（pid {process.Id}），环境与游戏一致。";
+    }
+
+    private void OnDebugShellClick(object sender, RoutedEventArgs e)
+    {
+        var game = SelectedGame;
+        var runtime = SelectedRuntime;
+        if (game is null || runtime is null)
+        {
+            return;
+        }
+
+        var terminal = DebugShell.Resolve();
+        if (terminal is null)
+        {
+            return;
+        }
+
+        var plan = BuildPlan(game, runtime);
+        try
+        {
+            var info = new System.Diagnostics.ProcessStartInfo(terminal.Executable)
+            {
+                WorkingDirectory = plan.WorkingDirectory,
+                UseShellExecute = false,
+            };
+            foreach (var argument in DebugShell.BuildArguments(terminal, plan))
+            {
+                info.ArgumentList.Add(argument);
+            }
+            var process = System.Diagnostics.Process.Start(info);
+            StatusText.Text = process is null ? "终端没能打开。" : $"调试终端已打开（pid {process.Id}）。";
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            StatusText.Text = $"终端启动失败：{ex.Message}";
+        }
+    }
+
+    private sealed class ExtraRow
+    {
+        public string Title { get; init; } = "";
+
+        public string Subtitle { get; init; } = "";
+
+        public string Path { get; init; } = "";
+
+        public Visibility ManualVisibility { get; init; }
     }
 
     private sealed class GameRow
