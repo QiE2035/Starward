@@ -10,8 +10,8 @@
 | 项 | 值 |
 |---|---|
 | 分支 | `feat/linux-uno` |
-| HEAD | `02134bc docs(linux): adopt system dwproton as first-party runtime` |
-| 未提交 | 7 项：`AGENTS.md`、`docs/linux-port/feature-audit.md`、`ui-spec.md`、`state.md` 为新增；`plan-dwproton-first.md`、`m0-desktop.md`、`m0-win2d-probe.md`、`m0-xaml-spike.md` 为修改 |
+| HEAD | `088985b docs(linux): align all porting documents to the confirmed scope` |
+| 未提交 | 无（文档对齐已在 `088985b` 提交；后续改动另起提交） |
 | 解决方案 | `Starward.slnx` |
 | Uno 版本 | `global.json` → `Uno.Sdk 7.0.22` |
 | 外壳 TFM | `src/Starward.LinuxApp`：`net11.0-desktop`，`UnoFeatures=Skia;Toolkit;WebView;MediaPlayerElement` |
