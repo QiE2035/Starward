@@ -164,6 +164,8 @@ Tray/TrayService.cs
 - **设置页补齐「数据与日志」**：路径展示（数据/日志/数据库）+ 打开数据目录 + 打开日志目录 + 备份数据库（`StarwardDatabase.BackupDatabase`，SQLite backup API，已有单测 `Backup_produces_an_openable_copy`）。打开目录走 portal `OpenUriPortal`（需要自建 `DBusConnection`，签名是 `(connection, uri, timeout?, ct)`，传 `new Uri(path).AbsoluteUri`）；portal 缺失只记 WARN，不弹错。
   - 无指针验证：`STARWARD_PROBE=settings` 现在除了检查更新与注册，还会 `SettingsScroll.ChangeView(null, double.MaxValue, null)` 滚到底，截图可见新分区（`settings-data.png`）。
   - 修掉"当前版本：dev"：**Uno.Sdk 把三个版本特性生成器都关掉了**（`GenerateAssemblyVersionAttribute` / `FileVersion` / `InformationalVersion` = false，因为它打包时注入版本），所以 `<Version>` 写了也不进程序集。在 `Starward.LinuxApp.csproj` 里显式置 true，并把 `Version` 定为 `0.1.0`、`IncludeSourceRevisionInInformationalVersion=false`。启动日志现在有 `version=0.1.0.0` 可核。
+- **WebView 闸门复验通过（wv-gate）**：`STARWARD_PROBE=webview` → 应用自检到 `WEBKIT_DISABLE_DMABUF_RENDERER` 缺失就把自己带该变量重启（`src/Starward.Linux/Interop/WebViewEnvironment.cs:16` 的 `DmaBufSwitch`），随后回环 HTTP（`127.0.0.1:40457`）供页、WebKitGTK 渲染：**中文正常、三色块正常、布局无裁切**，截图 `webview-gate.png`。结论：不是宿主机缺陷，是 WebKitGTK 的 DMABUF 渲染器与本机 GPU 栈不兼容，用开关规避即可——**不需要 fork Uno host**（推翻早前"必须修 host"的判断）。
+  - 判据边界：闸门证明的是"WebKitGTK 能在 Uno 的 Skia 窗口里正确显示内容"，不是"米哈游页面的脚本/网络请求都能跑"。真页面（登录、抽卡记录）还要逐页验。
 - **抽卡导入落地（功能 5 的一半）**：`src/Starward.Linux/Gacha/UigfImporter.cs` —— UIGF v4 四个品类（`hk4e`/`hkrpg`/`nap`/`hk4e_ugc`）写进本地四张表，`INSERT OR REPLACE` 按 `(uid,id)`，重复导入不增行、新文件纠正旧行。7 例单测（幂等/纠正/缺 uid 跳过/未知键忽略/非 JSON 报错/路径不存在）。
   - **UIGF 的事实**：uid 与 lang 挂在 archive 上、不在 item 上（第一版按 item 取 uid 过滤成 0 条，是测试抓出来的）；星穹铁道表多一列 `GachaId NOT NULL`，UIGF 没有这个字段，导入记 0 = "卡池未知"，写进页面说明。
   - `GachaPage` 从空壳换成「路径输入 + 导入 + 账号列表（按 uid 聚合，含五星数）」，app 内实测导入 3 条（截图 `gacha-import.png`）；`STARWARD_PROBE=gacha` + `STARWARD_PROBE_UIGF` 可无指针复现。
