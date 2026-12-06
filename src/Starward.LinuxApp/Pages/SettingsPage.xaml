@@ -15,6 +15,15 @@
             </StackPanel>
             <TextBlock Opacity="0.6" FontSize="12" TextWrapping="Wrap"
                        Text="Starward 在 Linux 上由包管理器分发，这里只告诉你是否落后，不会自行下载或安装。" />
+
+            <TextBlock FontSize="16" FontWeight="SemiBold" Text="系统集成" />
+            <TextBlock x:Name="SchemeText" Opacity="0.8" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button x:Name="RegisterSchemeButton" Content="注册 starward:// 处理程序" Click="OnRegisterSchemeClick" />
+                <Button x:Name="UnregisterSchemeButton" Content="注销" Click="OnUnregisterSchemeClick" />
+            </StackPanel>
+            <TextBlock Opacity="0.6" FontSize="12" TextWrapping="Wrap"
+                       Text="按 freedesktop 规范写 .desktop 与 mimeapps.list，不调用 xdg-mime。登录回调与 startgame/playtime 链接都依赖它。" />
         </StackPanel>
     </ScrollViewer>
 </Page>

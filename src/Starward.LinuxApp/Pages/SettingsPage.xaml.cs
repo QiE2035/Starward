@@ -1,8 +1,10 @@
 using System;
+using System.IO;
 using System.Reflection;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Starward.Linux;
 using Starward.Linux.Interop;
 using Starward.Linux.Update;
 using Tmds.DBus.Protocol;
@@ -12,12 +14,17 @@ namespace Starward.LinuxApp.Pages;
 public sealed partial class SettingsPage : Page
 {
     private readonly UpdateChecker _checker = new();
+
+    private static readonly LinuxPathService Paths = new();
+
+    private static UrlSchemeRegistration Registration => new(Paths.DataHome, Paths.ConfigHome);
     private string? _packageUrl;
 
     public SettingsPage()
     {
         InitializeComponent();
         VersionText.Text = $"当前版本：{CurrentVersion}";
+        SchemeText.Text = $"注册表：{Registration.DesktopFilePath}";
         UpdateText.Text = "尚未检查更新。";
         if (Environment.GetEnvironmentVariable("STARWARD_PROBE") == "settings")
         {
@@ -26,6 +33,7 @@ public sealed partial class SettingsPage : Page
             {
                 await Task.Delay(1500);
                 OnCheckUpdateClick(this, new RoutedEventArgs());
+                OnRegisterSchemeClick(this, new RoutedEventArgs());
             };
         }
     }
@@ -64,6 +72,33 @@ public sealed partial class SettingsPage : Page
         finally
         {
             CheckUpdateButton.IsEnabled = true;
+        }
+    }
+
+    private void OnRegisterSchemeClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            string exe = Environment.ProcessPath ?? "starward";
+            Registration.Install(exe);
+            SchemeText.Text = $"已注册：{Registration.DesktopFilePath}（Exec={exe} %u）";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            SchemeText.Text = $"注册失败：{ex.Message}";
+        }
+    }
+
+    private void OnUnregisterSchemeClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Registration.Uninstall();
+            SchemeText.Text = $"已注销。注册表位置：{Registration.DesktopFilePath}";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            SchemeText.Text = $"注销失败：{ex.Message}";
         }
     }
 

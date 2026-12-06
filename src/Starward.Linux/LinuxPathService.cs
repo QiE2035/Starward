@@ -30,6 +30,12 @@ public sealed class LinuxPathService
 
     public string? PortableRoot { get; }
 
+    /// <summary>The XDG data home itself (the parent of <see cref="DataDirectory"/>).</summary>
+    public string DataHome => _dataHome;
+
+    /// <summary>The XDG config home itself (the parent of <see cref="ConfigDirectory"/>).</summary>
+    public string ConfigHome => _configHome;
+
     public string DataDirectory => Path.Combine(_dataHome, PortableRoot is null ? AppFolderName : string.Empty);
 
     public string CacheDirectory => Path.Combine(_cacheHome, PortableRoot is null ? AppFolderName : string.Empty);
