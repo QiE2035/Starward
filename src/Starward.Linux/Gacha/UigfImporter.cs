@@ -5,7 +5,9 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Dapper;
+using Starward.Core;
 using Starward.Core.Gacha;
+using Starward.Core.Gacha.StarRail;
 using Starward.Linux.Data;
 
 namespace Starward.Linux.Gacha;
@@ -118,6 +120,58 @@ public static class UigfImporter
         int Count,
         string? Lang);
 
+
+
+    /// <summary>
+    /// Stores records that came straight from the official API. Unlike an import there is no archive to
+    /// borrow the uid from - every item carries its own - and Star Rail keeps the banner id it was pulled from.
+    /// </summary>
+    public static int Save(GameBiz gameBiz, IEnumerable<GachaLogItem> items)
+    {
+        var list = items.Where(x => x.Uid != 0 && x.Id != 0).ToArray();
+        if (list.Length == 0)
+        {
+            return 0;
+        }
+
+        var rows = list.Select(item => new
+        {
+            item.Uid,
+            item.Id,
+            Name = item.Name ?? string.Empty,
+            Time = item.Time == default ? string.Empty : item.Time.ToString("yyyy-MM-dd HH:mm:ss"),
+            item.ItemId,
+            ItemType = item.ItemType ?? string.Empty,
+            item.RankType,
+            item.GachaType,
+            GachaId = item is StarRailGachaItem starRail ? starRail.GachaId : 0,
+            Count = item.Count == 0 ? 1 : item.Count,
+            item.Lang,
+        }).ToArray();
+
+        string sql = gameBiz.Game switch
+        {
+            "hk4e" => """
+                INSERT OR REPLACE INTO GenshinGachaItem (Uid, Id, Name, Time, ItemId, ItemType, RankType, GachaType, Count, Lang)
+                VALUES (@Uid, @Id, @Name, @Time, @ItemId, @ItemType, @RankType, @GachaType, @Count, @Lang);
+                """,
+            "hkrpg" => """
+                INSERT OR REPLACE INTO StarRailGachaItem (Uid, Id, Name, Time, ItemId, ItemType, RankType, GachaType, GachaId, Count, Lang)
+                VALUES (@Uid, @Id, @Name, @Time, @ItemId, @ItemType, @RankType, @GachaType, @GachaId, @Count, @Lang);
+                """,
+            "nap" => """
+                INSERT OR REPLACE INTO ZZZGachaItem (Uid, Id, Name, Time, ItemId, ItemType, RankType, GachaType, Count, Lang)
+                VALUES (@Uid, @Id, @Name, @Time, @ItemId, @ItemType, @RankType, @GachaType, @Count, @Lang);
+                """,
+            _ => throw new ArgumentOutOfRangeException(nameof(gameBiz), gameBiz.Value, "no wish-history table for this game"),
+        };
+
+        using var conn = StarwardDatabase.CreateConnection();
+        using var tx = conn.BeginTransaction();
+        int written = conn.Execute(sql, rows, tx);
+        tx.Commit();
+        return written;
+    }
 
     private static int Write(string table, List<UigfArchive>? archives)
     {

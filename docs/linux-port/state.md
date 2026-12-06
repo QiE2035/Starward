@@ -103,6 +103,7 @@ Tray/TrayService.cs
 | F27 | **`MessageWriter` 携带自己的写偏移**：把它当参数传给辅助方法（或塞进 `Action<MessageWriter>` 回调）传的是**副本**，正文写进副本、原 writer 的 `CreateMessage()` 只带表头 → dbus-daemon 收到与签名不符的消息，直接把连接掐掉（客户端看到 `Remote peer disconnected`，服务端连异常都不会抛）。一切 reply 正文必须和 `CreateReplyWriter` 在**同一个作用域**里写完，或改 `ref MessageWriter`（`using` 声明不能取 ref，要用 `using (...)` 块） | `busctl --user call <name> /MenuBar com.canonical.dbusmenu GetLayout iias 0 1 0`（2026-12-07） |
 | F28 | 菜单节点在 `av` 里**必须包一层 variant**：先 `WriteSignature("(ia{sv}av)")` 再写 struct；Tmds 没有 `WriteVariant` 的 struct 重载，漏了这层同样被 daemon 掐连接 | 同上，`GetLayout` 能解出 8 行 |
 | F29 | 托盘菜单真机闭环：应用在真实会话总线上 `registered=True`，`RegisteredStatusNotifierItems` 里出现本进程条目；点「设置」（id 6）窗口从隐藏状态恢复并跳到设置页（`tray-menu-action.png`），点「退出」（id 8）进程结束，无残留 | `busctl --user call org.kde.StatusNotifierItem-<pid>-1 /MenuBar com.canonical.dbusmenu Event isvu 6 clicked s "" 0`（2026-12-07） |
+| F30 | 抽卡链接在游戏目录里就能读出来，不必等 WebView：`<install>/<Game>_Data/webCaches/<ver>/Cache/Cache_Data/data_2` 里从上一次打开记录页留下的 URL 是最新一次的；kernel 侧只按字节找前缀（`https://webstatic.mihoyo.com/hk4e/event/e20190909gacha`）取到 NUL/引号为止。真机读到 1800 字符的链接并成功发起请求，接口回 `authkey timeout`（缓存来自 2026-12-05，早已过期），页面把这种情况显示为「抽卡链接已失效，请在游戏内重新打开抽卡记录页后再读取一次」 | `STARWARD_PROBE=gacha STARWARD_PROBE_SYNC=~/Games/hk4e_cn`（2026-12-07，`gacha-sync.png`） |
 
 ---
 
@@ -164,6 +165,12 @@ Tray/TrayService.cs
 ## 9. 变更日志
 
 **2026-12-07**
+
+**2026-12-07（抽卡链接与同步）**
+
+- 功能 5 的另一半：`src/Starward.Linux/Gacha/GachaUrlReader.cs` 从游戏目录的 CEF 缓存里取回上一次打开抽卡记录页时留下的 URL（按版本目录取最新、按字节找前缀、读到 NUL/引号为止），`src/Starward.Linux/Gacha/GachaFetchService.cs` 用 Core 的 `GenshinGachaClient`/`StarRailGachaClient`/`ZZZGachaClient` 逐类拉取，结果经 `UigfImporter.Save` 写进同一批表（Star Rail 保留 banner id）。页面新增「从游戏缓存读取链接」卡片，默认填当前游戏的 `~/Games/<gameId>`。
+- 真机（F30）：读到 1800 字符的真实链接并发起请求，接口判 `authkey timeout`（缓存是 12-05 的），页面给出「在游戏内重新打开抽卡记录页」的提示——这条路径与"链接失效"分支都验证过了，**尚未拿到一条新记录**（本机没有新鲜 authkey）。
+- 回归 `tests/Starward.Tests/Gacha/GachaFetchTests.cs`（7 例：缓存选新、字节截断、多次出现取最后、无缓存、整页入库、重复同步不增行、过期提示）。全量单测 342 绿。
 
 **2026-12-07（托盘右键菜单）**
 

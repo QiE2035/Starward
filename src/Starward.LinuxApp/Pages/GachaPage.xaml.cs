@@ -31,7 +31,100 @@ public sealed partial class GachaPage : PageBase
     public GachaPage()
     {
         InitializeComponent();
-        Loaded += (_, _) => RefreshAccounts();
+        Loaded += (_, _) =>
+        {
+            RefreshAccounts();
+            PrefillInstallBox();
+        };
+    }
+
+
+    /// <summary>Fills the folder box with the selected game's install path, when there is one.</summary>
+    private void PrefillInstallBox()
+    {
+        if (!string.IsNullOrEmpty(InstallBox.Text) || !HasGame)
+        {
+            return;
+        }
+        string candidate = Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Games", CurrentGameBiz.Value);
+        if (Directory.Exists(candidate))
+        {
+            InstallBox.Text = candidate;
+        }
+    }
+
+
+    /// <summary>Reads the wish-history URL from the game cache and syncs through it.</summary>
+    private async Task SyncFromCacheAsync()
+    {
+        if (!HasGame)
+        {
+            UrlStatus.Text = "先在上面选一个游戏。";
+            return;
+        }
+        GameBiz gameBiz = CurrentGameBiz;
+        if (!GachaUrlReader.Supports(gameBiz))
+        {
+            UrlStatus.Text = $"{gameBiz.Value} 没有内置浏览器缓存，读不到抽卡链接。";
+            return;
+        }
+
+        string folder = InstallBox.Text?.Trim() ?? string.Empty;
+        if (folder.Length == 0 || !Directory.Exists(folder))
+        {
+            UrlStatus.Text = "游戏目录不存在，检查一下路径。";
+            return;
+        }
+
+        UrlStatus.Text = "正在读缓存…";
+        string? url;
+        try
+        {
+            url = GachaUrlReader.Read(gameBiz, folder);
+        }
+        catch (IOException ex)
+        {
+            UrlStatus.Text = $"读缓存失败：{ex.Message}";
+            return;
+        }
+        if (url is null)
+        {
+            UrlStatus.Text = "缓存里还没有抽卡记录页的链接：在游戏内打开一次抽卡记录，再回来点一次。";
+            return;
+        }
+
+        UrlStatus.Text = $"已找到链接（{url.Length} 字符），正在向官方接口同步…";
+        try
+        {
+            var service = new GachaFetchService();
+            GachaFetchResult result = await service.SyncAsync(gameBiz, url);
+            UrlStatus.Text = result.Stored == 0
+                ? "接口没有返回新记录。"
+                : $"同步完成：写入 {result.Stored} 条（{result.Requests} 次请求，账号 {string.Join("、", result.Uids)}）。";
+            RefreshAccounts();
+        }
+        catch (GachaUrlExpiredException ex)
+        {
+            UrlStatus.Text = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            UrlStatus.Text = $"同步失败：{ex.Message}";
+        }
+    }
+
+
+    private void OnReadUrlClick(object sender, RoutedEventArgs e)
+    {
+        _ = SyncFromCacheAsync();
+    }
+
+
+    /// <summary>Runs the cache read with a folder supplied by the environment, for headless captures.</summary>
+    public void ProbeSyncFromCache(string folder)
+    {
+        InstallBox.Text = folder;
+        _ = SyncFromCacheAsync();
     }
 
     /// <summary>

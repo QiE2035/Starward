@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Windowing;
 using Starward.Linux.Settings;
+using Starward.Core;
 using Starward.LinuxApp.Pages;
 
 namespace Starward.LinuxApp;
@@ -51,7 +52,8 @@ public sealed partial class MainWindow : Window
             DispatcherQueue.TryEnqueue(async () =>
             {
                 await System.Threading.Tasks.Task.Delay(2000);
-                ContentFrame.Navigate(typeof(GachaPage), null);
+                // The page keys everything off the selected game, so the probe picks one like the launcher does.
+                ContentFrame.Navigate(typeof(GachaPage), new GameBiz(GameBiz.hk4e_cn));
                 await System.Threading.Tasks.Task.Delay(500);
                 if (ContentFrame.Content is GachaPage page)
                 {
@@ -61,6 +63,11 @@ public sealed partial class MainWindow : Window
                     if (!string.IsNullOrEmpty(export))
                     {
                         page.ProbeExport(export);
+                    }
+                    string? sync = Environment.GetEnvironmentVariable("STARWARD_PROBE_SYNC");
+                    if (!string.IsNullOrEmpty(sync))
+                    {
+                        page.ProbeSyncFromCache(sync);
                     }
                 }
             });

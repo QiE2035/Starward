@@ -10,7 +10,26 @@
             <TextBlock FontSize="24" Text="抽卡记录" />
 
             <TextBlock Opacity="0.7" TextWrapping="Wrap"
-                       Text="读取游戏内的抽卡链接需要 WebView 修复（主线中）。在此之前可以导入 UIGF 文件：主流工具导出的都是这个格式，导入后与抓取到的记录存在同一张表里。" />
+                       Text="「从游戏缓存读取」会去游戏目录里找内置浏览器留下的抽卡记录页链接（链接里的 authkey 通常一天内有效），读到之后直接向官方接口逐类拉取。也可以导入 UIGF 文件：主流工具导出的都是这个格式，两条路径写入同一张表。" />
+
+            <Border BorderThickness="1" CornerRadius="6" Padding="16"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                <StackPanel Spacing="12">
+                    <TextBlock FontWeight="SemiBold" Text="从游戏缓存读取链接" />
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" VerticalAlignment="Center" Text="游戏目录" />
+                        <TextBox x:Name="InstallBox" Grid.Column="1" PlaceholderText="/path/to/GameFolder" />
+                        <Button x:Name="ReadUrlButton" Grid.Column="2" Content="读取并同步" Click="OnReadUrlClick" />
+                    </Grid>
+                    <TextBlock x:Name="UrlStatus" Opacity="0.8" TextWrapping="Wrap"
+                               Text="默认填当前游戏在 ~/Games 下的目录；链接失效时它会在下面直接说明。" />
+                </StackPanel>
+            </Border>
 
             <Border BorderThickness="1" CornerRadius="6" Padding="16"
                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
