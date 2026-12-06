@@ -43,6 +43,13 @@ public sealed class PlayTimeService
     /// <summary>Sessions shorter than this are noise from probes and launchers, not play time.</summary>
     public TimeSpan MinimumSession { get; init; } = TimeSpan.FromSeconds(30);
 
+    /// <summary>
+    /// Hour of day (0-23) at which a play day begins; 4 means a session at 03:30 belongs to the
+    /// previous day, which is how miHoYo resets its own counters. A session crossing the boundary is
+    /// split between the two days rather than credited to the day it began.
+    /// </summary>
+    public int DayStartHour { get; init; }
+
     /// <summary>Record a finished session. Returns null when it was too short to count.</summary>
     public PlaySession? Record(GameBiz biz, int pid, DateTimeOffset start, DateTimeOffset end, string? message = null)
     {
@@ -120,23 +127,37 @@ public sealed class PlayTimeService
             DateTimeOffset.FromUnixTimeSeconds(row.EndTime))).ToList();
     }
 
-    /// <summary>Seconds per calendar day (local time) for the last <paramref name="days"/> days.</summary>
+    /// <summary>Seconds per play day (local time) for the last <paramref name="days"/> days.</summary>
     public IReadOnlyList<(DateOnly Day, TimeSpan Total)> DailyTotals(GameBiz biz, int days = 30, DateTimeOffset? now = null)
     {
         var current = now ?? DateTimeOffset.Now;
         var sessions = Sessions(biz, limit: 10_000);
         var byDay = new Dictionary<DateOnly, TimeSpan>();
+        // Taking the date after subtracting the start hour is what moves a 03:30 session onto the
+        // previous day; adding it would do the opposite.
+        int shift = DayStartHour is >= 0 and <= 23 ? -DayStartHour : 0;
 
         foreach (var session in sessions)
         {
-            var day = DateOnly.FromDateTime(session.Start.LocalDateTime);
-            byDay[day] = byDay.GetValueOrDefault(day) + session.Duration;
+            // Shifting both ends then walking day by day is how upstream credits a session that
+            // crosses the boundary: each slice goes to the day it belongs to.
+            var start = session.Start.LocalDateTime.AddHours(shift);
+            var end = session.End.LocalDateTime.AddHours(shift);
+            for (var cursor = start; cursor < end;)
+            {
+                var boundary = cursor.Date.AddDays(1);
+                var sliceEnd = end < boundary ? end : boundary;
+                var day = DateOnly.FromDateTime(cursor);
+                byDay[day] = byDay.GetValueOrDefault(day) + (sliceEnd - cursor);
+                cursor = sliceEnd;
+            }
         }
 
         var result = new List<(DateOnly, TimeSpan)>();
+        var today = DateOnly.FromDateTime(current.LocalDateTime.AddHours(shift));
         for (int i = days - 1; i >= 0; i--)
         {
-            var day = DateOnly.FromDateTime(current.AddDays(-i).LocalDateTime);
+            var day = today.AddDays(-i);
             result.Add((day, byDay.GetValueOrDefault(day, TimeSpan.Zero)));
         }
 

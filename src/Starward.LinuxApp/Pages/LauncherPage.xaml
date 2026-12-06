@@ -65,6 +65,7 @@
                     </Grid>
                     <ProgressRing x:Name="SwitchProgress" Width="18" Height="18" IsActive="False" HorizontalAlignment="Left" />
                 </StackPanel>
+                <TextBlock x:Name="PlayTimeText" Opacity="0.7" FontSize="12" TextWrapping="Wrap" />
                 <TextBlock x:Name="ChannelHint" Opacity="0.6" FontSize="12" TextWrapping="Wrap"
                            Text="切服只改 config.ini 的 channel 一行，原文件会留一份带时间戳的备份。" />
 

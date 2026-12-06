@@ -1,15 +1,20 @@
 using System;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Windowing;
+using Starward.Linux.Settings;
 using Starward.LinuxApp.Pages;
 
 namespace Starward.LinuxApp;
 
 public sealed partial class MainWindow : Window
 {
+    private readonly AppSettings _settings = new();
+
     public MainWindow()
     {
         InitializeComponent();
+        AppWindow.Closing += OnAppWindowClosing;
         Nav.SelectedItem = Nav.MenuItems[0];
         Type initial = Environment.GetEnvironmentVariable("STARWARD_PROBE") switch
         {
@@ -78,6 +83,19 @@ public sealed partial class MainWindow : Window
         if (ContentFrame.CurrentSourcePageType != page)
         {
             ContentFrame.Navigate(page);
+        }
+    }
+
+    /// <summary>
+    /// Honour the close preference: with a live tray item the window can go away while the process
+    /// keeps running. Without a tray nothing could bring it back, so the close is allowed through.
+    /// </summary>
+    private void OnAppWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
+    {
+        if (App.TrayRegistered && _settings.CloseWindow == CloseWindowOption.MinimizeToTray)
+        {
+            args.Cancel = true;
+            sender.Hide();
         }
     }
 }

@@ -37,7 +37,7 @@
 | 8 | GameLauncher | 🟡 | `Pages/LauncherPage`：扫描、选游戏、切服、选 runner、HUD 开关、启动、附加程序、调试终端；`Runtime/*` 三件套真机拉起原神（F23） | 公告/活动面板（WebView）未做；启动进度与退出码判定按进程观测，未做完整状态机 |
 | 9 | GameSelector | ✅ | `Games/GameSelector.cs`（扫描根 + 手工目录，手工目录缺失也记住）、7 例单测 | — |
 | 10 | GameRecord | ⛔ | — | 52 处 WebView，且需要战绩页图表；排在 WebView 内容源之后 |
-| 11 | GameSetting | 🟡 | `SettingsPage`：版本与更新（AUR 只提示不安装）、系统集成（.desktop/mimeapps 注册）、**数据与日志（路径展示 + 打开目录 + 数据库备份，stdio 备份复用 SQLite backup API）**、首页背景；截图 `settings-data.png` |  画质相关设置项已随 Background/Codec 落地部分 | 逐条设置项未复核（含 FSR/HDR 相项），需按 `ui-spec` 逐项过 |
+| 11 | GameSetting | 🟡 | `SettingsPage`：版本与更新（AUR 只提示不安装）、系统集成（.desktop/mimeapps 注册）、**数据与日志（路径展示 + 打开目录 + 数据库备份）**、首页背景、**启动与记录（每日切分 + 关闭到托盘）**；截图 `settings-data.png`、`settings-behaviour.png` | 逐条设置项未复核（画质/FSR/HDR 相关项），需按 `ui-spec` 过一遍 |
 | 12 | GamepadControl | ⛔ | — | 上游走 `Starward.GameInput`（Windows GameInput）；替换方案 `Silk.NET.SDL` 未接 |
 | 13 | Overlay | 🚫 | — | 游戏内网页覆盖层无等价实现；gamescope/MangoHud 只是帧率叠加（D11） |
 | 14 | Passport | 🟡 | `Pages/HypLoginPage`：真 HYP 登录页在回环 HTTP 上完整渲染（反代 hyp-api + 源改写），截图 `hyp-login.png`；回调用 `starward-hyp-login:` 前缀判 | 未验：账号登录→token 回调、第三方登录（tp/gl/fb/ap/tw）、真实 `deviceFp`；扫码登录未做 |

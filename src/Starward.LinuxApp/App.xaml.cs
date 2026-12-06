@@ -14,6 +14,15 @@ public partial class App : Application
 
     public Window? MainWindow { get; private set; }
 
+    /// <summary>True when a tray item actually reached the shell's watcher.</summary>
+    public static bool TrayRegistered => Current?._tray?.IsRegistered == true;
+
+    /// <summary>
+    /// Raised once the tray registration has finished (successful or not). Pages built before that
+    /// point would otherwise render the tray-dependent option as unavailable and never revisit it.
+    /// </summary>
+    public static event EventHandler? TrayAvailabilityChanged;
+
     private TrayService? _tray;
 
     /// <summary>XDG paths resolved once; every page shares this instance.</summary>
@@ -77,10 +86,15 @@ public partial class App : Application
                 MainWindow?.DispatcherQueue.TryEnqueue(() => MainWindow.Activate());
             };
             Console.Error.WriteLine($"[starward] tray registered={_tray.IsRegistered} name={_tray.ServiceName}");
+            TrayAvailabilityChanged?.Invoke(null, EventArgs.Empty);
         }
         catch (Exception ex)
         {
             Console.Error.WriteLine($"[starward] tray unavailable: {ex.Message}");
+        }
+        finally
+        {
+            TrayAvailabilityChanged?.Invoke(null, EventArgs.Empty);
         }
     }
 }

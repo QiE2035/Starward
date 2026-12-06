@@ -171,7 +171,9 @@ public sealed partial class LauncherPage : PageBase
 
     private void OnGameSelected(object sender, SelectionChangedEventArgs e)
     {
-        var game = SelectedGame;
+                ShowPlayTime();
+
+var game = SelectedGame;
         if (game is null)
         {
             DetailPanel.Visibility = Visibility.Collapsed;
@@ -550,4 +552,40 @@ public sealed partial class LauncherPage : PageBase
 
         public string Channel { get; init; } = "";
     }
+
+    /// <summary>
+    /// Total and today's play time for the selected game. The day boundary comes from the settings
+    /// page so the number here agrees with miHoYo's own 04:00 reset instead of splitting at midnight.
+    /// </summary>
+    private void ShowPlayTime()
+    {
+        try
+        {
+            var selected = SelectedGame;
+            if (selected is null)
+            {
+                PlayTimeText.Text = string.Empty;
+                return;
+            }
+
+            var biz = new GameBiz(selected.Game.GameId);
+            var service = new PlayTimeService { DayStartHour = new Starward.Linux.Settings.AppSettings().PlayTimeDayStartHour };
+            var total = service.Totals().FirstOrDefault(x => x.Biz == biz);
+            var today = service.DailyTotals(biz, days: 1).LastOrDefault();
+
+            string totalText = total is null || total.Total == TimeSpan.Zero
+                ? "还没有记录"
+                : $"{Format(total.Total)}（{total.Sessions} 次）";
+            PlayTimeText.Text = $"游玩时长：{totalText} · 今日 {Format(today.Total)}";
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // The database may be unavailable; a missing summary must not break the launcher.
+            Logger.Warn($"play time summary failed: {ex.Message}");
+            PlayTimeText.Text = string.Empty;
+        }
+    }
+
+    private static string Format(TimeSpan span)
+        => span.TotalHours >= 1 ? $"{(int)span.TotalHours} 小时 {span.Minutes} 分" : $"{span.Minutes} 分";
 }

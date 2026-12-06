@@ -35,6 +35,19 @@
                 <TextBlock x:Name="BackupStatus" Opacity="0.75" FontSize="12" TextWrapping="Wrap" />
             </StackPanel>
 
+            <TextBlock Margin="0,16,0,0" FontWeight="SemiBold" Text="启动与记录" />
+            <TextBlock Opacity="0.6" FontSize="12" TextWrapping="Wrap"
+                       Text="游戏日切分点决定每日游玩时长统计的归属；米哈游自身的每日计数在本地 04:00 重置。" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock VerticalAlignment="Center" Text="每日切分" />
+                <ComboBox x:Name="DayStartBox" Width="160" SelectionChanged="OnDayStartChanged" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock VerticalAlignment="Center" Text="关闭主窗口" />
+                <ComboBox x:Name="CloseWindowBox" Width="220" SelectionChanged="OnCloseWindowChanged" />
+            </StackPanel>
+            <TextBlock x:Name="TrayHint" Opacity="0.6" FontSize="12" TextWrapping="Wrap" />
+
             <TextBlock Margin="0,16,0,0" FontWeight="SemiBold" Text="首页背景" />
             <TextBlock Opacity="0.6" FontSize="12" TextWrapping="Wrap"
                        Text="支持 png / jpg / webp / bmp / gif；导入后拷贝到数据目录，选中的那张用作启动器背景。视频背景不支持。" />

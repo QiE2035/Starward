@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Controls;
 using Starward.Linux;
 using Starward.Linux.Background;
 using Starward.Linux.Interop;
+using Starward.Linux.Settings;
 using Starward.Linux.Update;
 using Tmds.DBus.Protocol;
 
@@ -15,6 +16,11 @@ namespace Starward.LinuxApp.Pages;
 public sealed partial class SettingsPage : Page
 {
     private readonly UpdateChecker _checker = new();
+
+    private readonly AppSettings _settings = new();
+
+    /// <summary>Set while the boxes are being populated so they do not write back what they read.</summary>
+    private bool _loadingSettings;
 
     private static readonly LinuxPathService Paths = new();
 
@@ -28,6 +34,10 @@ public sealed partial class SettingsPage : Page
         SchemeText.Text = $"注册表：{Registration.DesktopFilePath}";
         UpdateText.Text = "尚未检查更新。";
         PathsText.Text = $"数据目录：{Paths.DataDirectory}\n日志目录：{Paths.LogDirectory}\n数据库：{Paths.DatabasePath}";
+
+        LoadSettings();
+        App.TrayAvailabilityChanged += OnTrayAvailabilityChanged;
+        Unloaded += (_, _) => App.TrayAvailabilityChanged -= OnTrayAvailabilityChanged;
 
         if (Environment.GetEnvironmentVariable("STARWARD_PROBE") == "settings")
         {
@@ -205,5 +215,68 @@ public sealed partial class SettingsPage : Page
         {
             OpenPackageButton.IsEnabled = true;
         }
+    }
+
+    private void LoadSettings()
+    {
+        _loadingSettings = true;
+
+        for (int hour = 0; hour <= 23; hour++)
+        {
+            DayStartBox.Items.Add(hour == 0 ? "0 点（自然日）" : $"{hour} 点");
+        }
+        DayStartBox.SelectedIndex = _settings.PlayTimeDayStartHour;
+
+        CloseWindowBox.Items.Add(new ComboBoxItem { Content = "退出程序" });
+        // Without a tray the window could never be brought back, so the option is shown disabled
+        // instead of silently turning the close button into a one-way hide.
+        CloseWindowBox.Items.Add(new ComboBoxItem { Content = "最小化到托盘", IsEnabled = App.TrayRegistered });
+        CloseWindowBox.SelectedIndex = _settings.CloseWindow == CloseWindowOption.MinimizeToTray && App.TrayRegistered ? 1 : 0;
+
+        TrayHint.Text = App.TrayRegistered
+            ? "托盘项已注册，最小化后可从托盘回到窗口。"
+            : "当前桌面没有可用的托盘（StatusNotifierWatcher），“最小化到托盘”不可选，关闭窗口即退出。";
+
+        _loadingSettings = false;
+    }
+
+    private void OnTrayAvailabilityChanged(object? sender, EventArgs e)
+    {
+        // The tray is registered off the UI thread and usually finishes after this page is built.
+        DispatcherQueue.TryEnqueue(LoadSettings);
+    }
+
+    private void OnDayStartChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingSettings || DayStartBox.SelectedIndex < 0)
+        {
+            return;
+        }
+
+        try
+        {
+            _settings.PlayTimeDayStartHour = DayStartBox.SelectedIndex;
+        }
+        catch (Exception ex) when (ex is ArgumentOutOfRangeException or InvalidOperationException)
+        {
+            Logger.Warn($"saving the play day start failed: {ex.Message}");
+        }
+    }
+
+    private void OnCloseWindowChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingSettings || CloseWindowBox.SelectedIndex < 0)
+        {
+            return;
+        }
+
+        var option = CloseWindowBox.SelectedIndex == 1 ? CloseWindowOption.MinimizeToTray : CloseWindowOption.Exit;
+        if (option == CloseWindowOption.MinimizeToTray && !App.TrayRegistered)
+        {
+            // A stale click on a disabled item would otherwise persist an option that cannot work.
+            return;
+        }
+
+        _settings.CloseWindow = option;
     }
 }

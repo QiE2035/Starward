@@ -93,4 +93,36 @@ public class PlayTimeServiceTests : IDisposable
         Assert.Equal(TimeSpan.FromHours(2), daily[^1].Total);
         Assert.Equal(TimeSpan.Zero, daily[0].Total);
     }
+
+    [Fact]
+    public void A_session_crossing_the_day_start_is_split_between_two_days()
+    {
+        var service = new PlayTimeService { DayStartHour = 4 };
+        var biz = new GameBiz(GameBiz.hk4e_cn);
+        // 03:30 -> 05:00 local with days starting at 04:00: the first 30 minutes still belong to
+        // the previous calendar date, the remaining 60 to the new one.
+        var start = new DateTimeOffset(2026, 3, 10, 3, 30, 0, TimeSpan.FromHours(8));
+        service.Record(biz, 4321, start, start.AddMinutes(90));
+
+        var days = service.DailyTotals(biz, days: 2, now: new DateTimeOffset(2026, 3, 10, 12, 0, 0, TimeSpan.FromHours(8)));
+
+        Assert.Equal(2, days.Count);
+        Assert.Equal(new DateOnly(2026, 3, 9), days[0].Day);
+        Assert.Equal(TimeSpan.FromMinutes(30), days[0].Total);
+        Assert.Equal(new DateOnly(2026, 3, 10), days[1].Day);
+        Assert.Equal(TimeSpan.FromMinutes(60), days[1].Total);
+    }
+
+    [Fact]
+    public void With_the_calendar_day_start_a_late_session_stays_on_one_day()
+    {
+        var service = new PlayTimeService { DayStartHour = 0 };
+        var biz = new GameBiz(GameBiz.hk4e_cn);
+        var start = new DateTimeOffset(2026, 3, 10, 3, 30, 0, TimeSpan.FromHours(8));
+        service.Record(biz, 4322, start, start.AddMinutes(90));
+
+        var days = service.DailyTotals(biz, days: 1, now: new DateTimeOffset(2026, 3, 10, 12, 0, 0, TimeSpan.FromHours(8)));
+
+        Assert.Equal(TimeSpan.FromMinutes(90), days[0].Total);
+    }
 }
