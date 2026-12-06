@@ -166,6 +166,12 @@ Tray/TrayService.cs
 
 ## 9. 变更日志
 
+### 2026-12-07 · 虚拟手柄验证设备发现与事件解码（功能 12）
+
+- 新增 `tools/virtual-gamepad.py`（`uv run --with evdev`，`UInput` 注册 `Starward Virtual Pad`，含 BTN_SOUTH/EAST/WEST/NORTH/TL/TR/SELECT/START 与 ABS_X/Y，注册 2 s 后按一次 BTN_SOUTH 再松开）。
+- 新增 `tests/Starward.Tests/Gamepad/GamepadDeviceTests.cs`，`STARWARD_GAMEPAD=1` 门控：启 fixture → 10 s 内等 `InputDevices.Gamepads()` 出现该设备 → 直接 `Libc.open` 事件节点、`Libc.read` 24 字节记录、`InputEventReader.ReadAll` 解码 → 断言存在 `Type=Key Code=0x130 Value=1`。真机通过（15 s，含 fixture 启停）。
+- 结论：`/proc/bus/input/devices` 解析、手柄判定、事件节点定位、`struct input_event` 解码四条链路都有真设备级证据；键盘回放仍只有单测层面的注册证据。
+
 ### 2026-12-07 · 云游戏入口真机验证（功能 2）
 
 - 加探针 `STARWARD_PROBE=cloud` + `STARWARD_PROBE_CLOUD=1`：页面先带 `GameBiz.hk4e_cn` 导航（否则 `CurrentGameBiz` 为空、按钮回调直接 return），2.5 s 后直接调 `OnCloudGameClick`。
