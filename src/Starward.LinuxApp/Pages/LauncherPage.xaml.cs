@@ -22,7 +22,7 @@ public sealed partial class LauncherPage : PageBase
 {
     private readonly LinuxPathService _paths = new();
     private readonly RuntimeCatalog _catalog;
-    private readonly InstallLocator _installLocator = new();
+    private readonly GameSelector _selector = new();
     private IReadOnlyList<RuntimeEntry> _runtimes = [];
     private IReadOnlyList<GameInstallation> _games = [];
     private readonly ExtraProgramStore _extraStore;
@@ -74,7 +74,7 @@ public sealed partial class LauncherPage : PageBase
 
     private void LoadGames()
     {
-        _games = _installLocator.Scan();
+        _games = _selector.All().Select(x => x.Installation).ToList();
         GameList.ItemsSource = _games
             .Select(x => new GameRow
             {
