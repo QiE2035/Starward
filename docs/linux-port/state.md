@@ -90,6 +90,15 @@ Tray/TrayService.cs
 | F14 | `SetGameConfigIniAsync` 的 `AppendIfNotEmpty` 会**丢掉空值键**（如 `downloading_mode=`），且重排键序 → 不可用于切服 | 读 `GameConfigService.cs` |
 | F15 | Starward 的 B 服是独立 launcher（`hk4e_bilibili` → `T2S0Gz4Dr2`）；`LauncherConfig.Channel/SubChannel` 是"装哪个渠道包"，`Region` 只分国服/国际服 | 读 `GameId.cs:45`、`LauncherId.cs:14`、`LauncherConfig.cs` |
 | F16 | 功能面：`Features/` = **23 目录 + 4 基类文件**；WebView2 **183 处**（7 功能）；Win2D/Canvas **~200 处**（5 功能） | `feature-audit.md` |
+| F17 | **dwproton 能真实拉起原神并过反作弊**：`proton waitforexitandrun YuanShen.exe` → 出现 `原神` 窗口（`steam_proton` 类，1536×864）、渲染正常、协议弹窗可交互。进程链 `proton → steam.exe → YuanShen.exe → BLPlatform64/PCGamePlatform.exe + game_security_protection.exe`，日志无 1114/643/103 | `docs/linux-port/m1-genshin-agreement.png`、`/tmp/sv-hk4e/run.log` |
+| F18 | 该案例中 B 服渠道 SDK 是 **CEF 4.1.8**（`PCGamePlatform.exe --type=gpu-process ... BLWebBrowser`），隐私弹窗由 CEF 绘制；合成器 EIS 与 uinput 绝对坐标点击均可作用于游戏本体对话框，但**打不进该 CEF 弹窗**（Enter 亦无效） | 实测 4 种注入路径 |
+| F19 | 首建 prefix 实际 **333 MB**（含 protonfixes 写入的 FSR4 upscaler 组件） | `du -sh /tmp/sv-hk4e/prefix` |
+| F20 | **Uno 7.0.65 的 WebView 子窗口尺寸缺陷已不存在**：真实 XWayland 会话中 `<WebView2 Source="file:///tmp/wvprobe/index.html">` 的 X11 子窗口跟随布局逐帧同步（页面自报 449×425 与布局 DIP 一致；窗口改 1300×800 后变 931×685）。旧结论"固定约 200×150"来自 Uno 7.0.22 + Xvfb | `/tmp/wvprobe/index.html`，`WEBKIT_DISABLE_DMABUF_RENDERER=1 STARWARD_PROBE=webview` |
+| F21 | **NVIDIA 上 WebView 白屏真因是 WebKit 的 DMABUF 渲染器**：不设变量时全白、日志反复 `Failed to create GBM buffer of size 818x692: 无效的参数`；设 `WEBKIT_DISABLE_DMABUF_RENDERER=1` 后正常渲染，DPR 1.25 正确 | 同一页面对照两次启动 |
+| F22 | **`WebResourceRequested` 在 X11(WebKitGTK) 实现里没有落地**：托管契约有该事件与 `AddWebResourceRequestedFilter`，但 `Uno.UI.WebView.X11.dll` 搜不到实现符号；`ScriptMessageReceived`（通道 `unoWebView`）与 `ExecuteScript` 有实现 | `ilspycmd -l c Uno.UI.WebView.X11.dll` |
+| F23 | **运行时层端到端已通**：`ProtonLaunchIntegrationTests`（`STARWARD_E2E=1` 门控）用 `ProtonSession.Build` + `ProcessRunner.Start` + `ProcessWatcher.WaitForAsync` 真实拉起 `YuanShen.exe`，首建 prefix 328 MB，冷启动到游戏进程出现约 4–8 秒；session 结束后 prefix 可被完全清空 | `dotnet test --filter ProtonLaunchIntegrationTests`（2026-12-07），全量 57 个单测全绿 |
+| F24 | **`proton waitforexitandrun` 全程常驻**（只有 `proton run` 会提前返回），因此"游戏是否在跑"只能靠 `/proc` 观测；另 Proton 导出的 `WINEPREFIX` **带尾斜杠**（`.../pfx/`），比对前缀必须先 `TrimEnd('/')` | 采样 `/proc/*/environ`（F23 同一轮） |
+| F25 | 新 prefix 里第一个出现的进程是 `wineboot.exe`，不是游戏；"启动成功"必须用谓词匹配 `YuanShen.exe`，否则会把 prefix 初始化误判成游戏已起 | 同上 |
 
 ---
 
@@ -97,9 +106,9 @@ Tray/TrayService.cs
 
 | # | 假设 | 状态 | 验证方法 |
 |---|---|---|---|
-| A1 | 米哈游反作弊两关：wdfldr 缺失 → code 1114；启动者非 `steam.exe` → code 643 | **外部转述，未验证**（全案最强假设） | `m0-game-launch`：`proton waitforexitandrun ~/Games/hk4e_cn/YuanShen.exe` 到登录界面 |
+| A1 | 米哈游反作弊两关：wdfldr 缺失 → code 1114；启动者非 `steam.exe` → code 643 | ✅ **已验证（2026-12-06）**：直调 `proton waitforexitandrun` 即由 `steam.exe` 拉起，`game_security_protection.exe` 正常启动，游戏进到协议/登录层，无 1114/643 | `m1-genshin-agreement.png`、F17 |
 | A2 | `STEAM_COMPAT_APP_ID` 取值影响 protonfixes 行为 | 未验证 | 对比不同 APP_ID 下日志 |
-| A3 | 同 prefix 已有进程时，反作弊是否拒绝后续启动 | 未验证 | 双开实验 |
+| A3 | 同 prefix 已有进程时，反作弊是否拒绝后续启动 | ⏸ **用户裁定不必验证**（2026-12-06）：反作弊已通过，双开属边缘场景，按"启动前检测同 prefix 进程组并提示"处理即可 | — |
 | A4 | B 服账号在 `user.reg` 中的键名是否与官服一致 | 未验证 | 对比 B 服/官服登录后的 reg 差异 |
 | A5 | 星布谷地（`hyg_cn`）在 dwproton 下可运行 | 未验证 | 单独试跑 |
 
@@ -109,7 +118,7 @@ Tray/TrayService.cs
 
 | 缺口 | 影响 | 处置 | 状态 |
 |---|---|---|---|
-| **Uno Linux WebView 子窗口固定 ~200×150** | **7 功能 / 183 处引用** | fork Uno WebKitGTK host，本地 feed | 未开始（第一主线） |
+| **Uno Linux WebView 子窗口尺寸** | 原以为卡 7 功能 / 183 处引用 | **F20 实测：7.0.65 已正确跟随布局**，无需 fork 修尺寸；剩余问题变成 ①NVIDIA DMABUF 白屏（env 规避，F21）②`WebResourceRequested` 缺实现（F22，登录改成脚本桥/API 直连） | 尺寸：已排除；DMABUF：已找到规避；资源拦截：待设计替代 |
 | Win2D/ComputeSharp 效果（effect graph、滤镜） | 5 功能 / ~200 处 | SkiaSharp 自绘 + `RuntimeEffect` | 未开始（第二主线） |
 | `Tmds.DBus` 高层 `Properties.GetAll` 报 `UnknownMethod` | 托盘 | 现用手写低层 = **shim** | 待补 issue 或 fork |
 | Uno `Image.NineGrid` 未实现（Uno0001） | 9-slice 显示 | 模板中已移除绑定 | 待上游 |
@@ -122,12 +131,12 @@ Tray/TrayService.cs
 
 ## 7. 下一步（推荐顺序）
 
-1. **`m0-game-launch`**：验证 A1。地基不成立，其余排期无意义。产出写回 `plan` §5.4 闸门表。
-2. **WebView fork**：`plan` §5.5 的四步（fork → pack 到本地 feed → 记台账 → 重跑闸门）。
-3. **dwproton runner 实现**：`ProtonLocator`（扫 `compatibilitytools.d`，排除 `SteamLinuxRuntime`）→ `ProtonSession`（env/argv/prefix 元数据）→ `ProcessWatcher`（不依赖退出码）。
+1. ~~`m0-game-launch`：验证 A1~~ ✅ 已完成（F17），反作弊假设成立，运行时不需 Blob 补丁。
+2. ~~**dwproton runner 实现**：`ProtonLocator` → `ProtonSession` → `ProcessWatcher` → 端到端~~ ✅ 已完成（F23–F25）。
+3. **WebView 收尾**：尺寸缺陷已在 7.0.65 消失（F20），改为①把 `WEBKIT_DISABLE_DMABUF_RENDERER=1` 定为 NVIDIA 默认并实测替代方案 ②确认 `WebResourceRequested` 缺口的替代路径（脚本桥 + API 直连）③重跑 `m0-webview` 闸门并改写 `m0-desktop.md` 的旧结论。
 4. **Skia 重写**：Codec 最小集先行（缩略图/裁剪），完整版随后。
 
-**待用户拍板**：先 1 还是先 2（建议 1）。
+时间线：`tree-58469d481e2bc3dd`（6 组 24 叶子）。
 
 ---
 
@@ -144,13 +153,21 @@ Tray/TrayService.cs
 | `docs/linux-port/m0-win2d-probe.md` | Win2D 能力边界、媒体播放路径 |
 | `docs/linux-port/m0-xaml-spike.md` | Uno XAML 编译闸门三轮实验与结论 |
 
-截图：`m0-webview.png`（WebView 尺寸缺陷）、`m0-media.png`（libvlc 内嵌）、`m1-shell.png`（外壳）。
+截图：`m0-webview.png`（WebView 尺寸缺陷）、`m0-media.png`（libvlc 内嵌）、`m1-shell.png`（外壳）、`m1-genshin-agreement.png`（dwproton 拉起原神过反作弊）。
 
 ---
 
 ## 9. 变更日志
 
+**2026-12-07**
+- **运行时层端到端通过**（F23）：`ProtonLauncher` 三件套真机拉起原神，`/proc` 归属判定工作正常。定位过程同时确认两个容易踩的坑：`waitforexitandrun` 常驻（F24）、首个进程是 `wineboot` 而非游戏（F25）。
+- 给 `ProcessWatcher` 补 `WaitForAsync`（谓词等待）与 `WaitForQuietAsync`（有界静默等待），端到端用例不再依赖"游戏自己退出"才结束。
+- 修 `WINEPREFIX` 尾斜杠导致的归属漏判（`Normalize` 统一 `TrimEnd('/')`）。
+
 **2026-12-06**
+- **A1 验证通过**：dwproton 直调即由 `steam.exe` 拉起，反作弊放行，游戏进到协议/登录层（F17）。证据 `m1-genshin-agreement.png`。
+- 新增 F18（B 服 CEF 弹窗不接受注入输入）、F19（prefix 333 MB 含 FSR4 组件）。
+- A3 经用户裁定取消验证。
 - 实测 dwproton 8 项（F1–F3、F5–F11），推翻"dwproton 内置 MangoHud"的旧结论。
 - 建项目级 `AGENTS.md`（从全局文件迁出技术决策）。
 - 产出功能面审计 `feature-audit.md`、界面规格 `ui-spec.md`、本交接文档 `state.md`。

@@ -44,13 +44,21 @@ public sealed class LinuxPathService
 
     public string PrefixesDirectory => Path.Combine(DataDirectory, "prefixes");
 
-    public string PrefixDirectory(string gameId, string channel)
+    /// <summary>
+    /// Directory of one game's prefix. The isolation unit is a game, not a game/channel
+    /// pair: switching server is a <c>config.ini</c> edit, not a new prefix.
+    /// A named profile (<c>@hud</c>) allows a second prefix for a different component set.
+    /// </summary>
+    public string PrefixDirectory(string gameId, string? profile = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(gameId);
-        ArgumentException.ThrowIfNullOrWhiteSpace(channel);
         var safeGame = Sanitize(gameId);
-        var safeChannel = Sanitize(channel);
-        return Path.Combine(PrefixesDirectory, $"{safeGame}-{safeChannel}");
+        if (string.IsNullOrWhiteSpace(profile))
+        {
+            return Path.Combine(PrefixesDirectory, safeGame);
+        }
+
+        return Path.Combine(PrefixesDirectory, $"{safeGame}@{Sanitize(profile)}");
     }
 
     public void EnsureDirectories()

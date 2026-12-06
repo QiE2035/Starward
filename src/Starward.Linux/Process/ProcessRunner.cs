@@ -75,7 +75,8 @@ public sealed record ProcessRequest(
     IReadOnlyList<string> Arguments,
     string? WorkingDirectory = null,
     IReadOnlyDictionary<string, string>? Environment = null,
-    TimeSpan? Timeout = null);
+    TimeSpan? Timeout = null,
+    IReadOnlyCollection<string>? EnvironmentToRemove = null);
 
 public sealed record ProcessResult(int ExitCode, string StandardOutput, string StandardError);
 
@@ -146,6 +147,61 @@ public sealed class ProcessRunner
     }
 
     /// <summary>
+    /// Starts a runtime and returns the process without waiting for it. Game launches are
+    /// fire-and-forget: <c>waitforexitandrun</c> is not trusted for its exit code, so the
+    /// caller observes the prefix instead (see <c>ProcessWatcher</c>). The caller owns the
+    /// returned process and must dispose it.
+    /// </summary>
+    public System.Diagnostics.Process Start(ProcessRequest request, string? logDirectory = null)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var startInfo = CreateStartInfo(request);
+
+        StreamWriter? log = null;
+        if (logDirectory is not null)
+        {
+            Directory.CreateDirectory(logDirectory);
+            var path = System.IO.Path.Combine(logDirectory, $"runtime-{DateTime.UtcNow:yyyyMMdd-HHmmss}.log");
+            log = new StreamWriter(path, append: true) { AutoFlush = true };
+        }
+
+        startInfo.RedirectStandardOutput = log is not null;
+        startInfo.RedirectStandardError = log is not null;
+
+        if (!File.Exists(request.Executable.Path))
+        {
+            throw new FileNotFoundException($"Runtime executable was not found: {request.Executable.Path}", request.Executable.Path);
+        }
+
+        if (!_policy.IsAllowed(request.Executable.Path))
+        {
+            throw new UnauthorizedAccessException(
+                $"Refusing to launch '{request.Executable.Path}'. Only the game runtime allowlist may be executed.");
+        }
+
+        var process = new System.Diagnostics.Process { StartInfo = startInfo };
+        _logger?.LogDebug("Starting {Executable} (detached).", request.Executable.Path);
+        if (!process.Start())
+        {
+            process.Dispose();
+            log?.Dispose();
+            throw new InvalidOperationException($"Failed to start '{request.Executable.Path}'.");
+        }
+
+        if (log is not null)
+        {
+            var writer = log;
+            process.OutputDataReceived += (_, args) => { if (args.Data is not null) { writer.WriteLine(args.Data); } };
+            process.ErrorDataReceived += (_, args) => { if (args.Data is not null) { writer.WriteLine(args.Data); } };
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+            process.Exited += (_, _) => writer.Dispose();
+        }
+
+        return process;
+    }
+
+    /// <summary>
     /// Builds a <see cref="ProcessStartInfo"/> with shell execution disabled and
     /// <see cref="ProcessStartInfo.ArgumentList"/> populated entry by entry.
     /// Exposed for tests.
@@ -181,6 +237,14 @@ public sealed class ProcessRunner
         if (!string.IsNullOrEmpty(request.WorkingDirectory))
         {
             startInfo.WorkingDirectory = request.WorkingDirectory;
+        }
+
+        if (request.EnvironmentToRemove is not null)
+        {
+            foreach (var key in request.EnvironmentToRemove)
+            {
+                startInfo.Environment.Remove(key);
+            }
         }
 
         if (request.Environment is not null)
