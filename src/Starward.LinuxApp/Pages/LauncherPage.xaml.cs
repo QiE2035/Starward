@@ -286,6 +286,7 @@ var game = SelectedGame;
         StatusText.Text = "";
         PlanText.Text = "";
         LoadVoiceLanguage(game);
+        LoadGraphics(game);
         UpdateDebugShellHint();
     }
 
@@ -293,6 +294,32 @@ var game = SelectedGame;
 
 
     /// <summary>The prefix's <c>user.reg</c>, which is where the game keeps its own settings.</summary>
+    /// <summary>Applies a size given as "2560x1440" or "2560x1440w", for headless checks of the write path.</summary>
+    public void ProbeApplyResolution(string spec)
+    {
+        bool full = !spec.EndsWith('w');
+        string[] parts = spec.TrimEnd('w').Split('x');
+        if (parts.Length != 2)
+        {
+            return;
+        }
+
+        ResWidthBox.Text = parts[0];
+        ResHeightBox.Text = parts[1];
+        FullscreenCheck.IsChecked = full;
+        OnSaveGraphicsClick(this, new RoutedEventArgs());
+    }
+
+
+    /// <summary>Scrolls to the end of the page, for headless captures of the sections below the fold.</summary>
+    public void ScrollToBottom()
+    {
+        // Scrolls just enough to put the graphics row on screen; ChangeView to the very bottom overshoots it
+        // because the extras section is longer than one viewport.
+        GraphicsHint.StartBringIntoView();
+    }
+
+
     private string UserRegistryPath(GameInstallation game)
         => Path.Combine(_paths.PrefixDirectory(game.Game.GameId), "pfx", "user.reg");
 
@@ -344,6 +371,96 @@ var game = SelectedGame;
         finally
         {
             _voiceLoading = false;
+        }
+    }
+
+
+    /// <summary>
+    /// Window size and frame cap live in the prefix registry; like the voice setting, nothing can be shown
+    /// until the game has written them once.
+    /// </summary>
+    private void LoadGraphics(GameInstallation game)
+    {
+        FpsBox.ItemsSource = null;
+        FpsBox.Visibility = Visibility.Collapsed;
+        var biz = new GameBiz(game.Game.GameId);
+        if (!GraphicsSetting.IsSupported(biz))
+        {
+            GraphicsHint.Text = $"{game.Game.DisplayName} 的画面设置不写在注册表里。";
+            SaveGraphicsButton.IsEnabled = false;
+            return;
+        }
+
+        string regPath = UserRegistryPath(game);
+        if (!File.Exists(regPath))
+        {
+            GraphicsHint.Text = "这个游戏还没有前缀，启动一次后再来设置。";
+            SaveGraphicsButton.IsEnabled = false;
+            return;
+        }
+
+        try
+        {
+            WineRegistryFile file = WineRegistryFile.Load(regPath);
+            ResolutionSetting? current = GraphicsSetting.GetResolution(file, biz);
+            ResWidthBox.Text = (current?.Width ?? 1920).ToString();
+            ResHeightBox.Text = (current?.Height ?? 1080).ToString();
+            FullscreenCheck.IsChecked = current?.IsFullScreen ?? true;
+
+            int? fps = GraphicsSetting.GetTargetFps(file, biz);
+            if (fps is not null)
+            {
+                var options = new[] { 30, 60, 120 };
+                FpsBox.ItemsSource = options.Select(x => $"{x} 帧").ToList();
+                FpsBox.SelectedIndex = Array.IndexOf(options, fps.Value) is var index and >= 0 ? index : 1;
+                FpsBox.Visibility = Visibility.Visible;
+            }
+
+            SaveGraphicsButton.IsEnabled = true;
+            GraphicsHint.Text = current is null
+                ? "注册表里还没有画面设置，保存会写一份进去。"
+                : $"当前：{current.Describe()}" + (fps is null ? "" : $" · {fps} 帧");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            GraphicsHint.Text = "读取前缀失败：" + ex.Message;
+            SaveGraphicsButton.IsEnabled = false;
+        }
+    }
+
+
+    private void OnSaveGraphicsClick(object sender, RoutedEventArgs e)
+    {
+        var game = SelectedGame;
+        if (game is null)
+        {
+            return;
+        }
+
+        var biz = new GameBiz(game.Game.GameId);
+        if (!int.TryParse(ResWidthBox.Text, out int width) || !int.TryParse(ResHeightBox.Text, out int height)
+            || width < 640 || height < 480)
+        {
+            GraphicsHint.Text = "宽高要是数字，且不小于 640 × 480。";
+            return;
+        }
+
+        try
+        {
+            string regPath = UserRegistryPath(game);
+            WineRegistryFile file = WineRegistryFile.Load(regPath);
+            GraphicsSetting.SetResolution(file, biz, new ResolutionSetting(width, height, FullscreenCheck.IsChecked == true));
+            if (FpsBox.Visibility == Visibility.Visible && FpsBox.SelectedIndex >= 0)
+            {
+                int fps = FpsBox.SelectedIndex switch { 0 => 30, 2 => 120, _ => 60 };
+                GraphicsSetting.SetTargetFps(file, biz, fps);
+            }
+            file.Save(regPath);
+            GraphicsHint.Text = $"已写入 {new ResolutionSetting(width, height, FullscreenCheck.IsChecked == true).Describe()}（下次启动生效）。";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            GraphicsHint.Text = "写入前缀失败：" + ex.Message;
         }
     }
 

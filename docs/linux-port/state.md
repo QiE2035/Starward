@@ -166,6 +166,13 @@ Tray/TrayService.cs
 
 ## 9. 变更日志
 
+## 2026-12-07 · 画面设置（功能 11 的第二组）
+
+- `src/Starward.Linux/GameSetting/GraphicsSetting.cs`：键名照抄上游 `GameSettingService`——原神写 `Screenmanager Is Fullscreen mode_h3981298716` / `Screenmanager Resolution Width_h182942802` / `… Height_h2627697771` 三个 DWORD；星铁与绝区零共用后两个宽度键但全屏键是 `Screenmanager Fullscreen mode_h3630240806`（1 全屏 / 3 窗口），并各有一份 JSON blob（`GraphicsSettings_PCResolution_h431323223`、崩坏的 `GENERAL_DATA_V2_ScreenSettingData_h1916288658`）；星铁帧率在 `GraphicsSettings_Model_h2986158309` 的 `FPS` 字段，写它必须同时把 `GraphicsSettings_GraphicsQuality_h523255858` 置 0，否则游戏忽略。
+- 启动器页新增「窗口 宽 × 高 全屏 (星铁帧率) 保存画面设置」，读不到前缀时置灰并提示先启动一次。
+- 单测 `tests/Starward.Tests/GameSetting/GraphicsSettingTests.cs`（9 例，写→`Serialize()`→重新 `Parse()` 再读，覆盖原神三 DWORD、星铁 blob 优先与 1/3 映射、绝区零、空前缀、不支持的游戏、帧率缺省 60、写帧率清画质预设、保留 blob 其它键）；全量 **381 绿**。
+- 真机（F36）：把 AAGL 的 1,543,004 字节 `user.reg` 放进 `prefixes/hk4e_cn/pfx/`，界面显示 `当前：1920 × 1080 · 全屏`；按保存写入 2560×1440 窗口后，文件里 `00000a00` / `000005a0` / `00000000` 三个值正确，`Software\miHoYo\原神` 之外的节（`空荧酒馆\Map`）未被动。截图 `docs/linux-port/launcher-graphics.png`。
+
 ## 2026-12-07 · 抽卡五星记录（垫抽）
 
 - `src/Starward.Linux/Gacha/GachaPity.cs`：读某账号全部抽卡行，按 `(GachaType, Time, Id)` 升序分池遍历，每个五星记下「第几抽」，并给出该池均抽与当前垫抽（`CurrentPity`）。不跨池累计——保底只在单池内有意义。

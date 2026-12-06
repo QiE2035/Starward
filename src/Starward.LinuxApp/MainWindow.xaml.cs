@@ -30,6 +30,7 @@ public sealed partial class MainWindow : Window
             "settings" => typeof(SettingsPage),
             "notices" => typeof(NoticesPage),
             "installinfo" => typeof(LauncherPage),
+            "graphics" => typeof(LauncherPage),
             _ => typeof(LauncherPage),
         };
         ContentFrame.Navigate(initial);
@@ -65,6 +66,22 @@ public sealed partial class MainWindow : Window
                         await System.Threading.Tasks.Task.Delay(600);
                         page.ProbeBoards();
                     }
+                }
+            });
+        }
+
+        if (Environment.GetEnvironmentVariable("STARWARD_PROBE") == "graphics")
+        {
+            DispatcherQueue.TryEnqueue(async () =>
+            {
+                await System.Threading.Tasks.Task.Delay(2500);
+                if (ContentFrame.Content is LauncherPage launcher)
+                {
+                    if (Environment.GetEnvironmentVariable("STARWARD_PROBE_RES") is { Length: > 0 } spec)
+                    {
+                        launcher.ProbeApplyResolution(spec);
+                    }
+                    launcher.ScrollToBottom();
                 }
             });
         }
@@ -181,6 +198,7 @@ public sealed partial class MainWindow : Window
             "settings" => typeof(SettingsPage),
             "notices" => typeof(NoticesPage),
             "installinfo" => typeof(LauncherPage),
+            "graphics" => typeof(LauncherPage),
             _ => typeof(LauncherPage),
         };
 
