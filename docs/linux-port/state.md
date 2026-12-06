@@ -161,6 +161,11 @@ Tray/TrayService.cs
 ## 9. 变更日志
 
 **2026-12-07**
+- **背景合成完成**：`src/Starward.Linux/Imaging/ImageEffects.cs`（`Blur` 降采样后模糊再放大、`CoverFill` 裁切填满、`Tint` 叠加、`TryDecodeFile`），预览 `docs/linux-port/background-blur.png`（1280×720 cover → σ45 降采样 6 → 35% 压暗 + 暗角）。
+- **F28（GameSetting HDR 的新缺口）**：`GenshinHDRLuminanceSettingDialog` 依赖 `Assets/Image/Scene.jxr`、`UI.jxr`（JPEG XR，TIFF 封装 `II BC 01`）。实测 **Skia 解不出来**（`TryDecodeFile` 返回 null，`STARWARD_JXR=…` 门控测试为证）。处置：用官方仓库里的 `extra/jxrlib 1.4.7-1`（`JxrDecApp`）在构建期一次性转成 PNG 随包分发，运行期不需要解码器；该包本机未安装，装不装等指令。
+- Windows 的 `CanvasDevice.DeviceLost` 在 Linux 无对应机制（进程内 Skia 无 GPU 设备丢失概念），背景视频路径不需要设备恢复逻辑。
+- 单测 99 → **107 绿**。
+
 - **Widget 卡片渲染完成（共享骨架）**：`WidgetCardRenderer.Render(WidgetCardSpec)` 输出 600×608（300×304 设计稿 2x），含封面裁切 + 纵向压暗、账号 chip（头像圆裁/首字占位、昵称省略号）、更新时间右对齐、体力区（数字 + `/上限` + 回复倒计时）、下方行面板；布局按游戏区分（zzz：X=12/W=576/pad 18 + 底部渐隐与近黑底板；其余 X=14/W=572/pad 24）。预览 `docs/linux-port/widget-skia.png`、`widget-skia-zzz.png`。
   - **仍缺**：zzz 的 survey/active 特色块与 `zzz-letter` 水印、各游戏真实图标资源（现用圆点/菱形占位）。
 - 单测 88 → **99 绿**（尺寸、面板压暗、字形像素、金色数值、封面 cover 裁切、缺图回退、三种布局、长昵称省略）。
