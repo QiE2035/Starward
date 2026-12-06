@@ -8,6 +8,8 @@ using Microsoft.UI.Xaml.Controls;
 using Starward.Core;
 using Starward.Linux;
 using Starward.Linux.Games;
+using Starward.Linux.Interop;
+using Tmds.DBus.Protocol;
 using Starward.Linux.Process;
 using Starward.Linux.PlayTime;
 using Starward.Linux.Runtime;
@@ -38,7 +40,7 @@ public sealed partial class LauncherPage : PageBase
         LoadGames();
         LoadExtras();
 
-        if (Environment.GetEnvironmentVariable("STARWARD_PROBE") == "extras")
+        if (Environment.GetEnvironmentVariable("STARWARD_PROBE") is "extras" or "cloud")
         {
 
             // Probe hook: scroll to the bottom so the extras section can be captured headlessly.
@@ -47,7 +49,7 @@ public sealed partial class LauncherPage : PageBase
                 // Let the layout settle, then jump to the bottom: the extras section is the only
                 // thing below the fold, and headless captures cannot scroll.
                 await Task.Delay(1500);
-                MainScroll.ChangeView(null, double.MaxValue, null);
+                MainScroll.ChangeView(null, Environment.GetEnvironmentVariable("STARWARD_PROBE_OFFSET") is { } raw && double.TryParse(raw, out var offset) ? offset : double.MaxValue, null);
             };
         }
 
@@ -105,6 +107,29 @@ public sealed partial class LauncherPage : PageBase
 
         // Same page, same parameter, own window: the window is the only difference.
         SecondaryWindow.Open(typeof(LauncherPage), new GameBiz(game.Game.GameId), $"Starward · {game.Game.DisplayName}");
+    }
+
+    /// <summary>
+    /// Cloud games are browser pages, not installed clients, so "play" is a URL. The button carries
+    /// the same per-game mapping the Windows card uses and stays disabled for games without one.
+    /// </summary>
+    private async void OnCloudGameClick(object sender, RoutedEventArgs e)
+    {
+        if (CurrentGameBiz.Value is not { } biz || Starward.Linux.Games.CloudGameService.GetDownloadUrl(biz) is not { } url)
+        {
+            return;
+        }
+
+        try
+        {
+            using var connection = new DBusConnection(DBusAddress.Session);
+            await connection.ConnectAsync();
+            await OpenUriPortal.OpenAsync(connection, url);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or TimeoutException or OperationCanceledException or System.IO.IOException)
+        {
+            Logger.Warn($"cloud game page did not open: {ex.Message}");
+        }
     }
 
 
@@ -165,6 +190,8 @@ public sealed partial class LauncherPage : PageBase
         bool canSwitch = game.Game.SupportsChannelSwitch;
         SwitchChannelButton.IsEnabled = canSwitch;
         SwitchChannelButton.Content = game.Channel == game.Game.BilibiliChannel ? "切到官服" : "切到 B 服";
+        CloudGameButton.IsEnabled = CloudGameService.GetDownloadUrl(game.Game.GameId) is not null;
+        CloudGameButton.Content = CloudGameService.IsRunning(game.Game.GameId) ? "云游戏（已在运行）" : "云游戏";
         ChannelHint.Text = canSwitch
             ? "切服只改 config.ini 的 channel 一行，原文件会留一份带时间戳的备份。"
             : $"{game.Game.DisplayName} 暂无渠道客户端，区服由客户端本身决定。";

@@ -171,6 +171,9 @@ Tray/TrayService.cs
   - **关键突破：回环 HTTP + 反代 + 源改写**。`LocalContentHost.Start(root, upstream: "https://hyp-api.mihoyo.com")` 新增两份能力：①没有本地文件的路径原样反代到 upstream（`ProxyAsync`，逐跳头过滤）；②供给 `.html/.js/.css/.json` 时把 `upstream` 的 origin 字面替换成回环 origin。原因：bundle 里的 API 是**绝对地址** `https://hyp-api.mihoyo.com/hyp/hyp-connect/...`（`main_1_20_2_cn_*.js`），从 `127.0.0.1` 直连必然跨域失败——只反代不改写时页面报"网络请求异常"；改写后**登录页完整渲染**（游戏卡片、星布谷地、崩坏 art、预约角标），说明 API 数据已取回，截图 `hyp-login.png`。
   - 回调：`schema=starward-hyp-login` 是页面自己的查询参数，**用 `uri.StartsWith("starward-hyp-login:")` 判**，不能用 `Contains`（首次导航就会误命中）。注：Uno 的 `WebView2` 控制级 `NavigationStarting` 事件存在，`args` 有 `Uri`（未验证有 `Cancel`，本轮没用到）。
   - 未验证：真正的账号登录→回调带 token 这一步没跑（需要账号）；`loginThirdparty` 第三方登录、`deviceFp` 真实性都没做，用的是占位值 `starward-linux`。
+- **云游戏（功能 2）落地**：`src/Starward.Linux/Games/CloudGameService.cs` —— `GetDownloadUrl(gameBiz)`（hk4e_cn/hk4e_global/nap_cn 三条，其余 null）、`IsRunning/FindProcessId` 扫 `/proc/*/comm` 按 15 字符前缀匹配（内核截断，云客户端名字都超 15 字符）。启动器按钮「云游戏」按游戏启停，点击走 portal `OpenURI` 打开网页；没有云端的游戏按钮置灰。7 例单测（三条 URL、三种无云端游戏、无云端游戏永不报运行中）。
+- **顺手修的布局 bug**：切服/自助查询/独立窗口/云游戏四个按钮原本挤在 `ChannelText` 同一行，1024 宽窗口下最后两个被窗口右边缘裁掉（不是隐藏，是溢出）。改成标签下方 2×2 `Grid`，截图 `cloud-game.png`。
+  - 另加了探针能力：`STARWARD_PROBE=cloud` 复用启动器，`STARWARD_PROBE_OFFSET=<px>` 指定滚动位置（默认到底），否则看不到中部区块。
 - **抽卡导入落地（功能 5 的一半）**：`src/Starward.Linux/Gacha/UigfImporter.cs` —— UIGF v4 四个品类（`hk4e`/`hkrpg`/`nap`/`hk4e_ugc`）写进本地四张表，`INSERT OR REPLACE` 按 `(uid,id)`，重复导入不增行、新文件纠正旧行。7 例单测（幂等/纠正/缺 uid 跳过/未知键忽略/非 JSON 报错/路径不存在）。
   - **UIGF 的事实**：uid 与 lang 挂在 archive 上、不在 item 上（第一版按 item 取 uid 过滤成 0 条，是测试抓出来的）；星穹铁道表多一列 `GachaId NOT NULL`，UIGF 没有这个字段，导入记 0 = "卡池未知"，写进页面说明。
   - `GachaPage` 从空壳换成「路径输入 + 导入 + 账号列表（按 uid 聚合，含五星数）」，app 内实测导入 3 条（截图 `gacha-import.png`）；`STARWARD_PROBE=gacha` + `STARWARD_PROBE_UIGF` 可无指针复现。

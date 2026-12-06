@@ -15,6 +15,7 @@ public sealed partial class MainWindow : Window
         {
             "webview" => typeof(WebViewProbePage),
             "hyplogin" => typeof(HypLoginPage),
+            "cloud" => typeof(LauncherPage),
             "media" => typeof(MediaProbePage),
             "environment" => typeof(EnvironmentPage),
             "selfquery" => typeof(SelfQueryPage),

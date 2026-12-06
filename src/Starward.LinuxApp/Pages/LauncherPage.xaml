@@ -45,12 +45,25 @@
                 <TextBlock x:Name="GameTitle" FontSize="18" />
                 <TextBlock x:Name="GamePathText" Opacity="0.7" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
 
-                <StackPanel Orientation="Horizontal" Spacing="12">
+                <!-- Four buttons do not fit beside the label in a 1024-wide window, so they sit in a
+                     2×2 grid under it rather than running off the edge. -->
+                <StackPanel Spacing="8">
                     <TextBlock x:Name="ChannelText" VerticalAlignment="Center" />
-                    <Button x:Name="SwitchChannelButton" Content="切到 B 服" Click="OnSwitchChannelClick" />
-                    <Button x:Name="SelfQueryButton" Content="自助查询" Click="OnSelfQueryClick" />
-                    <Button x:Name="OpenInWindowButton" Content="独立窗口" Click="OnOpenInWindowClick" />
-                    <ProgressRing x:Name="SwitchProgress" Width="18" Height="18" IsActive="False" />
+                    <Grid ColumnSpacing="8" RowSpacing="8">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="SwitchChannelButton" Content="切到 B 服" Click="OnSwitchChannelClick" />
+                        <Button Grid.Column="1" x:Name="SelfQueryButton" Content="自助查询" Click="OnSelfQueryClick" />
+                        <Button Grid.Row="1" x:Name="OpenInWindowButton" Content="独立窗口" Click="OnOpenInWindowClick" />
+                        <Button Grid.Row="1" Grid.Column="1" x:Name="CloudGameButton" Content="云游戏" Click="OnCloudGameClick" IsEnabled="False" />
+                    </Grid>
+                    <ProgressRing x:Name="SwitchProgress" Width="18" Height="18" IsActive="False" HorizontalAlignment="Left" />
                 </StackPanel>
                 <TextBlock x:Name="ChannelHint" Opacity="0.6" FontSize="12" TextWrapping="Wrap"
                            Text="切服只改 config.ini 的 channel 一行，原文件会留一份带时间戳的备份。" />

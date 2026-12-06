@@ -28,7 +28,7 @@
 | # | 功能 | 状态 | 已落地 / 证据 | 缺口 |
 |---|---|---|---|---|
 | 1 | Background | ✅ | `Background/BackgroundService.cs`（内容哈希去重、KVT 记录当前）、设置页「首页背景」区块、7 例单测 | 视频背景不支持（已写进代码注释与界面文案） |
-| 2 | CloudGame | ⛔ | — | 卡 WebView 内容源（功能 2 只有一个 WebView 页） |
+| 2 | CloudGame | 🟡 | `Games/CloudGameService.cs`（三条官方云游戏页 URL、`/proc` 进程探测）+ 启动器「云游戏」按钮（portal 开网页），7 例单测，截图 `cloud-game.png` | 未验：点开是否真能唤起浏览器（依赖 portal + 已装浏览器）；云客户端在 Linux 不存在，探测恒 false 属预期 |
 | 3 | Codec | 🟡 | `Imaging/Thumbnailer.cs`、`ImageEffects.cs`（模糊/裁剪/压暗）、`WidgetCardRenderer` 共用；HDR 亮度对话框的 JXR 依赖已定为构建期转 PNG（F28） | 上游 56 处 Win2D effect 链未逐条重画；`GenshinHDRLuminanceSettingDialog` 依赖 jxrlib（未装） |
 | 4 | Database | ✅ | `Data/StarwardDatabase.cs`（PRAGMA 迁移、Dapper 类型映射、KVT、备份）；与上游同表结构 | — |
 | 5 | Gacha | ⛔ | `Pages/GachaPage.xaml(.cs)` 目前只是空壳占位页，导航可达但没有功能 | 抽卡记录抓取依赖 WebView（与功能 20 同一条链路）；UIGF 导入导出未迁 |
