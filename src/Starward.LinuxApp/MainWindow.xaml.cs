@@ -17,10 +17,22 @@ public sealed partial class MainWindow : Window
             "media" => typeof(MediaProbePage),
             "environment" => typeof(EnvironmentPage),
             "selfquery" => typeof(SelfQueryPage),
+            "window" => typeof(LauncherPage),
             "settings" => typeof(SettingsPage),
             _ => typeof(LauncherPage),
         };
         ContentFrame.Navigate(initial);
+
+        if (Environment.GetEnvironmentVariable("STARWARD_PROBE") == "window")
+        {
+            // Probe hook: open the second window automatically so the multi-window path can be checked
+            // without a pointer.
+            DispatcherQueue.TryEnqueue(async () =>
+            {
+                await System.Threading.Tasks.Task.Delay(2500);
+                SecondaryWindow.Open(typeof(LauncherPage), new Starward.Core.GameBiz(Starward.Core.GameBiz.hk4e_cn), "Starward · 原神");
+            });
+        }
     }
 
     private void Nav_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
@@ -35,6 +47,7 @@ public sealed partial class MainWindow : Window
             "gacha" => typeof(GachaPage),
             "environment" => typeof(EnvironmentPage),
             "selfquery" => typeof(SelfQueryPage),
+            "window" => typeof(LauncherPage),
             "settings" => typeof(SettingsPage),
             _ => typeof(LauncherPage),
         };

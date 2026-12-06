@@ -87,13 +87,26 @@ public sealed partial class LauncherPage : PageBase
 
         if (_games.Count > 0)
         {
-            GameList.SelectedIndex = 0;
+            GameList.SelectedIndex = Math.Max(0, _games.ToList().FindIndex(x => HasGame && x.Game.GameId == CurrentGameBiz.Value));
         }
         else
         {
             DetailPanel.Visibility = Visibility.Collapsed;
         }
     }
+
+    private void OnOpenInWindowClick(object sender, RoutedEventArgs e)
+    {
+        var game = SelectedGame;
+        if (game is null)
+        {
+            return;
+        }
+
+        // Same page, same parameter, own window: the window is the only difference.
+        SecondaryWindow.Open(typeof(LauncherPage), new GameBiz(game.Game.GameId), $"Starward · {game.Game.DisplayName}");
+    }
+
 
     private void OnSelfQueryClick(object sender, RoutedEventArgs e)
     {

@@ -46,7 +46,7 @@
 | 19 | Setting | 25 | Vanara(4)、Canvas(2+2)、Windows.UI.Core | 设置项逐条换；自启换 `~/.config/autostart/*.desktop` | 所有设置项在 Linux 有意义或明确置灰 | M |
 | 20 | Update | 9 | WebView2(26)、ApplicationData | AUR 版本对比 + 提示；WebView 显示更新页 | 提示准确，不误报 | S |
 | 21 | UrlProtocol | 3 | Vanara(1) | 写 `.desktop` + `mimeapps.list`（**不调 `xdg-mime`**） | `hoyoplay://` 能唤起本应用 | S |
-| 22 | ViewHost | 18 | WebView2(12)、Vanara(2)、H.NotifyIcon(1)、ApplicationData | 托盘换现有 SNI；WebView 换修复版 | 主窗口/托盘/多视图正常 | M |
+| 22 | ViewHost | 18 | WebView2(12)、Vanara(2)、H.NotifyIcon(1)、ApplicationData | 托盘换现有 SNI ✅；**多视图已落地**（`SecondaryWindow`，独立窗口内同页同参数）；WebView 部分换修复版 | 主窗口/托盘/多视图正常 | M |
 | 23 | Widget | 21 | CanvasDevice(33)、CanvasBitmap(28)、Windows.UI.Text(2) | 完全用 SkiaSharp 重画（卡片渲染） | 桌面小组件图与 Win 版一致 | L |
 | 24 | 顶层：`PageBase` / `WindowBase` / `ContentDialogBase` / `GameFeatureConfig` | 4 | WinUI 类型 | Uno 化（已部分完成） | 页面基类行为一致 | S |
 

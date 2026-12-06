@@ -48,7 +48,7 @@
 | 19 | Setting | 🟡 | `Pages/SettingsPage`（运行环境、背景、启动项等分区已接） | 设置项未逐条对照上游清单；JSON 配置导入导出未迁 |
 | 20 | Update | ✅ | `Update/AurPackageClient.cs`、`UpdateChecker.cs`（AUR RPC 版本对比 + 提示）、8 例单测 | 自更新本身交给 pacman（用户裁决） |
 | 21 | UrlProtocol | ✅ | UrlScheme 注册写 `.desktop` + `mimeapps.list`（不调 `xdg-mime`） | — |
-| 22 | ViewHost | 🟡 | `Tray/StatusNotifierItemHost.cs`（SNI，DBus 手写垫片）、主窗口单视图 | 多视图/独立窗口未做；托盘菜单项未与全部功能对齐 |
+| 22 | ViewHost | 🟡 | `Tray/StatusNotifierItemHost.cs`（SNI，DBus 手写垫片）、`SecondaryWindow`（独立窗口内同页同参数，双窗口实测通过，截图 `second-window.png`） | 托盘右键菜单（`com.canonical.dbusmenu`）未做；窗口内 WebView 内容仍等 WebView 主线 |
 | 23 | Widget | ✅ | `Widget/WidgetCardRenderer.cs`（600×608 2x，按游戏布局差异）、预览 `widget-skia.png` / `widget-skia-zzz.png` | zzz 的 survey/active 特色块、`zzz-letter` 水印、真实图标资源 |
 
 ## 汇总
