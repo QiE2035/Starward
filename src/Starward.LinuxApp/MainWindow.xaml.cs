@@ -34,6 +34,12 @@ public sealed partial class MainWindow : Window
                 if (ContentFrame.Content is GachaPage page)
                 {
                     page.ProbeImport(Environment.GetEnvironmentVariable("STARWARD_PROBE_UIGF") ?? string.Empty);
+                    await System.Threading.Tasks.Task.Delay(500);
+                    string? export = Environment.GetEnvironmentVariable("STARWARD_PROBE_EXPORT");
+                    if (!string.IsNullOrEmpty(export))
+                    {
+                        page.ProbeExport(export);
+                    }
                 }
             });
         }

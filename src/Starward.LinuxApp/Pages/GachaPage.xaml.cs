@@ -44,10 +44,54 @@ public sealed partial class GachaPage : PageBase
     }
 
 
+    /// <summary>Runs an export to a path supplied by the environment, for headless captures.</summary>
+    public void ProbeExport(string path)
+    {
+        PathBox.Text = path;
+        _ = ExportAsync();
+    }
+
+
     private void OnImportClick(object sender, RoutedEventArgs e)
     {
         _ = ImportAsync();
     }
+
+    private async Task ExportAsync()
+    {
+        string path = PathBox.Text.Trim();
+        if (path.Length == 0)
+        {
+            string downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+            Directory.CreateDirectory(downloads);
+            path = Path.Combine(downloads, $"Starward-UIGF-{DateTime.Now:yyyyMMdd-HHmmss}.json");
+            PathBox.Text = path;
+        }
+
+        ExportButton.IsEnabled = false;
+        try
+        {
+            int written = await Task.Run(() => UigfExporter.Export(path));
+            ImportStatus.Text = written == 0
+                ? "表里没有记录可导出。"
+                : $"已导出 {written} 条到 {path}";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ImportStatus.Text = ex.Message;
+        }
+        finally
+        {
+            ExportButton.IsEnabled = true;
+        }
+    }
+
+
+    private void OnExportClick(object sender, RoutedEventArgs e)
+    {
+        _ = ExportAsync();
+    }
+
 
     private async Task ImportAsync()
     {
