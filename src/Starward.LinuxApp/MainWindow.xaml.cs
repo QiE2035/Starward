@@ -60,6 +60,11 @@ public sealed partial class MainWindow : Window
                 if (ContentFrame.Content is GameRecordPage page)
                 {
                     page.ProbeRoles(Environment.GetEnvironmentVariable("STARWARD_PROBE_COOKIE") ?? string.Empty);
+                    if (Environment.GetEnvironmentVariable("STARWARD_PROBE_BOARDS") == "1")
+                    {
+                        await System.Threading.Tasks.Task.Delay(600);
+                        page.ProbeBoards();
+                    }
                 }
             });
         }

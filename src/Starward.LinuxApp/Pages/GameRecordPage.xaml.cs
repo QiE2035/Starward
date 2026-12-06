@@ -64,6 +64,9 @@ public sealed partial class GameRecordPage : PageBase
     private void OnNoteClick(object sender, RoutedEventArgs e) => _ = LoadNoteAsync();
 
 
+    private void OnBoardsClick(object sender, RoutedEventArgs e) => _ = LoadBoardsAsync();
+
+
     private async Task LoadRolesAsync()
     {
         string cookie = CookieBox.Text.Trim();
@@ -91,6 +94,7 @@ public sealed partial class GameRecordPage : PageBase
 
             RolesSection.Visibility = roles.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
             NoteButton.IsEnabled = roles.Count > 0;
+            BoardsButton.IsEnabled = roles.Count > 0;
             StatusText.Text = roles.Count == 0 ? "这个 Cookie 下没有该游戏的角色。" : $"读到 {roles.Count} 个角色。";
         }
         catch (GameRecordException ex)
@@ -109,6 +113,93 @@ public sealed partial class GameRecordPage : PageBase
         }
     }
 
+
+
+    /// <summary>
+    /// Loads this period's boards. The schedule is the current one: the API returns the running period when
+    /// asked for the schedule it publishes, and the page does not keep a calendar of its own.
+    /// </summary>
+    private async Task LoadBoardsAsync()
+    {
+        GameRecordRole? role = _roles.FirstOrDefault();
+        if (role is null)
+        {
+            StatusText.Text = "先读取角色。";
+            return;
+        }
+
+        BoardSection.Visibility = Visibility.Visible;
+        BoardStatus.Text = "正在读取本期战绩…";
+        BoardList.ItemsSource = null;
+
+        try
+        {
+            var boards = new List<RecordBoard>();
+            switch (_biz.Game)
+            {
+                case "hk4e":
+                    boards.Add(RecordReport.ForSpiralAbyss(await _service.GetSpiralAbyssAsync(role, 0)));
+                    break;
+                case "hkrpg":
+                    boards.Add(RecordReport.ForForgottenHall(await _service.GetForgottenHallAsync(role, 0)));
+                    break;
+                case "nap":
+                    boards.Add(RecordReport.ForShiyuDefense(await _service.GetShiyuDefenseAsync(role, 0)));
+                    break;
+                default:
+                    BoardStatus.Text = "这个游戏没有战绩接口。";
+                    return;
+            }
+
+            ShowBoards(boards);
+            BoardStatus.Text = $"本期战绩已刷新（{role.Nickname}）。";
+        }
+        catch (GameRecordException ex)
+        {
+            BoardStatus.Text = ex.Message;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or NotSupportedException)
+        {
+            BoardStatus.Text = "接口不可用：" + ex.Message;
+        }
+    }
+
+
+    /// <summary>Puts the boards on screen; also used by the fixture probe.</summary>
+    private void ShowBoards(IReadOnlyList<RecordBoard> boards)
+    {
+        BoardList.ItemsSource = boards;
+        BoardSection.Visibility = Visibility.Visible;
+    }
+
+
+    /// <summary>
+    /// Renders fixture boards so the layout can be captured without a cookie: the numbers are made up and
+    /// the status line says so.
+    /// </summary>
+    public void ProbeBoards()
+    {
+        ShowBoards(new[]
+        {
+            new RecordBoard("深境螺旋", "2026-12-01 — 2026-12-16", new[]
+            {
+                new RecordRow("总星数", "33/36"),
+                new RecordRow("最深抵达", "12-3"),
+                new RecordRow("战斗次数", "12"),
+                new RecordRow("第 12 层", "6/9 星"),
+            }),
+            RecordReport.Empty("虚构叙事"),
+        });
+        BoardStatus.Text = "（示例数据：没有 Cookie 时用来检查版式，不是真实战绩）";
+        // The boards sit below the credential card, so a headless capture has to scroll them into view.
+        // The scroll has to wait for the layout pass that just made the section visible, otherwise the
+        // extent is still zero and ChangeView does nothing.
+        DispatcherQueue.TryEnqueue(async () =>
+        {
+            await System.Threading.Tasks.Task.Delay(500);
+            RecordScroll.ChangeView(null, RecordScroll.ScrollableHeight, null);
+        });
+    }
 
     private async Task LoadNoteAsync()
     {

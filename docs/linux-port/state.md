@@ -291,3 +291,12 @@ Tray/TrayService.cs
 - 对齐 `plan`：prefix 路径去区服维度、存储路径与代码一致、删除无出处的错误串、反作弊结论加证据分级、新增 §4.6 切服与 §5.5 WebView 主线。
 - 撤回两处错误判断：切服需改三键（实为一键）、B→官需清理 SDK（实为无需）。
 - 教训：`02134bc` 是在用户只说"先看看"时擅自提交的，已确认不应发生——提交必须由用户明确要求。
+
+## 2026-12-07 · 战绩分栏（功能 10）
+
+- 新增 `src/Starward.Linux/GameRecord/RecordReport.cs`：`RecordRow(Label,Value)`、`RecordBoard(Title,Period,Rows)` + `ForSpiralAbyss`/`ForForgottenHall`/`ForShiyuDefense`/`Empty`。纯函数，不需要 Cookie 就能测。
+- `GameRecordService` 增 `GetSpiralAbyssAsync`/`GetForgottenHallAsync`/`GetShiyuDefenseAsync`，异常统一包成 `GameRecordException`。
+- `GameRecordPage` 增「本期战绩」分栏（`BoardSection`/`BoardList`/`BoardStatus`），按游戏取对应接口；`STARWARD_PROBE_BOARDS=1` 渲染示例数据（带「不是真实战绩」说明）供无账号截图。
+- 8 例夹具测试 `RecordReportTests`；截图 `docs/linux-port/game-record-boards.png`。
+- 平台差异（F31）：Windows 用 Win2D 画曲线图，Linux 只把同一批数字摊成「标签/数值」行——读的是"打到几层、多少星、几次战斗"，列表能答，图表不能额外给出信息。
+- 未验：真实 Cookie 下的三张面板（无账号）。深境螺旋排名只有角色 id，没有名字表，故只打数值。

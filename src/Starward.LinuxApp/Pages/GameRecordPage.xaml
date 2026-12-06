@@ -24,6 +24,7 @@
                     <StackPanel Orientation="Horizontal" Spacing="12">
                         <Button x:Name="RolesButton" Content="读取角色" Click="OnRolesClick" />
                         <Button x:Name="NoteButton" Content="刷新便笺" Click="OnNoteClick" IsEnabled="False" />
+                        <Button x:Name="BoardsButton" Content="本期战绩" Click="OnBoardsClick" IsEnabled="False" />
                         <ProgressRing x:Name="Progress" Width="18" Height="18" IsActive="False" />
                     </StackPanel>
                     <TextBlock x:Name="StatusText" Opacity="0.7" FontSize="12" TextWrapping="Wrap" />
@@ -52,6 +53,38 @@
             <StackPanel Spacing="8" Visibility="Collapsed" x:Name="NoteSection">
                 <TextBlock Text="实时便笺" FontWeight="SemiBold" />
                 <TextBlock x:Name="NoteText" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <StackPanel Spacing="8" Visibility="Collapsed" x:Name="BoardSection">
+                <TextBlock Text="本期战绩" FontWeight="SemiBold" />
+                <TextBlock x:Name="BoardStatus" Opacity="0.7" FontSize="12" TextWrapping="Wrap" />
+                <ItemsControl x:Name="BoardList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,0,8"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                                <StackPanel Spacing="4">
+                                    <TextBlock FontWeight="SemiBold" Text="{Binding Title}" />
+                                    <TextBlock Opacity="0.6" FontSize="11" Text="{Binding Period}" />
+                                    <ItemsControl ItemsSource="{Binding Rows}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid ColumnSpacing="12">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="120" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Grid.Column="0" Opacity="0.7" Text="{Binding Label}" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Value}" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
             </StackPanel>
         </StackPanel>
     </ScrollViewer>

@@ -16,6 +16,9 @@ using Starward.Core.GameRecord.StarRail.DailyNote;
 using Starward.Core.GameRecord.ZZZ;
 using Starward.Core.GameRecord.ZZZ.DailyNote;
 using Starward.Linux.Data;
+using Starward.Core.GameRecord.Genshin.SpiralAbyss;
+using Starward.Core.GameRecord.StarRail.ForgottenHall;
+using Starward.Core.GameRecord.ZZZ.ShiyuDefense;
 
 namespace Starward.Linux.GameRecord;
 
@@ -156,6 +159,54 @@ public sealed class GameRecordService
         {
             var client = (IGameRecordStarRailClient)(await ClientForAsync(role.GameBiz, ct).ConfigureAwait(false));
             return await client.GetStarRailDailyNoteAsync(role, ct).ConfigureAwait(false);
+        }
+        catch (miHoYoApiException ex)
+        {
+            throw new GameRecordException(ex.ReturnCode, ex.Message, ex);
+        }
+    }
+
+
+    /// <summary>Genshin's Spiral Abyss for one schedule; the API returns the previous one too, so pass it in.</summary>
+    public async Task<SpiralAbyssInfo> GetSpiralAbyssAsync(GameRecordRole role, int schedule, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(role);
+        try
+        {
+            var client = (IGameRecordGenshinClient)(await ClientForAsync(role.GameBiz, ct).ConfigureAwait(false));
+            return await client.GetSpiralAbyssInfoAsync(role, schedule, ct).ConfigureAwait(false);
+        }
+        catch (miHoYoApiException ex)
+        {
+            throw new GameRecordException(ex.ReturnCode, ex.Message, ex);
+        }
+    }
+
+
+    /// <summary>Star Rail's Forgotten Hall for one schedule.</summary>
+    public async Task<ForgottenHallInfo> GetForgottenHallAsync(GameRecordRole role, int schedule, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(role);
+        try
+        {
+            var client = (IGameRecordStarRailClient)(await ClientForAsync(role.GameBiz, ct).ConfigureAwait(false));
+            return await client.GetForgottenHallInfoAsync(role, schedule, ct).ConfigureAwait(false);
+        }
+        catch (miHoYoApiException ex)
+        {
+            throw new GameRecordException(ex.ReturnCode, ex.Message, ex);
+        }
+    }
+
+
+    /// <summary>ZZZ's Shiyu Defense for one schedule.</summary>
+    public async Task<ShiyuDefenseWrapper> GetShiyuDefenseAsync(GameRecordRole role, int schedule, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(role);
+        try
+        {
+            var client = (IGameRecordZZZClient)(await ClientForAsync(role.GameBiz, ct).ConfigureAwait(false));
+            return await client.GetShiyuDefenseInfoAsync(role, schedule, ct).ConfigureAwait(false);
         }
         catch (miHoYoApiException ex)
         {
