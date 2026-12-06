@@ -161,6 +161,9 @@ Tray/TrayService.cs
 ## 9. 变更日志
 
 **2026-12-07**
+- **设置页补齐「数据与日志」**：路径展示（数据/日志/数据库）+ 打开数据目录 + 打开日志目录 + 备份数据库（`StarwardDatabase.BackupDatabase`，SQLite backup API，已有单测 `Backup_produces_an_openable_copy`）。打开目录走 portal `OpenUriPortal`（需要自建 `DBusConnection`，签名是 `(connection, uri, timeout?, ct)`，传 `new Uri(path).AbsoluteUri`）；portal 缺失只记 WARN，不弹错。
+  - 无指针验证：`STARWARD_PROBE=settings` 现在除了检查更新与注册，还会 `SettingsScroll.ChangeView(null, double.MaxValue, null)` 滚到底，截图可见新分区（`settings-data.png`）。
+  - 发现但未修：Debug 构建 `AssemblyInformationalVersion` 为空 → 页面显示"当前版本：dev"。
 - **抽卡导入落地（功能 5 的一半）**：`src/Starward.Linux/Gacha/UigfImporter.cs` —— UIGF v4 四个品类（`hk4e`/`hkrpg`/`nap`/`hk4e_ugc`）写进本地四张表，`INSERT OR REPLACE` 按 `(uid,id)`，重复导入不增行、新文件纠正旧行。7 例单测（幂等/纠正/缺 uid 跳过/未知键忽略/非 JSON 报错/路径不存在）。
   - **UIGF 的事实**：uid 与 lang 挂在 archive 上、不在 item 上（第一版按 item 取 uid 过滤成 0 条，是测试抓出来的）；星穹铁道表多一列 `GachaId NOT NULL`，UIGF 没有这个字段，导入记 0 = "卡池未知"，写进页面说明。
   - `GachaPage` 从空壳换成「路径输入 + 导入 + 账号列表（按 uid 聚合，含五星数）」，app 内实测导入 3 条（截图 `gacha-import.png`）；`STARWARD_PROBE=gacha` + `STARWARD_PROBE_UIGF` 可无指针复现。

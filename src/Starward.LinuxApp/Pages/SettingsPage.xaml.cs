@@ -27,6 +27,8 @@ public sealed partial class SettingsPage : Page
         VersionText.Text = $"当前版本：{CurrentVersion}";
         SchemeText.Text = $"注册表：{Registration.DesktopFilePath}";
         UpdateText.Text = "尚未检查更新。";
+        PathsText.Text = $"数据目录：{Paths.DataDirectory}\n日志目录：{Paths.LogDirectory}\n数据库：{Paths.DatabasePath}";
+
         if (Environment.GetEnvironmentVariable("STARWARD_PROBE") == "settings")
         {
             // Probe mode: exercise the live AUR query so a headless capture shows a real result.
@@ -35,9 +37,53 @@ public sealed partial class SettingsPage : Page
                 await Task.Delay(1500);
                 OnCheckUpdateClick(this, new RoutedEventArgs());
                 OnRegisterSchemeClick(this, new RoutedEventArgs());
+
+                // The data/log section sits below the fold; a headless capture cannot scroll itself.
+                await Task.Delay(2000);
+                SettingsScroll.ChangeView(null, double.MaxValue, null);
             };
         }
     }
+
+    private void OnOpenDataClick(object sender, RoutedEventArgs e) => OpenDirectory(Paths.DataDirectory);
+
+    private void OnOpenLogClick(object sender, RoutedEventArgs e) => OpenDirectory(Paths.LogDirectory);
+
+    private static async void OpenDirectory(string path)
+    {
+        Directory.CreateDirectory(path);
+        // The portal hands the path to the file manager; a missing handler only loses the shortcut.
+        try
+        {
+            using var connection = new DBusConnection(DBusAddress.Session);
+            await connection.ConnectAsync();
+            await OpenUriPortal.OpenAsync(connection, new Uri(path).AbsoluteUri);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or TimeoutException or OperationCanceledException or IOException)
+        {
+            Logger.Warn($"could not open {path}: {ex.Message}");
+        }
+    }
+
+    private void OnBackupClick(object sender, RoutedEventArgs e)
+    {
+        BackupButton.IsEnabled = false;
+        try
+        {
+            string file = Path.Combine(Paths.DataDirectory, $"StarwardDatabase-{DateTime.Now:yyyyMMdd-HHmmss}.db");
+            Starward.Linux.Data.StarwardDatabase.BackupDatabase(file);
+            BackupStatus.Text = $"已备份到 {file}（{new FileInfo(file).Length / 1024} KB）";
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            BackupStatus.Text = ex.Message;
+        }
+        finally
+        {
+            BackupButton.IsEnabled = true;
+        }
+    }
+
 
     /// <summary>Informational version without the build metadata suffix.</summary>
     public static string CurrentVersion
