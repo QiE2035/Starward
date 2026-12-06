@@ -24,6 +24,16 @@
             </StackPanel>
             <TextBlock Opacity="0.6" FontSize="12" TextWrapping="Wrap"
                        Text="按 freedesktop 规范写 .desktop 与 mimeapps.list，不调用 xdg-mime。登录回调与 startgame/playtime 链接都依赖它。" />
+            <TextBlock Margin="0,16,0,0" FontWeight="SemiBold" Text="首页背景" />
+            <TextBlock Opacity="0.6" FontSize="12" TextWrapping="Wrap"
+                       Text="支持 png / jpg / webp / bmp / gif；导入后拷贝到数据目录，选中的那张用作启动器背景。视频背景不支持。" />
+
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBox x:Name="BackgroundPathBox" Width="360" PlaceholderText="/path/to/wallpaper.png" />
+                <Button x:Name="ImportBackgroundButton" Content="导入" Click="OnImportBackgroundClick" />
+                <Button x:Name="ClearBackgroundButton" Content="清除" Click="OnClearBackgroundClick" />
+            </StackPanel>
+            <TextBlock x:Name="BackgroundStatusText" Opacity="0.6" FontSize="12" TextWrapping="Wrap" />
         </StackPanel>
     </ScrollViewer>
 </Page>

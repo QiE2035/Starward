@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Starward.Linux;
+using Starward.Linux.Background;
 using Starward.Linux.Interop;
 using Starward.Linux.Update;
 using Tmds.DBus.Protocol;
@@ -73,6 +74,35 @@ public sealed partial class SettingsPage : Page
         {
             CheckUpdateButton.IsEnabled = true;
         }
+    }
+
+    private readonly BackgroundService _background = new();
+
+    private void OnImportBackgroundClick(object sender, RoutedEventArgs e)
+    {
+        var path = BackgroundPathBox.Text.Trim();
+        if (string.IsNullOrEmpty(path))
+        {
+            BackgroundStatusText.Text = "先填一张图片的路径。";
+            return;
+        }
+
+        try
+        {
+            var imported = _background.Import(path);
+            _background.Current = imported.Path;
+            BackgroundStatusText.Text = $"已导入并设为背景：{imported.Name}";
+        }
+        catch (Exception ex) when (ex is IOException or NotSupportedException or UnauthorizedAccessException)
+        {
+            BackgroundStatusText.Text = ex.Message;
+        }
+    }
+
+    private void OnClearBackgroundClick(object sender, RoutedEventArgs e)
+    {
+        _background.Current = null;
+        BackgroundStatusText.Text = "背景已关闭，图片仍留在数据目录里。";
     }
 
     private void OnRegisterSchemeClick(object sender, RoutedEventArgs e)
