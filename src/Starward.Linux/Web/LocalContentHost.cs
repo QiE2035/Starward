@@ -55,7 +55,7 @@ public sealed class LocalContentHost : IDisposable, IAsyncDisposable
         "TE", "Trailer", "Transfer-Encoding", "Upgrade", "Host", "Content-Length",
     ];
 
-    private readonly string _contentRoot;
+    private readonly string? _contentRoot;
     private readonly Uri? _upstream;
     private readonly string? _upstreamOrigin;
     private readonly HttpClient _http = new(new SocketsHttpHandler { AllowAutoRedirect = false });
@@ -63,7 +63,7 @@ public sealed class LocalContentHost : IDisposable, IAsyncDisposable
     private readonly CancellationTokenSource _cts = new();
     private Task? _pump;
 
-    private LocalContentHost(string contentRoot, Uri? upstream, HttpListener listener, Uri baseAddress)
+    private LocalContentHost(string? contentRoot, Uri? upstream, HttpListener listener, Uri baseAddress)
     {
         _contentRoot = contentRoot;
         _upstream = upstream;
@@ -72,10 +72,22 @@ public sealed class LocalContentHost : IDisposable, IAsyncDisposable
         BaseAddress = baseAddress;
     }
 
+    /// <summary>
+    /// Bind a listener that serves nothing itself and forwards every request to <paramref name="upstream"/>.
+    /// For pages that fetch their own data from a fixed origin (the SDK announcement page), this is the way to
+    /// put them on 127.0.0.1 without a resource-interception hook.
+    /// </summary>
+    public static LocalContentHost StartProxy(string upstream, int port = 0)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(upstream);
+        return StartCore(null, port, upstream);
+    }
+
+
     /// <summary>Address the WebView should navigate to, always trailing-slash terminated.</summary>
     public Uri BaseAddress { get; }
 
-    public string Root => _contentRoot;
+    public string? Root => _contentRoot;
 
     /// <summary>
     /// Bind a listener on <paramref name="port"/> (0 picks a free port) serving
@@ -89,7 +101,12 @@ public sealed class LocalContentHost : IDisposable, IAsyncDisposable
         {
             throw new DirectoryNotFoundException(root);
         }
+        return StartCore(root, port, upstream);
+    }
 
+
+    private static LocalContentHost StartCore(string? root, int port, string? upstream)
+    {
         var listener = new HttpListener();
         // HttpListener cannot bind an ephemeral port itself; probe until one is free.
         int chosen = port;
@@ -142,6 +159,13 @@ public sealed class LocalContentHost : IDisposable, IAsyncDisposable
         try
         {
             var response = context.Response;
+            if (_contentRoot is null)
+            {
+                // Proxy-only host: nothing local to look at, so every request goes upstream.
+                await ProxyAsync(context).ConfigureAwait(false);
+                return;
+            }
+
             var path = Uri.UnescapeDataString(context.Request.Url?.AbsolutePath ?? "/");
             if (path.EndsWith('/'))
             {

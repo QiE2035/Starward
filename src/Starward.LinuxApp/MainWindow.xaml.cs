@@ -28,6 +28,7 @@ public sealed partial class MainWindow : Window
             "record" => typeof(GameRecordPage),
             "window" => typeof(LauncherPage),
             "settings" => typeof(SettingsPage),
+            "notices" => typeof(NoticesPage),
             "installinfo" => typeof(LauncherPage),
             _ => typeof(LauncherPage),
         };
@@ -151,6 +152,7 @@ public sealed partial class MainWindow : Window
             "selfquery" => typeof(SelfQueryPage),
             "window" => typeof(LauncherPage),
             "settings" => typeof(SettingsPage),
+            "notices" => typeof(NoticesPage),
             "installinfo" => typeof(LauncherPage),
             _ => typeof(LauncherPage),
         };

@@ -105,6 +105,7 @@ Tray/TrayService.cs
 | F29 | 托盘菜单真机闭环：应用在真实会话总线上 `registered=True`，`RegisteredStatusNotifierItems` 里出现本进程条目；点「设置」（id 6）窗口从隐藏状态恢复并跳到设置页（`tray-menu-action.png`），点「退出」（id 8）进程结束，无残留 | `busctl --user call org.kde.StatusNotifierItem-<pid>-1 /MenuBar com.canonical.dbusmenu Event isvu 6 clicked s "" 0`（2026-12-07） |
 | F30 | 抽卡链接在游戏目录里就能读出来，不必等 WebView：`<install>/<Game>_Data/webCaches/<ver>/Cache/Cache_Data/data_2` 里从上一次打开记录页留下的 URL 是最新一次的；kernel 侧只按字节找前缀（`https://webstatic.mihoyo.com/hk4e/event/e20190909gacha`）取到 NUL/引号为止。真机读到 1800 字符的链接并成功发起请求，接口回 `authkey timeout`（缓存来自 2026-12-05，早已过期），页面把这种情况显示为「抽卡链接已失效，请在游戏内重新打开抽卡记录页后再读取一次」 | `STARWARD_PROBE=gacha STARWARD_PROBE_SYNC=~/Games/hk4e_cn`（2026-12-07，`gacha-sync.png`） |
 | F31 | HYP 登录回调两种形态都能认：`starward-hyp-login://callback?…` 与 `https://hyp-api.mihoyo.com/hyp/hyp-connect:callback?…`（含 `%xx` 解码、`+`→空格、以及 pairs 落在 `#` 之后的形态）。页面自身的 URL 里带着 `hyp-connect` 字样，**不能用 substring 判回调**，必须按 scheme/前缀匹配 | 真机 `STARWARD_PROBE=hyplogin STARWARD_PROBE_CALLBACK=…`，状态行显示「登录成功：已拿到 ticket（12 字符）与 token（4）」（`hyp-login-callback.png`，2026-12-07） |
+| F32 | 公告面板不需要 WebResourceRequested：`LocalContentHost` 已有 upstream 反代与源改写，加一个 `StartProxy(upstream)` 纯转发入口即可把 `sdk.mihoyo.com` 的公告页搬到 `127.0.0.1`。**代理-only 时要先判 `_contentRoot is null` 再走 Resolve**，否则 Resolve 抛异常被吞、回 200 空体（`curl` 看到 200/0 字节）。无账号时页面自身显示「暂无公告」，传 uid 才是真列表 | 真机 `STARWARD_PROBE=notices`，`notices-page.png`（2026-12-07） |
 
 ---
 
@@ -166,6 +167,12 @@ Tray/TrayService.cs
 ## 9. 变更日志
 
 **2026-12-07**
+
+**2026-12-07（游戏公告面板）**
+
+- `Pages/NoticesPage.xaml(.cs)`：把官方 SDK 公告页（`GameNoticeClient.GetGameNoticeUrl` 生成的整条 URL）拆成 upstream + 相对路径，`LocalContentHost.StartProxy(upstream)` 起回环转发，WebView 指向 `127.0.0.1:<port>/hk4e/announcement/index.html?…`。有账号时把 uid 填进 query，没有就按 0（页面自己显示「暂无公告」）。
+- `LocalContentHost` 两处改动：`StartCore` 拆出、`StartProxy` 纯转发；`RespondAsync` 在 `_contentRoot is null` 时直接转发——否则 Resolve 抛的异常被兜住、回 200 空体（curl 侧表现为 `200 0`）。
+- 真机截图 `docs/linux-port/notices-page.png`（页面框架与外框都出来了）。全量单测 348 绿。
 
 **2026-12-07（HYP 登录回调）**
 
