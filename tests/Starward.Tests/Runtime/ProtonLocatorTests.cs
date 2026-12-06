@@ -29,7 +29,7 @@ public sealed class ProtonLocatorTests : IDisposable
 
         var runtime = Assert.Single(locator.Locate());
         Assert.Equal("dwproton", runtime.Id);
-        Assert.Equal("dwproton-11.0-18", runtime.Version);
+        Assert.Equal("11.0-18", runtime.Version);
         Assert.True(runtime.IsUsable);
         Assert.Equal(Path.Combine(_root, "dwproton", "proton"), runtime.ProtonScriptPath);
     }
@@ -45,6 +45,15 @@ public sealed class ProtonLocatorTests : IDisposable
         var locator = new ProtonLocator([_root], [], home: _root);
         var runtime = Assert.Single(locator.Locate());
         Assert.Equal("dwproton", runtime.Id);
+    }
+
+    [Fact]
+    public void Drops_the_build_id_steam_prepends_to_the_version()
+    {
+        CreateRuntime("dwproton", "1796092967 dwproton-11.0-18");
+        var locator = new ProtonLocator([_root], [], home: _root);
+
+        Assert.Equal("11.0-18", Assert.Single(locator.Locate()).Version);
     }
 
     [Fact]

@@ -122,7 +122,22 @@ public sealed class ProtonLocator
             }
 
             var text = File.ReadAllText(versionFile).Trim();
-            return string.IsNullOrWhiteSpace(text) ? fallback : text;
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return fallback;
+            }
+
+            // Proton builds write "<buildid> <version>"; dwproton and GE-Proton write the version
+            // alone. Only the human part carries meaning in the UI.
+            var tokens = text.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+            if (tokens.Length == 2)
+            {
+                text = tokens[1];
+            }
+
+            // "dwproton-11.0-18" next to a runtime called "dwproton" reads as noise.
+            var prefix = fallback + "-";
+            return text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? text[prefix.Length..] : text;
         }
         catch (IOException)
         {

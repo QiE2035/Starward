@@ -15,6 +15,7 @@ public sealed partial class MainWindow : Window
         {
             "webview" => typeof(WebViewProbePage),
             "media" => typeof(MediaProbePage),
+            "environment" => typeof(EnvironmentPage),
             _ => typeof(LauncherPage),
         };
         ContentFrame.Navigate(initial);
@@ -30,6 +31,7 @@ public sealed partial class MainWindow : Window
         var page = tag switch
         {
             "gacha" => typeof(GachaPage),
+            "environment" => typeof(EnvironmentPage),
             "settings" => typeof(SettingsPage),
             _ => typeof(LauncherPage),
         };

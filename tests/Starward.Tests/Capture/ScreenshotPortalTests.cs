@@ -66,6 +66,12 @@ public sealed class ScreenshotPortalTests
             Assert.True(result.Length > 0);
             Assert.NotNull(result.Thumbnail);
             Assert.True(File.Exists(result.Thumbnail!));
+
+            var destination = Environment.GetEnvironmentVariable("STARWARD_PORTAL_DEST");
+            if (!string.IsNullOrEmpty(destination))
+            {
+                File.Copy(result.Path, destination, overwrite: true);
+            }
         }
         finally
         {

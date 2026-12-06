@@ -12,6 +12,7 @@
             <NavigationView.MenuItems>
                 <NavigationViewItem Content="启动器" Tag="launcher" Icon="Play" />
                 <NavigationViewItem Content="抽卡记录" Tag="gacha" Icon="Favorite" />
+                <NavigationViewItem Content="运行环境" Tag="environment" Icon="World" />
                 <NavigationViewItem Content="设置" Tag="settings" Icon="Setting" />
             </NavigationView.MenuItems>
             <Frame x:Name="ContentFrame" />
