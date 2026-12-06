@@ -16,6 +16,7 @@ public sealed partial class MainWindow : Window
             "webview" => typeof(WebViewProbePage),
             "media" => typeof(MediaProbePage),
             "environment" => typeof(EnvironmentPage),
+            "settings" => typeof(SettingsPage),
             _ => typeof(LauncherPage),
         };
         ContentFrame.Navigate(initial);
