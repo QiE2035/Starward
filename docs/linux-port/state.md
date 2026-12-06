@@ -161,6 +161,10 @@ Tray/TrayService.cs
 ## 9. 变更日志
 
 **2026-12-07**
+- **抽卡统计图（功能 5 的第二半）**：`src/Starward.Linux/Gacha/GachaStatistics.cs`（`GachaBucket(Uid, GachaType, Total, FiveStar, FourStar)` + `PullsPerFiveStar`、`GachaSummary.Buckets/Uids/Total/ForUid`、`GachaStatistics.TableFor(GameBiz)`/`Collect(GameBiz|string table, uids?)`，SQL 里 `CAST(GachaType AS INTEGER)` 分组、`CAST(RankType AS INTEGER) >= 5` 记五星——导入器把 rank_type 存成文本，不能靠隐式亲和力）+ `src/Starward.Linux/Gacha/GachaChartRenderer.cs`（720 宽横向条形图，Skia 重画；右侧预留 230px 放"抽数"和"五星 N · 均 X 抽"，否则长条会把两段文字压在一起——第一版就是这么翻车的）+ `GachaPoolName`（按 game 映射 100/200/301/302/400、1/2/11/12、1/2/3/5，未知 id 显示"N 号卡池"）。
+  - 页面：`GachaPage` 每个账号行加「统计图」按钮（`Tag="{Binding}"` 传整行，`OnChartClick` → `ChartAsync`），图写 `<data>/Starward/gacha-charts/<游戏>-<uid>.png`，状态栏回显完整路径。应用内实测：导入 25 条 → 点按钮 → 生成 720×228 PNG（`docs/linux-port/gacha-chart-live.png`、页面 `gacha-chart-page.png`）。
+  - 单测 `tests/Starward.Tests/Gacha/GachaStatisticsTests.cs` 7 例（分池计数、无五星时均抽为 null、多账号隔离、图有/无条形像素对照、卡池名映射与回退、未知游戏抛 `NotSupportedException`、`STARWARD_CHART_PREVIEW` 门控出图）。全量 **280 绿**。
+  - 交互教训：Uno/XWayland 窗口上 **xdotool 合成的点击不生效**（点「统计图」没反应、无异常日志）；改用 kwin-mcp 的 EIS 点击（`session_connect` + `screenshot` 取 logical 坐标 + `mouse_click`）第一次点也是聚焦、第二次才真正触发。窗口尺寸用 `xdotool windowsize` 放大后 KWin 报告的 frame 仍是旧的，坐标要以 kwin-mcp 截图为准。
 - **设置页补齐「数据与日志」**：路径展示（数据/日志/数据库）+ 打开数据目录 + 打开日志目录 + 备份数据库（`StarwardDatabase.BackupDatabase`，SQLite backup API，已有单测 `Backup_produces_an_openable_copy`）。打开目录走 portal `OpenUriPortal`（需要自建 `DBusConnection`，签名是 `(connection, uri, timeout?, ct)`，传 `new Uri(path).AbsoluteUri`）；portal 缺失只记 WARN，不弹错。
   - 无指针验证：`STARWARD_PROBE=settings` 现在除了检查更新与注册，还会 `SettingsScroll.ChangeView(null, double.MaxValue, null)` 滚到底，截图可见新分区（`settings-data.png`）。
   - 修掉"当前版本：dev"：**Uno.Sdk 把三个版本特性生成器都关掉了**（`GenerateAssemblyVersionAttribute` / `FileVersion` / `InformationalVersion` = false，因为它打包时注入版本），所以 `<Version>` 写了也不进程序集。在 `Starward.LinuxApp.csproj` 里显式置 true，并把 `Version` 定为 `0.1.0`、`IncludeSourceRevisionInInformationalVersion=false`。启动日志现在有 `version=0.1.0.0` 可核。

@@ -31,7 +31,7 @@
 | 2 | CloudGame | 🟡 | `Games/CloudGameService.cs`（三条官方云游戏页 URL、`/proc` 进程探测）+ 启动器「云游戏」按钮（portal 开网页），7 例单测，截图 `cloud-game.png` | 未验：点开是否真能唤起浏览器（依赖 portal + 已装浏览器）；云客户端在 Linux 不存在，探测恒 false 属预期 |
 | 3 | Codec | 🟡 | `Imaging/Thumbnailer.cs`、`ImageEffects.cs`（模糊/裁剪/压暗）、`WidgetCardRenderer` 共用；HDR 亮度对话框的 JXR 依赖已定为构建期转 PNG（F28） | 上游 56 处 Win2D effect 链未逐条重画；`GenshinHDRLuminanceSettingDialog` 依赖 jxrlib（未装） |
 | 4 | Database | ✅ | `Data/StarwardDatabase.cs`（PRAGMA 迁移、Dapper 类型映射、KVT、备份）；与上游同表结构 | — |
-| 5 | Gacha | ⛔ | `Pages/GachaPage.xaml(.cs)` 目前只是空壳占位页，导航可达但没有功能 | 抽卡记录抓取依赖 WebView（与功能 20 同一条链路）；UIGF 导入导出未迁 |
+| 5 | Gacha | 🟡 | `Gacha/UigfImporter.cs`、`Gacha/UigfExporter.cs`、`Gacha/GachaStatistics.cs`、`Gacha/GachaChartRenderer.cs`；`Pages/GachaPage.xaml(.cs)` 导入/导出/账号列表/「统计图」按钮；单测 `GachaStatisticsTests`(7)、`UigfImporterTests`(7)、`UigfExporterTests`(4)；截图 `gacha-import.png`、`gacha-export.png`、`gacha-chart-page.png`、`gacha-chart-live.png`（应用内点按钮生成 720×228 PNG） | 抽卡链接抓取（从游戏内浏览器缓存读 URL）依赖 WebView，未迁；统计为「每卡池 抽数/五星数/均抽」，未做趋势图与保底推算；星穹铁道卡池 id 导入记 0 |
 | 6 | GameAccount | ✅ | `Accounts/GameAccountRepository.cs`、`GameAccountService.cs`；真机 1,543,004 字节 `user.reg` 捕获→切换→恢复字节一致；3 例转义键名单测 | — |
 | 7 | GameInstall | ⛔ | 已有 `InstallPlanner`（真实 API 计划：原神 5.5.0 8 包/74.6G 下载/149.3G 磁盘）+ 启动器「安装信息」，截图 `install-plan.png` | 下载/校验/解压/断点续传/Sophon chunk 全未迁；安装入口不存在 |
 | 8 | GameLauncher | 🟡 | `Pages/LauncherPage`：扫描、选游戏、切服、选 runner、HUD 开关、启动、附加程序、调试终端；`Runtime/*` 三件套真机拉起原神（F23） | 公告/活动面板（WebView）未做；启动进度与退出码判定按进程观测，未做完整状态机 |

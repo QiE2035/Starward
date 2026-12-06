@@ -144,6 +144,63 @@ public sealed partial class GachaPage : PageBase
             : "可导入的候选文件：\n" + string.Join("\n", files);
     }
 
+    /// <summary>
+    /// Draws one account's chart and writes it next to the database.
+    /// </summary>
+    /// <remarks>
+    /// A file rather than an in-page control: the chart is a Skia bitmap, and the page has no image surface of
+    /// its own yet. Writing it where the data lives keeps it next to the database it was built from.
+    /// </remarks>
+    private void OnChartClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: AccountRow { Game: { } game } row })
+        {
+            return;
+        }
+
+        _ = ChartAsync(row, game);
+    }
+
+
+    private async Task ChartAsync(AccountRow row, string game)
+    {
+        try
+        {
+            var biz = GameIdFrom(game);
+            string folder = Path.Combine(Paths.DataDirectory, "gacha-charts");
+            Directory.CreateDirectory(folder);
+            string file = Path.Combine(folder, $"{game}-{row.Uid}.png");
+
+            var summary = await Task.Run(() => GachaStatistics.Collect(biz));
+            using var bitmap = GachaChartRenderer.Render(summary, row.Uid, biz);
+            await Task.Run(() =>
+            {
+                using var data = bitmap.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+                using var stream = File.Create(file);
+                data.SaveTo(stream);
+            });
+
+            ImportStatus.Text = $"统计图已写入 {file}";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            ImportStatus.Text = ex.Message;
+        }
+    }
+
+
+    private static GameBiz GameIdFrom(string game) => game switch
+    {
+        "原神" => new GameBiz(GameBiz.hk4e_cn),
+        "星穹铁道" => new GameBiz(GameBiz.hkrpg_cn),
+        "绝区零" => new GameBiz(GameBiz.nap_cn),
+        _ => throw new NotSupportedException($"没有 {game} 的抽卡表"),
+    };
+
+
+    private static readonly Starward.Linux.LinuxPathService Paths = new();
+
+
     private void RefreshAccounts()
     {
         var rows = new List<AccountRow>();
@@ -169,6 +226,8 @@ public sealed partial class GachaPage : PageBase
         {
             yield return new AccountRow
             {
+                Game = game,
+                Uid = uid,
                 Title = $"{game} · {uid}",
                 Detail = $"{total} 条记录，五星 {five} 条",
             };
@@ -178,6 +237,10 @@ public sealed partial class GachaPage : PageBase
 
     public sealed class AccountRow
     {
+        public string Game { get; init; } = string.Empty;
+
+        public long Uid { get; init; }
+
         public string Title { get; init; } = string.Empty;
 
         public string Detail { get; init; } = string.Empty;
