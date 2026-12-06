@@ -161,6 +161,9 @@ Tray/TrayService.cs
 ## 9. 变更日志
 
 **2026-12-07**
+- **Skia 最小集落地**：`src/Starward.Linux/Imaging/Thumbnailer.cs`（缩放/裁剪/尺寸探测）、`ThumbnailCache.cs`（按路径+mtime+大小做键、临时文件写穿、按源失效）。10 个单测覆盖长边缩放、不放大小图、非图片字节、区域裁剪与越界、JPEG 质量、缓存复用与失效；全量 76 绿。
+- **踩到一个 Skia 崩溃**：`SKCodec.Create(Stream)` / `SKBitmap.Decode(Stream)` 走托管流适配器时会读到 `Stream` 末尾之外，进程直接崩（`SKFrontBufferedManagedStream.OnPeek`）。改成读全量字节 → `SKData.CreateCopy` → `SKCodec/SKBitmap`，并把原因写进代码注释。
+
 - **WebView 闸门通过**：`STARWARD_PROBE=webview` 在**不设任何环境变量**的干净环境下渲染正常（`m0-webview-gate-pass.png`），DMABUF 开关由进程自重启生效（F26）。
 - **运行时层端到端通过**（F23）：`ProtonLauncher` 三件套真机拉起原神，`/proc` 归属判定工作正常。定位过程同时确认两个容易踩的坑：`waitforexitandrun` 常驻（F24）、首个进程是 `wineboot` 而非游戏（F25）。
 - 给 `ProcessWatcher` 补 `WaitForAsync`（谓词等待）与 `WaitForQuietAsync`（有界静默等待），端到端用例不再依赖"游戏自己退出"才结束。

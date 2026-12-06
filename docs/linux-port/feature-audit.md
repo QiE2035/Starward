@@ -27,7 +27,7 @@
 |---|---|---|---|---|---|---|
 | 1 | Background | 14 | CanvasDevice(11)、DispatcherQueue | SkiaSharp `RuntimeEffect` 做模糊/着色 | 首页背景与 Win 版观感一致，无 60fps 掉帧 | M |
 | 2 | CloudGame | 3 | WebView2(1) | 同 WebView 修复后复用 | 云游戏页可加载、可输入 | S |
-| 3 | Codec | 8 | CanvasBitmap(33)、CanvasDevice(23)、ComputeSharp(9) | 重写为 SkiaSharp；三个 effect（HDR10Gamma/SrgbGamma/UhdrGainmap）改用 `ColorFilter`+`RuntimeEffect` | 截图能读能存、HDR 图不偏色、缩略图正常 | L |
+| 3 | Codec | 8 | CanvasBitmap(33)、CanvasDevice(23)、ComputeSharp(9) | 重写为 SkiaSharp；三个 effect（HDR10Gamma/SrgbGamma/UhdrGainmap）改用 `ColorFilter`+`RuntimeEffect` | **缩略图与裁剪已完成**（`Starward.Linux/Imaging`，10 单测）；截图与 HDR 仍待 | L |
 | 4 | Database | 3 | ApplicationData(1) | 换 `LinuxPathService`（已完成） | 数据库落在 XDG 目录并可迁移 | S |
 | 5 | Gacha | 40 | WebView2(25)、Vanara(2) | WebView 修复后复用；抽卡记录导出路径改 POSIX | 祈愿记录可抓、可导出 | M |
 | 6 | GameAccount | 5 | —（已由 `WineAccountRegistry` 覆盖） | 现有实现 | 官服/B服账号快照互不干扰 | S ✅ |
