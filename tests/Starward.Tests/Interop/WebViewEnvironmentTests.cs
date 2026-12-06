@@ -70,4 +70,22 @@ public sealed class WebViewEnvironmentTests
     {
         Assert.False(WebViewEnvironment.NvidiaDriverDetected("/proc/driver/definitely-not-nvidia"));
     }
+
+    [Theory]
+    [InlineData(null, true, null, true)]
+    [InlineData("1", true, null, false)]
+    [InlineData(null, false, null, false)]
+    [InlineData(null, true, "1", false)]
+    public void Restarts_only_once_and_only_when_nothing_is_set(string? switchValue, bool nvidia, string? marker, bool expected)
+    {
+        var values = new Dictionary<string, string?>
+        {
+            [WebViewEnvironment.DmaBufSwitch] = switchValue,
+            [WebViewEnvironment.ReexecMarker] = marker,
+        };
+
+        var result = WebViewEnvironment.ShouldReexec(name => values.GetValueOrDefault(name), nvidia);
+
+        Assert.Equal(expected, result);
+    }
 }

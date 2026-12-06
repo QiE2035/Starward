@@ -1,18 +1,51 @@
 namespace Starward.Linux.Interop;
 
 /// <summary>
-/// Environment switches WebKitGTK needs before it initialises.
+/// Environment switches WebKitGTK needs before it initialises, plus the restart that makes them
+/// effective.
 /// </summary>
 /// <remarks>
 /// On NVIDIA the DMABUF renderer cannot allocate GBM buffers ("Failed to create GBM buffer of
-/// size …"), so every WebView2 renders blank. Disabling the renderer is the working combination,
-/// and the variable has to be set <em>before</em> WebKit starts — it runs in-process, so this has
-/// to happen at startup, not when a page opens.
+/// size …"), so every WebView2 renders blank. The switch is read before managed code gets a say —
+/// setting it from inside the running process was measured to have no effect (F26) — so the
+/// process restarts itself once with the switch already in its environment.
 /// </remarks>
 public static class WebViewEnvironment
 {
     /// <summary>Switches WebKitGTK to the shared-memory path instead of DMABUF.</summary>
     public const string DmaBufSwitch = "WEBKIT_DISABLE_DMABUF_RENDERER";
+
+    /// <summary>Marks the restarted process so the restart cannot loop.</summary>
+    public const string ReexecMarker = "STARWARD_REEXEC";
+
+    /// <summary>
+    /// Make sure this process runs with what WebKit needs, restarting it once when the machine
+    /// needs the switch and the environment does not carry it yet.
+    /// </summary>
+    public static void EnsureRenderer(
+        Func<string, string?>? readVariable = null,
+        Func<bool>? nvidiaDetected = null)
+    {
+        readVariable ??= Environment.GetEnvironmentVariable;
+        nvidiaDetected ??= () => NvidiaDriverDetected();
+
+        if (!ShouldReexec(readVariable, nvidiaDetected()))
+        {
+            return;
+        }
+
+        if (!TryRestart(readVariable, nvidiaDetected))
+        {
+            // Restarting was not possible: set it here so at least children inherit it.
+            ApplyDefaults(nvidiaDetected, readVariable);
+        }
+    }
+
+    /// <summary>Decide whether this process should restart itself to pick up the switch.</summary>
+    public static bool ShouldReexec(Func<string, string?> readVariable, bool nvidiaDetected)
+        => nvidiaDetected
+           && readVariable(DmaBufSwitch) is null
+           && readVariable(ReexecMarker) is null;
 
     /// <summary>
     /// Set <see cref="DmaBufSwitch"/> when the machine runs the NVIDIA proprietary driver and the
@@ -31,8 +64,7 @@ public static class WebViewEnvironment
             return false;
         }
 
-        var nvidia = nvidiaDetected ?? (() => NvidiaDriverDetected());
-        if (!nvidia())
+        if (!(nvidiaDetected ?? (() => NvidiaDriverDetected()))())
         {
             return false;
         }
@@ -57,6 +89,45 @@ public static class WebViewEnvironment
         }
         catch (UnauthorizedAccessException)
         {
+            return false;
+        }
+    }
+
+    private static bool TryRestart(Func<string, string?> readVariable, Func<bool> nvidiaDetected)
+    {
+        if (!ShouldReexec(readVariable, nvidiaDetected()))
+        {
+            return false;
+        }
+
+        var executable = Environment.ProcessPath;
+        if (string.IsNullOrEmpty(executable))
+        {
+            return false;
+        }
+
+        try
+        {
+            var startInfo = new System.Diagnostics.ProcessStartInfo(executable)
+            {
+                UseShellExecute = false,
+                WorkingDirectory = Environment.CurrentDirectory,
+            };
+            startInfo.Environment[DmaBufSwitch] = "1";
+            startInfo.Environment[ReexecMarker] = "1";
+            foreach (var argument in Environment.GetCommandLineArgs().Skip(1))
+            {
+                startInfo.ArgumentList.Add(argument);
+            }
+
+            System.Diagnostics.Process.Start(startInfo);
+            Console.Error.WriteLine($"[starward] restarted with {DmaBufSwitch}=1");
+            Environment.Exit(0);
+            return true;
+        }
+        catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            Console.Error.WriteLine($"[starward] could not restart with {DmaBufSwitch}: {exception.Message}");
             return false;
         }
     }

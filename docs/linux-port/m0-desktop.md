@@ -20,6 +20,8 @@ second exit=0
 - 但嵌入尺寸不跟随布局：WebView 的 X11 子窗口保持约 **200×150**，布局区域 640×240 只显示左上角一块（见 `m0-webview.png`）。
 - 结论（2026-12-03 时点）：WebView 可用于**固定尺寸的独立窗口**（登录/公告），不能依赖它填充布局；`WebResourceRequested` 在 Uno Linux 仍未实现，登录必须走 API 直连或外部浏览器。
 
+> **2026-12-07 复测（作废上述尺寸结论）**：Uno 7.0.65 + XWayland 下子窗口逐帧跟随布局（449×425、改窗口后 931×685，F20），**不需要 fork**。当天还在干净环境下跑通完整闸门：启动自动重启带 `WEBKIT_DISABLE_DMABUF_RENDERER=1`（F26），`STARWARD_PROBE=webview` 正常渲染，见 `m0-webview-gate-pass.png`。`WebResourceRequested` 缺口仍成立，替代方案是本地回环 HTTP 服务。
+
 > **2026-12-06 更新**：功能面审计发现 WebView 在 7 个功能里共 **183 处**引用（`feature-audit.md` §0），因此"固定尺寸可用"这个结论不能接受。该缺陷升级为**全案第一主线**：fork Uno 的 WebKitGTK host 修正子窗口尺寸，见 `plan-dwproton-first.md` 5.5。本文件保留为缺陷的原始记录。
 
 ## MediaPlayerElement / libvlc（已通过）

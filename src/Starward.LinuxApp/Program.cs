@@ -11,7 +11,7 @@ public static class Program
     public static void Main(string[] args)
     {
         // Must run before Uno's host starts: WebKit reads this at initialisation.
-        WebViewEnvironment.ApplyDefaults();
+        WebViewEnvironment.EnsureRenderer();
 
         using var singleInstance = new SingleInstanceService("com.starward.linux");
         if (!singleInstance.TryStart(args.Skip(1).ToArray()))

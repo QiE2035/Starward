@@ -99,6 +99,7 @@ Tray/TrayService.cs
 | F23 | **运行时层端到端已通**：`ProtonLaunchIntegrationTests`（`STARWARD_E2E=1` 门控）用 `ProtonSession.Build` + `ProcessRunner.Start` + `ProcessWatcher.WaitForAsync` 真实拉起 `YuanShen.exe`，首建 prefix 328 MB，冷启动到游戏进程出现约 4–8 秒；session 结束后 prefix 可被完全清空 | `dotnet test --filter ProtonLaunchIntegrationTests`（2026-12-07），全量 57 个单测全绿 |
 | F24 | **`proton waitforexitandrun` 全程常驻**（只有 `proton run` 会提前返回），因此"游戏是否在跑"只能靠 `/proc` 观测；另 Proton 导出的 `WINEPREFIX` **带尾斜杠**（`.../pfx/`），比对前缀必须先 `TrimEnd('/')` | 采样 `/proc/*/environ`（F23 同一轮） |
 | F25 | 新 prefix 里第一个出现的进程是 `wineboot.exe`，不是游戏；"启动成功"必须用谓词匹配 `YuanShen.exe`，否则会把 prefix 初始化误判成游戏已起 | 同上 |
+| F26 | **`WEBKIT_DISABLE_DMABUF_RENDERER` 在进程内设置无效**：`Program.Main` 第一行 `Environment.SetEnvironmentVariable` 返回成功（日志有标记），WebKit 仍建 DMABUF（`Failed to create GBM buffer` 2 条、页面全白）；只有**进程启动时环境里就有**才生效。解法：启动时按 NVIDIA 判定 + `STARWARD_REEXEC` 防环，自重启一次；实测重启后 0 条 GBM 报错、`STARWARD_PROBE=webview` 页面正常渲染（`m0-webview-gate-pass.png`），全量单测 66 绿 | `unset WEBKIT_DISABLE_DMABUF_RENDERER STARWARD_REEXEC; STARWARD_PROBE=webview ./Starward.LinuxApp`（2026-12-07） |
 
 ---
 
@@ -118,7 +119,7 @@ Tray/TrayService.cs
 
 | 缺口 | 影响 | 处置 | 状态 |
 |---|---|---|---|
-| **Uno Linux WebView 子窗口尺寸** | 原以为卡 7 功能 / 183 处引用 | **F20 实测：7.0.65 已正确跟随布局**，无需 fork 修尺寸；①NVIDIA DMABUF 白屏：`WebViewEnvironment.ApplyDefaults()` 在 `Program.Main` 里按 `/proc/driver/nvidia/version` 判定后设 `WEBKIT_DISABLE_DMABUF_RENDERER=1`（用户显式设过则不覆盖）②`WebResourceRequested` 缺实现：改用**本地回环 HTTP 服务**供给虚拟域内容（`https://starward.local/*` → `http://127.0.0.1:<port>/*`），随对应功能（CutsceneResourceWindow、HypLoginWindow）一起落地 | 尺寸：已排除；DMABUF：已实现默认值；资源拦截：方案已定，待随功能实现 |
+| **Uno Linux WebView 子窗口尺寸** | 原以为卡 7 功能 / 183 处引用 | **F20 实测：7.0.65 已正确跟随布局**，无需 fork 修尺寸；①NVIDIA DMABUF 白屏：`WebViewEnvironment.EnsureRenderer()` 在 `Program.Main` 首行调用，按 `/proc/driver/nvidia/version` 判定，用户未设过时**重启一次**并带上 `WEBKIT_DISABLE_DMABUF_RENDERER=1`（F26 实测进程内设无效）②`WebResourceRequested` 缺实现：改用**本地回环 HTTP 服务**供给虚拟域内容（`https://starward.local/*` → `http://127.0.0.1:<port>/*`），随对应功能（CutsceneResourceWindow、HypLoginWindow）一起落地 | 尺寸：已排除；DMABUF：已生效（闸门通过）；资源拦截：方案已定，待随功能实现 |
 | Win2D/ComputeSharp 效果（effect graph、滤镜） | 5 功能 / ~200 处 | SkiaSharp 自绘 + `RuntimeEffect` | 未开始（第二主线） |
 | `Tmds.DBus` 高层 `Properties.GetAll` 报 `UnknownMethod` | 托盘 | 现用手写低层 = **shim** | 待补 issue 或 fork |
 | Uno `Image.NineGrid` 未实现（Uno0001） | 9-slice 显示 | 模板中已移除绑定 | 待上游 |
@@ -160,6 +161,7 @@ Tray/TrayService.cs
 ## 9. 变更日志
 
 **2026-12-07**
+- **WebView 闸门通过**：`STARWARD_PROBE=webview` 在**不设任何环境变量**的干净环境下渲染正常（`m0-webview-gate-pass.png`），DMABUF 开关由进程自重启生效（F26）。
 - **运行时层端到端通过**（F23）：`ProtonLauncher` 三件套真机拉起原神，`/proc` 归属判定工作正常。定位过程同时确认两个容易踩的坑：`waitforexitandrun` 常驻（F24）、首个进程是 `wineboot` 而非游戏（F25）。
 - 给 `ProcessWatcher` 补 `WaitForAsync`（谓词等待）与 `WaitForQuietAsync`（有界静默等待），端到端用例不再依赖"游戏自己退出"才结束。
 - 修 `WINEPREFIX` 尾斜杠导致的归属漏判（`Normalize` 统一 `TrimEnd('/')`）。
