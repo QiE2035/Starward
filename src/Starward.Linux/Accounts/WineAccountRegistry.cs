@@ -29,6 +29,14 @@ public static class WineAccountRegistry
 
     private const string AdlCn = "MIHOYOSDK_ADL_PROD_CN_h3123967166";
     private const string AdlOversea = "MIHOYOSDK_ADL_PROD_OVERSEA_h1158948810";
+
+    /// <summary>
+    /// The bilibili client keeps its own session blob under a different name —
+    /// <c>MIHOYOSDK_ADL_PROD_CN_14_0_h4052138443</c> in a real prefix — so the channel is part of the
+    /// key, not of the game id. Matching the prefix finds whichever one the installed channel wrote.
+    /// </summary>
+    private const string AdlCnPrefix = "MIHOYOSDK_ADL_PROD_CN";
+    private const string AdlOverseaPrefix = "MIHOYOSDK_ADL_PROD_OVERSEA";
     private const string LastUidHk4e = "__LastUid___h2153286551";
     private const string LastUserIdHkrpg = "App_LastUserID_h2841727341";
     private const string LastUserIdBh3 = "GENERAL_DATA_V2_LastLoginUserId_h47158221";
@@ -51,14 +59,7 @@ public static class WineAccountRegistry
             sections[SdkSection] = Render(file, SdkSection, sdk);
         }
 
-        var blobName = biz.Server switch
-        {
-            "cn" => AdlCn,
-            "global" => AdlOversea,
-            "bilibili" => AdlCn,
-            _ => AdlCn,
-        };
-
+        var blobName = ResolveAdlName(section, biz);
         var blob = section.GetBinary(blobName);
         var sha = blob is not null
             ? Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(blob))
@@ -71,6 +72,52 @@ public static class WineAccountRegistry
             Sha256: sha,
             CapturedAt: DateTimeOffset.UtcNow,
             Sections: sections);
+    }
+
+    /// <summary>
+    /// Name of the session blob the installed channel actually wrote. The exact known name wins when
+    /// present; otherwise the first name under the same prefix (bilibili writes
+    /// <c>..._CN_14_0_h4052138443</c>), and the exact name is returned when nothing matches so the
+    /// caller records an empty session instead of silently taking the wrong channel's blob.
+    /// </summary>
+    internal static string ResolveAdlName(WineRegistrySection section, GameBiz biz)
+    {
+        if (biz.Server == "global")
+        {
+            return ResolveAdlName(section, AdlOverseaPrefix, AdlOversea);
+        }
+
+        // A prefix that carries both blobs (official install plus the bilibili client) must take the
+        // channel's own copy, otherwise the bilibili session is read through the official name.
+        if (biz.Server == "bilibili")
+        {
+            string? channel = section.Values
+                .Select(value => value.Name)
+                .Where(name => name.StartsWith(AdlCnPrefix + "_14_", StringComparison.Ordinal))
+                .OrderBy(name => name, StringComparer.Ordinal)
+                .FirstOrDefault();
+            if (channel is not null)
+            {
+                return channel;
+            }
+        }
+
+        return ResolveAdlName(section, AdlCnPrefix, AdlCn);
+    }
+
+    internal static string ResolveAdlName(WineRegistrySection section, string prefix, string exactName)
+    {
+        ArgumentNullException.ThrowIfNull(section);
+        if (section.FindValue(exactName) is not null)
+        {
+            return exactName;
+        }
+
+        return section.Values
+            .Select(value => value.Name)
+            .Where(name => name.StartsWith(prefix, StringComparison.Ordinal))
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .FirstOrDefault() ?? exactName;
     }
 
     /// <summary>

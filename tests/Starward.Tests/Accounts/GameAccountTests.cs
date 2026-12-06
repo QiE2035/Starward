@@ -124,3 +124,93 @@ public class GameAccountTests : IDisposable
             Sections: new() { [SectionKey] = "" });
     }
 }
+
+/// <summary>
+/// The bilibili client names its session blob after the channel
+/// (<c>MIHOYOSDK_ADL_PROD_CN_14_0_h4052138443</c> in a real prefix), so capture has to look it up by
+/// prefix rather than assume the official-channel name.
+/// </summary>
+[Collection("database")]
+public sealed class BilibiliAdlKeyTests : IDisposable
+{
+    private const string SectionKey = @"Software\miHoYo\原神";
+
+    private const string BilibiliAdlName = "MIHOYOSDK_ADL_PROD_CN_14_0_h4052138443";
+
+    private const string OfficialAdlName = "MIHOYOSDK_ADL_PROD_CN_h3123967166";
+
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "starward-adl-" + Guid.NewGuid().ToString("N")[..8]);
+
+    public BilibiliAdlKeyTests()
+    {
+        Directory.CreateDirectory(_root);
+        StarwardDatabase.SetDatabase(_root);
+    }
+
+    public void Dispose()
+    {
+        StarwardDatabase.Reset();
+        try
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+        catch (IOException)
+        {
+        }
+    }
+
+    private static WineRegistryFile RegistryWithBothChannels()
+    {
+        var file = WineRegistryFile.Parse("""
+            WINE REGISTRY Version 2
+            ;; All keys relative to \\User\\S-1-5-21-0-0-0-1000
+
+            [Software\\miHoYoSDK] 1700000000
+            #time=1d9e3f2c8a3b2c4
+            """);
+        file.SetBinary(SectionKey, OfficialAdlName, [0x01, 0x02]);
+        file.SetBinary(SectionKey, BilibiliAdlName, [0x03, 0x04, 0x05]);
+        file.SetBinary(SectionKey, "__LastUid___h2153286551", System.Text.Encoding.UTF8.GetBytes("501051152\0"));
+        return file;
+    }
+
+    [Fact]
+    public void Bilibili_captures_the_channel_blob_not_the_official_one()
+    {
+        var registry = RegistryWithBothChannels();
+
+        var snapshot = WineAccountRegistry.Capture(registry, new GameBiz(GameBiz.hk4e_bilibili));
+
+        var expected = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData([0x03, 0x04, 0x05]));
+        Assert.Equal(expected, snapshot.Sha256);
+        Assert.Equal(501051152, snapshot.Uid);
+    }
+
+    [Fact]
+    public void The_official_channel_still_captures_its_own_blob()
+    {
+        var registry = RegistryWithBothChannels();
+
+        var snapshot = WineAccountRegistry.Capture(registry, new GameBiz(GameBiz.hk4e_cn));
+
+        var expected = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData([0x01, 0x02]));
+        Assert.Equal(expected, snapshot.Sha256);
+    }
+
+    [Fact]
+    public void A_missing_prefix_falls_back_to_the_known_name()
+    {
+        var section = WineRegistryFile.Parse("""
+            WINE REGISTRY Version 2
+
+            [Software\\miHoYo\\原神] 1700000000
+            #time=1d9e3f2c8a3b2c4
+            "MIHOYOSDK_ADL_PROD_CN_h3123967166"=hex:01,02
+            """).FindSection(SectionKey)!;
+
+        Assert.Equal(OfficialAdlName, WineAccountRegistry.ResolveAdlName(section, new GameBiz(GameBiz.hk4e_cn)));
+        // No bilibili blob in this file, so the bilibili game falls back to the official name
+        // instead of returning something that does not exist.
+        Assert.Equal(OfficialAdlName, WineAccountRegistry.ResolveAdlName(section, new GameBiz(GameBiz.hk4e_bilibili)));
+    }
+}

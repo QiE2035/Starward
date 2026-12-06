@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Xunit;
 using Starward.Linux.Runtime;
 
@@ -112,6 +113,35 @@ public sealed class ProcessWatcherTests
             }
 
             return _processes;
+        }
+    }
+
+    [Fact]
+    public async Task IsRunningAsync_sees_a_live_process_that_belongs_to_the_prefix()
+    {
+        // A2: the launcher refuses to start a second game on a prefix that is already busy. That guard
+        // is only as good as this call, which has to attribute a real child to the prefix from /proc.
+        string prefix = Path.Combine(Path.GetTempPath(), "wp-busy-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(prefix);
+
+        using var child = System.Diagnostics.Process.Start(new ProcessStartInfo("/bin/sleep", "30")
+        {
+            Environment = { ["WINEPREFIX"] = prefix },
+            UseShellExecute = false,
+        })!;
+
+        try
+        {
+            await Task.Delay(300);
+            var watcher = new ProcessWatcher(pollInterval: TimeSpan.FromMilliseconds(200));
+
+            Assert.True(await watcher.IsRunningAsync(prefix), "a sleeping child with WINEPREFIX must count as busy");
+            Assert.False(await watcher.IsRunningAsync(prefix + "-other"), "another prefix must stay idle");
+        }
+        finally
+        {
+            try { child.Kill(); } catch { }
+            try { Directory.Delete(prefix, true); } catch { }
         }
     }
 }
