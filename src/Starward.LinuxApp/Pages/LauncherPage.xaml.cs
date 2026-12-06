@@ -6,6 +6,7 @@ using System.Net.Http;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Starward.Core;
 using Starward.Core.HoYoPlay;
 using Starward.Linux;
@@ -40,12 +41,15 @@ public sealed partial class LauncherPage : PageBase
     private IReadOnlyList<GameInstallation> _games = [];
     private readonly ExtraProgramStore _extraStore;
     private IReadOnlyList<ExtraProgram> _extras = [];
+
+    private readonly GameIconService _iconService;
     private System.Diagnostics.Process? _gameProcess;
 
     public LauncherPage()
     {
         InitializeComponent();
         _extraStore = new ExtraProgramStore(_paths.DataDirectory);
+        _iconService = new GameIconService(Path.Combine(_paths.DataDirectory, "icons"));
         _catalog = new RuntimeCatalog(new ProtonLocator(), new PrefixMetadataStore(), _paths.PrefixesDirectory);
         LoadRuntimes();
         LoadGames();
@@ -289,9 +293,66 @@ var game = SelectedGame;
         LoadVoiceLanguage(game);
         LoadGraphics(game);
         UpdateDebugShellHint();
+        _ = ShowGameIconAsync(game);
     }
 
     private void OnPlanClick(object sender, RoutedEventArgs e) => _ = ShowPlanAsync();
+
+
+    /// <summary>
+    /// Shows the API's icon for the selected game, fetching it the first time.
+    /// </summary>
+    /// <remarks>
+    /// Icons are not part of an install, they come from the launcher API, so the cache under the data directory is
+    /// the only source. A failed fetch is not worth surfacing: the slot simply stays hidden.
+    /// </remarks>
+    private async Task ShowGameIconAsync(GameInstallation game)
+    {
+        try
+        {
+            var biz = new GameBiz(game.Game.GameId);
+            GameIcon? icon = _iconService.Cached(biz);
+            if (icon is null)
+            {
+                GameIconBorder.Visibility = Visibility.Collapsed;
+                GameIconHint.Visibility = Visibility.Collapsed;
+                HoYoPlayClient client = CoreClientFactory.CreateHoYoPlayClient();
+                IReadOnlyList<GameInfo> infos = await client.GetGameInfoAsync();
+                GameInfo? info = infos.FirstOrDefault(x => x.GameBiz.Value == biz.Value);
+                if (info is not null)
+                {
+                    icon = await _iconService.GetAsync(info);
+                }
+            }
+
+            if (icon is null || game.Game.GameId != biz.Value)
+            {
+                return;
+            }
+
+            var bitmap = new BitmapImage();
+            await using (var stream = File.OpenRead(icon.Path))
+            {
+                await bitmap.SetSourceAsync(stream.AsRandomAccessStream());
+            }
+
+            // The selection can change while the download runs; only apply it to the game still on screen.
+            if (SelectedGame?.Game.GameId != biz.Value)
+            {
+                return;
+            }
+
+            GameIconImage.Source = bitmap;
+            GameIconBorder.Visibility = Visibility.Visible;
+            GameIconHint.Visibility = Visibility.Collapsed;
+            Logger.Info($"showed the icon for {biz.Value} ({icon.Bytes} bytes)");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidOperationException or ArgumentException)
+        {
+            GameIconBorder.Visibility = Visibility.Collapsed;
+            Logger.Warn($"could not show the icon for {game.Game.GameId}: {ex.Message}");
+        }
+    }
 
 
     /// <summary>The prefix's <c>user.reg</c>, which is where the game keeps its own settings.</summary>

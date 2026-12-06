@@ -166,6 +166,14 @@ Tray/TrayService.cs
 
 ## 9. 变更日志
 
+### 2026-12-07 · 游戏图标来自启动器 API（功能 3）
+
+- 上游事实：图标不在安装包，也不在仓库里，只由启动器 API 的 `display.icon.url` 提供；`GameInfo : GameId`，`GameBiz` 是 `GameBiz` 类型不是字符串，图标在 `Display.Icon`。
+- 新增 `src/Starward.Linux/Games/GameIconService.cs`：`PathFor(biz)` → `<data>/icons/<biz>.png`；`Cached(biz)`；`GetAsync(GameInfo)` 按 md5 旁车判新旧（API 多数图标不带 md5 → 回退用写入字节的 md5 作旁车）、临时文件 + `File.Move(overwrite)`、`HttpRequestException/TaskCanceledException/IOException` 只 WARN 返回旧值；`RefreshAllAsync(client)` 遍历 `GetGameInfoAsync()`；`HashAsync(path)`。
+- 真机（`STARWARD_LIVE=1`）：五个游戏各下到 96×96 PNG（hk4e_cn 17,141 B / bh3_cn / hkrpg_cn / nap_cn / hyg_cn），`SKBitmap.Decode` 正常。
+- 启动器详情区：`Border`(48×48 圆角) 包 `Image`，`ShowGameIconAsync(game)` 先取缓存、没有就现拉一次，并且**下载回来时再校验一次选中项仍是该游戏**；成功记 `INF showed the icon for <biz> (N bytes)`。截图 `docs/linux-port/launcher-icon.png`。
+- 踩坑：Uno 的 `Image` 没有 `CornerRadius`（UXAML0001）→ 套 `Border`；`BitmapImage` 在 `Microsoft.UI.Xaml.Media.Imaging`，喂流用 `File.OpenRead(...).AsRandomAccessStream()`；测试里手写的一像素 PNG base64 解不出来（`SKBitmap.Decode` 返回 null）→ 改成用 SkiaSharp 现编码 2×2 PNG。
+
 ### 2026-12-07 · 虚拟手柄验证设备发现与事件解码（功能 12）
 
 - 新增 `tools/virtual-gamepad.py`（`uv run --with evdev`，`UInput` 注册 `Starward Virtual Pad`，含 BTN_SOUTH/EAST/WEST/NORTH/TL/TR/SELECT/START 与 ABS_X/Y，注册 2 s 后按一次 BTN_SOUTH 再松开）。

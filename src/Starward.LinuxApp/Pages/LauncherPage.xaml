@@ -42,7 +42,15 @@
             <StackPanel x:Name="DetailPanel" Spacing="12">
                 <Rectangle Height="1" Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
 
-                <TextBlock x:Name="GameTitle" FontSize="18" />
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <Border CornerRadius="10" Width="48" Height="48" Visibility="Collapsed" x:Name="GameIconBorder">
+                        <Image x:Name="GameIconImage" Stretch="UniformToFill" />
+                    </Border>
+                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                        <TextBlock x:Name="GameTitle" FontSize="18" />
+                        <TextBlock x:Name="GameIconHint" Opacity="0.55" FontSize="11" Visibility="Collapsed" />
+                    </StackPanel>
+                </StackPanel>
                 <TextBlock x:Name="GamePathText" Opacity="0.7" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
 
                 <StackPanel Orientation="Horizontal" Spacing="8">
