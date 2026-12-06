@@ -1,6 +1,9 @@
 using System;
+using System.IO;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
+using Starward.Linux;
+using Starward.Linux.Data;
 using Starward.Linux.Tray;
 
 namespace Starward.LinuxApp;
@@ -13,10 +16,48 @@ public partial class App : Application
 
     private TrayService? _tray;
 
+    /// <summary>XDG paths resolved once; every page shares this instance.</summary>
+    public static LinuxPathService Paths { get; } = new();
+
     public App()
     {
         Current = this;
         InitializeComponent();
+        InitializeStorage();
+    }
+
+    /// <summary>
+    /// Create the data directories, start file logging and open the database.
+    /// </summary>
+    /// <remarks>
+    /// Failing here must not stop the window from opening: a read-only or full disk still lets the
+    /// user see what went wrong, and the pages that need the database degrade to empty state.
+    /// </remarks>
+    private static void InitializeStorage()
+    {
+        try
+        {
+            Directory.CreateDirectory(Paths.DataDirectory);
+            Directory.CreateDirectory(Paths.CacheDirectory);
+            Directory.CreateDirectory(Paths.ConfigDirectory);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"[starward] cannot create data directories: {ex.Message}");
+        }
+
+        Logger.Initialize(Paths.LogDirectory);
+        Logger.Info($"starward starting, data={Paths.DataDirectory}");
+
+        try
+        {
+            StarwardDatabase.SetDatabase(Paths.DataDirectory);
+            Logger.Info($"database ready: {StarwardDatabase.DatabasePath} (schema v{StarwardDatabase.SchemaVersion})");
+        }
+        catch (Exception ex)
+        {
+            Logger.Error(ex, "database unavailable");
+        }
     }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
