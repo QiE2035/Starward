@@ -18,7 +18,7 @@ namespace Starward.LinuxApp.Pages;
 /// Launcher page: pick an installed game, check its region, start it through a Proton runtime.
 /// Global runtime defaults live on the environment page; this page only overrides per game.
 /// </summary>
-public sealed partial class LauncherPage : Page
+public sealed partial class LauncherPage : PageBase
 {
     private readonly LinuxPathService _paths = new();
     private readonly RuntimeCatalog _catalog;
