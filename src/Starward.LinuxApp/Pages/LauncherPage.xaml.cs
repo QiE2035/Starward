@@ -5,9 +5,11 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Starward.Core;
 using Starward.Linux;
 using Starward.Linux.Games;
 using Starward.Linux.Process;
+using Starward.Linux.PlayTime;
 using Starward.Linux.Runtime;
 
 namespace Starward.LinuxApp.Pages;
@@ -291,9 +293,40 @@ public sealed partial class LauncherPage : Page
             return "proton 已拉起，但 90 秒内没看到游戏进程。日志在 " + Path.Combine(prefixRoot, "logs");
         }
 
+        _ = TrackPlaySessionAsync(new GameBiz(game.Game.GameId), plan.WinePrefix, DateTimeOffset.Now);
+
         var spawned = StartExtraPrograms(ExtraProgramTiming.AfterGameStart, plan);
         return $"{game.Game.DisplayName} 已启动。prefix：{plan.WinePrefix}，日志：{Path.Combine(prefixRoot, "logs")}"
             + (spawned.Count == 0 ? "" : $"，附加程序：{string.Join("、", spawned)}");
+    }
+
+    /// <summary>
+    /// Wait for the game to exit and save the session.
+    /// </summary>
+    /// <remarks>
+    /// The session length comes from the process watch, not from the launcher's own process: proton
+    /// hands off and exits, so the launcher has nothing to wait on. Recording happens after the
+    /// prefix goes quiet, which also covers the case where the game restarts itself once.
+    /// </remarks>
+    private static async Task TrackPlaySessionAsync(GameBiz biz, string winePrefix, DateTimeOffset startedAt)
+    {
+        try
+        {
+            var watcher = new ProcessWatcher(pollInterval: TimeSpan.FromSeconds(2));
+            bool quiet = await watcher.WaitForQuietAsync(winePrefix, TimeSpan.FromSeconds(120));
+            if (!quiet)
+            {
+                Logger.Warn($"play time not recorded for {biz.Value}: prefix never went quiet");
+                return;
+            }
+
+            new PlayTimeService().Record(biz, 0, startedAt, DateTimeOffset.Now);
+        }
+        catch (Exception ex)
+        {
+            // Time tracking must never surface as a launch failure.
+            Logger.Error(ex, "play time recording failed");
+        }
     }
 
     private List<string> StartExtraPrograms(ExtraProgramTiming timing, ProtonLaunchPlan plan)
