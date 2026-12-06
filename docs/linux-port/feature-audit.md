@@ -42,7 +42,7 @@
 | 15 | PlayTime | 14 | Windows.UI.Color(5) | `Color` 改名 | 时长统计与图表正常 | S |
 | 16 | RPC | 3 | — | 直接可用（Unix socket） | 单实例与进程间通信正常 | S ✅ |
 | 17 | Screenshot | 23 | CanvasBitmap(31)、CanvasDevice(14)、Vanara(7)、DispatcherQueue(5) | 采集走 portal `Screenshot`；处理走 SkiaSharp | 能截、能看、能批转 | L |
-| 18 | SelfQuery | 4 | — | 直接可用 | 自助查询接口正常 | S |
+| 18 | SelfQuery | 4 | — | **已移植**：复用上游 `Starward.Core.SelfQuery.SelfQueryClient`（纯 HTTP），本层只做入库与统计 | 三游戏读数、同步、收支汇总正常 | S ✅ |
 | 19 | Setting | 25 | Vanara(4)、Canvas(2+2)、Windows.UI.Core | 设置项逐条换；自启换 `~/.config/autostart/*.desktop` | 所有设置项在 Linux 有意义或明确置灰 | M |
 | 20 | Update | 9 | WebView2(26)、ApplicationData | AUR 版本对比 + 提示；WebView 显示更新页 | 提示准确，不误报 | S |
 | 21 | UrlProtocol | 3 | Vanara(1) | 写 `.desktop` + `mimeapps.list`（**不调 `xdg-mime`**） | `hoyoplay://` 能唤起本应用 | S |

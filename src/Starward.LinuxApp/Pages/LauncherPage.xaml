@@ -48,6 +48,7 @@
                 <StackPanel Orientation="Horizontal" Spacing="12">
                     <TextBlock x:Name="ChannelText" VerticalAlignment="Center" />
                     <Button x:Name="SwitchChannelButton" Content="切到 B 服" Click="OnSwitchChannelClick" />
+                    <Button x:Name="SelfQueryButton" Content="自助查询" Click="OnSelfQueryClick" />
                     <ProgressRing x:Name="SwitchProgress" Width="18" Height="18" IsActive="False" />
                 </StackPanel>
                 <TextBlock x:Name="ChannelHint" Opacity="0.6" FontSize="12" TextWrapping="Wrap"

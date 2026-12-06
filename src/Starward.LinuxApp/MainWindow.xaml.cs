@@ -16,6 +16,7 @@ public sealed partial class MainWindow : Window
             "webview" => typeof(WebViewProbePage),
             "media" => typeof(MediaProbePage),
             "environment" => typeof(EnvironmentPage),
+            "selfquery" => typeof(SelfQueryPage),
             "settings" => typeof(SettingsPage),
             _ => typeof(LauncherPage),
         };
@@ -33,6 +34,7 @@ public sealed partial class MainWindow : Window
         {
             "gacha" => typeof(GachaPage),
             "environment" => typeof(EnvironmentPage),
+            "selfquery" => typeof(SelfQueryPage),
             "settings" => typeof(SettingsPage),
             _ => typeof(LauncherPage),
         };

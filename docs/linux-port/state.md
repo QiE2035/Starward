@@ -161,6 +161,10 @@ Tray/TrayService.cs
 ## 9. 变更日志
 
 **2026-12-07**
+- **功能 18 SelfQuery 落地**：`src/Starward.Linux/SelfQuery/SelfQueryService.cs` —— HTTP 半沿用上游 `SelfQueryClient`（`InitializeAsync(url, gameBiz)` 自己签名/重试/解析），本层只管本地半：分页取到不满一页为止、`INSERT OR REPLACE` 幂等入库、`all=true` 按 `yyyy-MM%` 删同月再写（服务器纠正过的记录才能替换旧值）。三游戏各自的 `Get*Uids` / `Get*QueryItemsNumSum` / `Update*QueryItemsAsync`；ZZZ 的 `PurchaseGift` 无金额，报记录条数。
+  - 页面：`src/Starward.LinuxApp/Pages/SelfQueryPage.xaml(.cs)`，**不经过 WebView**——上游把入口藏在设备指纹登录后面，而这个接口只认页面给你的 url，所以直接给输入框。启动器页新增「自助查询」按钮，按当前游戏的 `GameBiz` 导航。`STARWARD_PROBE=selfquery` 可直达（截图 `selfquery-page.png`）。
+  - 单测 225 → **231 绿**（幂等、同月替换、加/减分离、ZZZ 礼包计数、三游戏互不串号）。新增用例必须挂 `[Collection("database")]`，否则与其它库用例并行改同一个 `StarwardDatabase.SetDatabase` 静态路径。
+- **修 `dotnet app.dll` 启动时自重启丢参数**：`WebViewEnvironment.TryRestart` 原先一律 `ProcessPath + 参数`，用 `dotnet Starward.LinuxApp.dll` 启动时 `ProcessPath` 是 muxer，重启会变成 `dotnet` 裸调用（打印 usage 后退出）。现在识别 muxer，把程序集路径作为第一个参数带上；apphost 启动路径不变。
 - **背景合成完成**：`src/Starward.Linux/Imaging/ImageEffects.cs`（`Blur` 降采样后模糊再放大、`CoverFill` 裁切填满、`Tint` 叠加、`TryDecodeFile`），预览 `docs/linux-port/background-blur.png`（1280×720 cover → σ45 降采样 6 → 35% 压暗 + 暗角）。
 - **F28（GameSetting HDR 的新缺口）**：`GenshinHDRLuminanceSettingDialog` 依赖 `Assets/Image/Scene.jxr`、`UI.jxr`（JPEG XR，TIFF 封装 `II BC 01`）。实测 **Skia 解不出来**（`TryDecodeFile` 返回 null，`STARWARD_JXR=…` 门控测试为证）。处置：用官方仓库里的 `extra/jxrlib 1.4.7-1`（`JxrDecApp`）在构建期一次性转成 PNG 随包分发，运行期不需要解码器；该包本机未安装，装不装等指令。
 - Windows 的 `CanvasDevice.DeviceLost` 在 Linux 无对应机制（进程内 Skia 无 GPU 设备丢失概念），背景视频路径不需要设备恢复逻辑。

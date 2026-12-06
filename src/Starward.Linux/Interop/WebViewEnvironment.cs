@@ -115,9 +115,26 @@ public static class WebViewEnvironment
             };
             startInfo.Environment[DmaBufSwitch] = "1";
             startInfo.Environment[ReexecMarker] = "1";
-            foreach (var argument in Environment.GetCommandLineArgs().Skip(1))
+
+            // `dotnet Starward.LinuxApp.dll` has to be restarted the same way. There the process path is
+            // the muxer and the assembly path is the first command line argument, so passing only the
+            // arguments after it restarts dotnet with no application at all.
+            bool hosted = Path.GetFileNameWithoutExtension(executable) is "dotnet";
+            var commandLine = Environment.GetCommandLineArgs();
+            if (hosted)
             {
-                startInfo.ArgumentList.Add(argument);
+                startInfo.ArgumentList.Add(commandLine[0]);
+                foreach (var argument in commandLine.Skip(1))
+                {
+                    startInfo.ArgumentList.Add(argument);
+                }
+            }
+            else
+            {
+                foreach (var argument in commandLine.Skip(1))
+                {
+                    startInfo.ArgumentList.Add(argument);
+                }
             }
 
             System.Diagnostics.Process.Start(startInfo);

@@ -95,6 +95,18 @@ public sealed partial class LauncherPage : PageBase
         }
     }
 
+    private void OnSelfQueryClick(object sender, RoutedEventArgs e)
+    {
+        var game = SelectedGame;
+        if (game is null)
+        {
+            return;
+        }
+
+        Frame.Navigate(typeof(SelfQueryPage), new GameBiz(game.Game.GameId));
+    }
+
+
     private GameInstallation? SelectedGame =>
         GameList.SelectedIndex >= 0 && GameList.SelectedIndex < _games.Count ? _games[GameList.SelectedIndex] : null;
 
