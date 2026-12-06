@@ -85,6 +85,8 @@ dotnet build src/Starward/Starward.csproj -c Debug -f net11.0-desktop
 
 结论：整体转换不能"一次性全绿"，必须像常规 Linux 移植那样先排除未迁移功能（截图捕获、Codec、Overlay、Widget、手柄、Win2D 背景/图表），让外壳与三条主流程先跑起来，再按里程碑恢复。**建议的第一批 `<Page Remove>` / `<Compile Remove>`**：`Features/Codec/**`、`Features/Screenshot`（捕获与转码部分）、`Features/Widget/**`、`Features/GamepadControl/**`、`Features/Overlay/**`、`Features/Background/AppBackground*`、`Studio/`、`Update/UpdateWindow` 以及使用 `CanvasSwapChainPanel` 的页面。
 
+> ⚠️ **边界（2026-12-06 补）**：上述排除只是 **M0 的构建策略**，用于先让外壳编译通过；交付验收按 `AGENTS.md` 的"功能面全量通过"执行，排除项必须逐条恢复，不能当作"先上线"的依据。
+
 ## 第三轮：真实页面在 Uno 下编译（2026-12-03）
 
 新增 `src/Starward.XamlProbe`（Uno.Sdk 7.0.22 / net11.0-desktop / Library），以 `Link` 方式直接编译仓库里的**原始 XAML 与 code-behind**（不复制、不改动上游文件）：

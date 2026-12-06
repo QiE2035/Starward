@@ -18,7 +18,9 @@ second exit=0
 - 开启 `UnoFeatures=WebView`，页面使用 `<WebView2 Source="file:///tmp/wvprobe/index.html" />`。
 - 运行后窗口列表出现 `Uno WebView <id>`，内容确实渲染（WebKitGTK 工作）。
 - 但嵌入尺寸不跟随布局：WebView 的 X11 子窗口保持约 **200×150**，布局区域 640×240 只显示左上角一块（见 `m0-webview.png`）。
-- 结论：WebView 可用于**固定尺寸的独立窗口**（登录/公告），不能依赖它填充布局；`WebResourceRequested` 在 Uno Linux 仍未实现，登录必须走 API 直连或外部浏览器。
+- 结论（2026-12-03 时点）：WebView 可用于**固定尺寸的独立窗口**（登录/公告），不能依赖它填充布局；`WebResourceRequested` 在 Uno Linux 仍未实现，登录必须走 API 直连或外部浏览器。
+
+> **2026-12-06 更新**：功能面审计发现 WebView 在 7 个功能里共 **183 处**引用（`feature-audit.md` §0），因此"固定尺寸可用"这个结论不能接受。该缺陷升级为**全案第一主线**：fork Uno 的 WebKitGTK host 修正子窗口尺寸，见 `plan-dwproton-first.md` 5.5。本文件保留为缺陷的原始记录。
 
 ## MediaPlayerElement / libvlc（已通过）
 
@@ -30,7 +32,7 @@ second exit=0
 ## SNI 托盘（已通过注册与 Activate，菜单待 M1）
 
 - 实现：`src/Starward.Linux/Tray/StatusNotifierItemHost.cs`（低层 `Tmds.DBus.Protocol`，手写 Introspect / Properties.Get/GetAll/Set 与 Activate 等方法）+ `TrayService.cs`（注册 `org.kde.StatusNotifierItem-<pid>-1` 到 `org.kde.StatusNotifierWatcher`）。
-- 高层 `Tmds.DBus 0.21.2` 无法导出 `org.freedesktop.DBus.Properties`（GetAll 报 UnknownMethod），已改用低层协议。
+- 高层 `Tmds.DBus 0.21.2` 无法导出 `org.freedesktop.DBus.Properties`（GetAll 报 UnknownMethod），已改用低层协议 —— **这是临时垫片**，按 `AGENTS.md` 需补上游 issue 或 fork 修 `Tmds.DBus`。
 - 真实 Plasma 会话实测：
   - `RegisteredStatusNotifierItems` 出现 `org.kde.StatusNotifierItem-596597-1/StatusNotifierItem`；
   - `dbus-send … org.kde.StatusNotifierItem.Activate` 返回成功，窗口保持激活。

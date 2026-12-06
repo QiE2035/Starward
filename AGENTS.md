@@ -1,0 +1,95 @@
+# Starward Linux 移植 · 项目约定
+
+本文件是本仓库的技术决策集合，随决策变化即时更新。与全局 `~/.dsh/AGENTS.md`（行为纪律）分工：那边管"我怎么干活"，这边管"这个项目怎么做"。
+
+## 目标与验收
+
+- 把 Starward（WinUI3，MIT）**完整**移植到 Linux，技术栈 Uno 7 + Skia。
+- "完整"的定义：`src/Starward/Features/` 下 **23 个功能目录 + 4 个基类文件**（`PageBase`/`WindowBase`/`ContentDialogBase`/`GameFeatureConfig`）逐项验收通过。不接受"先上线、缺口后补"。
+- M0 阶段为了先让外壳跑起来，允许在构建时排除未迁移功能（`<Page Remove>` / `<Compile Remove>`），但那是**构建策略不是交付策略**：验收以全量恢复后的功能面为准。
+- 平台确实不提供的能力必须写明，并在验收表里标注：**游戏内 Overlay（网页覆盖层）在 Linux 无等价实现**，gamescope/MangoHud 只是帧率叠加，不等于它；**HDR 直通**由合成器决定。这两项列为"功能缺失 + 替代手段"，不冒充等价。
+- 星布谷地 `hyg_cn`（`GameId.cs:110`，`ERYDdvf0w8`）能识别，但列为**未验收**，不与原神/绝区零同级承诺。
+- 上游生态优先于本地私货：`Starward.Core` / `GameInstall` / `Language` 原样引用，不为移植改它们的语义。
+
+## 运行时口径
+
+- **dwproton 第一优先，且是唯一必须保证跑通的运行时**。系统 wine、umu-run、自定义 runner 一律保留为兜底路径，不删、不降级实现。
+- **umu 不否定**：`umu-run` 保留在可执行白名单里，与其它兜底 runner 同等对待，不单独加"不优先"标记。
+- dwproton 路径下 Proton 负责：前缀创建、DXVK/VKD3D 落盘、盘符（`z:`→`/`）、`steam.exe` 启动者。我们只负责：构造 env、拉进程、进程观测、注册表/账号、HUD 透传。
+- **HUD 不是 Proton 能力**：`MANGOHUD` / `MANGOHUD_CONFIG` 由我们透传给宿主 MangoHud 的 Vulkan 隐式层，默认关闭。
+- **退出码不可依赖**：`proton run` 异步、退出码恒 0、不回传子进程 stdout。一切按进程观测判定（进程出现、消失、窗口、日志），不按返回码。
+- protonfixes 只在不满足执行条件时打印 WARN、对前缀零副作用；需要 fix 时通过 `UMU_ID` 显式启用，默认关。
+
+## prefix 模型
+
+- **隔离单元 = 一个游戏**，不是"游戏 × 区服"。区服由游戏自身配置决定，共用客户端与 prefix：**切服的核心就是改 `config.ini` 的 `channel`（官服 1 / B 服 14）一个值**，`cps`/`sub_channel` 等属可选、不承担切服语义。官服转 B 服需补渠道 SDK（走 Starward 已有的 B 服客户端能力）；B 服转官服无需清理。切服不改 prefix、不重装客户端。
+- 切服的文件改动**只做定点替换**，不经过 `GameConfigIni`/`Configuration.Ini` 往返重写（会丢空值键如 `downloading_mode=`、会重排键序；`SetGameConfigIniAsync` 属于安装收尾路径）。
+- 与 Starward 原有模型分工：`LauncherConfig.Channel/SubChannel` 是"装哪个渠道包"的静态标识，`Region` 只分国服/国际服；运行期改 `channel` 是新增能力，与"安装 B 服客户端"（`hk4e_bilibili` → `T2S0Gz4Dr2`）是两条不同路线，UI 上必须分开表述。
+- 命名 `<gameId>`（如 `hk4e_cn`），允许一个游戏建多个命名实例（profile）用于不同组件组合。
+- **启动前必须检测同 prefix 是否已有进程组**。同 prefix 已有游戏在跑时，反作弊可能不放行后续启动；此时提示用户或等待，不做静默并发启动。
+- 账号快照跟着 prefix 的 `user.reg` 走（`MIHOYOSDK_ADL_PROD_CN_*`、`App_LastUserID_*` 等），整段快照、不逐字段推断。
+
+## 技术取舍
+
+### 契约优先（不是简单的"API 优先于 CLI"）
+
+判据不是 API 还是 CLI，而是**谁为这个接口的兼容性作承诺**：
+
+1. 有规范或契约 → 用 API，禁止 spawn：
+   D-Bus（portal / Notifications / StatusNotifierItem）、HTTP API（米哈游、AUR RPC）、freedesktop 规范文件（`.desktop`、`mimeapps.list`）、SQLite、System.Text.Json。
+2. 无契约、只能读私有实现细节 → 用有稳定输出的 CLI，或"直读 + CLI 校验"双路径：
+   例：`pacman` 的内部库布局是私有格式，优先 `pacman -Q`；wine 注册表格式二十年稳定且我们已实测字节级无损，可直读，但关键写入后用 `wine reg query` 回验。
+3. **热路径禁止 spawn**：每帧、每秒级循环里调用外部进程，是这条规则真正要禁止的东西。系统信息走事件/缓存/API。
+
+### fork 即用，PR 顺带
+
+- 上游缺什么，直接 fork 改，本地配置立刻用起来；不提"等上游合并后再做"的路径。
+- 提交 PR 是顺带的礼貌，不是前置条件。
+- 每处 fork / patch 必须记进 patch 台账：改了什么、为什么、如何跟随上游更新。
+- 本地 shim 只允许作为"上游合并前的临时垫片"，且必须挂上游 issue 编号。
+- 已存在的 shim 需要补账：`src/Starward.Linux/Tray/StatusNotifierItemHost.cs` 用低层 `Tmds.DBus.Protocol` 手写 `Properties.GetAll`（高层 0.21.2 报 `UnknownMethod`），要么 fork 修 `Tmds.DBus`，要么挂 issue 并标注"临时垫片"。
+
+### 主线优先级
+
+1. **WebView 修复**（fork Uno 的 WebKitGTK host）：7 个功能、183 处引用卡在这一个缺陷上，排在所有页面迁移之前。
+2. **Skia 重写**：Codec / Widget / Screenshot / Background，约 200 处 `Canvas*` 引用。
+3. **运行时层**：dwproton 第一优先路径 + 兜底 runner。
+
+### 依赖优先于手搓
+
+能用成熟依赖就不要自己写。已知替换关系：
+
+| Windows 依赖 | Linux 方案 |
+|---|---|
+| `Microsoft.Graphics.Win2D` / `Starward.Win2D` / `ComputeSharp.D2D1` | SkiaSharp（Uno 已带）自绘 + 少量 `RuntimeEffect`/`ColorFilter` |
+| `Starward.Codec`（`net10.0-windows7.0`） | 重写，走 SkiaSharp |
+| `Starward.GameInput`（封 Windows GameInput） | `Silk.NET.SDL` |
+| `Vanara.PInvoke.*` | libc / XDG / portal |
+| `H.NotifyIcon.WinUI` | 自建 StatusNotifierItem（已实现，Tmds.DBus） |
+| `H.InputSimulator` | `uinput` / `ydotool` |
+| `Starward.SharpSevenZip`（netstandard2.0，需 7z 原生库） | 保留，缺库时回退 `SharpCompress` |
+| `Starward.Assets`（纯 content） | 直接复用 |
+
+## 界面分层
+
+- **全局资源**（Runner 探测与列表、组件源、全局默认值、诊断）→ "运行环境"页，位于左侧导航、设置之上。
+- **每游戏配置**（用哪个 prefix、区服渠道、HUD 开关、附加程序、启动参数、调试 shell）→ 各游戏自己的设置页，与 Starward 原有设计一致。
+- 运行环境页只保留"已安装 prefix 的只读总览 + 维护操作（重建/清理）"，不承载单游戏配置。
+- 详细字段与交互见 `docs/linux-port/ui-spec.md`。
+
+## 附加程序
+
+- **包装层**（`gamescope` / `gamemoderun` / 用户脚本）与**附加程序**是两回事：包装层改的是游戏自身的 argv 外层，附加程序是独立进程。
+- 附加程序 = 可配置列表，两档时机：
+  - `随游戏启动`：**必须在游戏进程出现之后派生**（反作弊校验启动者，抢跑会弄脏链路）。
+  - `手动同环境启动`：继承同一 prefix 环境，用户手动触发（如 BetterGI）。
+
+## 文档
+
+- 方案、实测记录、验收表放 `docs/linux-port/`。
+- **入口是 `docs/linux-port/state.md`**（状态与交接）：当前分支、环境事实、决策编号、实测事实、待验证假设、缺口台账、下一步。新会话先读它。
+- 索引：`state.md`（交接）→ `plan-dwproton-first.md`（运行时方案）、`feature-audit.md`（功能面审计）、`ui-spec.md`（页面规格）、`m0-*.md`（M0 实测）、`*.png`（截图）。
+- 文档与代码不一致时**以代码行为为准**，并立刻修文档。
+- 外部评测/上游版本信息一律标日期，过期的结论要重测而不是引用。
+- 结论必须标证据等级：**本机实测 / 上游源码已读 / 外部转述待验**。外部转述的结论不得写成事实。
+- 每有新事实、新决策、新缺口，**当场写进 `state.md`**，不依赖会话上下文。

@@ -19,7 +19,9 @@
 - 多 View 共享同一设备
 - 像素回读 `GetPixel`，颜色符合预期
 
-结论：Win2D 的位图/D2D 绘图子集在 Skia 上可用；**滤镜与效果**（`CanvasEffect`、`BlendEffect`、`GaussianBlurEffect`、`Matrix5x4`、`CanvasSpriteBatch`、`CanvasVirtualBitmap`、`CanvasSwapChain`、`CanvasImageBrush`、`CanvasRenderTarget.CreateDrawingSession` + effect graph）不在本包覆盖范围，需要单独替换（Starward 的 Codec/背景模糊属于此列）。
+结论：Win2D 的位图/D2D 绘图子集在 Skia 上可用；**滤镜与效果**（`CanvasEffect`、`BlendEffect`、`GaussianBlurEffect`、`Matrix5x4`、`CanvasSpriteBatch`、`CanvasVirtualBitmap`、`CanvasSwapChain`、`CanvasImageBrush`、effect graph 形式的 `CreateDrawingSession` 用法）不在本包覆盖范围，需要单独替换（Starward 的 Codec/背景模糊属于此列）。
+
+> 措辞澄清（2026-12-06）：覆盖清单里的 `CanvasRenderTarget` + `CreateDrawingSession()` 指**普通绘制会话**可用；"不在覆盖"的是把 `CanvasRenderTarget` 当作 **effect graph 节点**的用法。两者不矛盾，原表述容易误读。
 
 ## 媒体
 
