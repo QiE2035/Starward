@@ -47,7 +47,7 @@ public partial class App : Application
         }
 
         Logger.Initialize(Paths.LogDirectory);
-        Logger.Info($"starward starting, data={Paths.DataDirectory}");
+        Logger.Info($"starward starting, version={typeof(App).Assembly.GetName().Version}, data={Paths.DataDirectory}");
 
         try
         {

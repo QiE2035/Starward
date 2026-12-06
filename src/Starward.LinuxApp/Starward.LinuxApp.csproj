@@ -9,6 +9,15 @@
 		<AssemblyName>Starward.LinuxApp</AssemblyName>
 		<Nullable>enable</Nullable>
 		<LangVersion>preview</LangVersion>
+		<!-- Upstream takes its version from CI arguments; the Linux build has no such channel yet, so it
+		     carries its own, and the revision suffix is dropped because a local build has no tag to name. -->
+		<Version>0.1.0</Version>
+		<IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+		<!-- Uno.Sdk turns all three generators off (it injects versions when packaging); without them the
+		     settings page has nothing to show and falls back to "dev". -->
+		<GenerateAssemblyVersionAttribute>true</GenerateAssemblyVersionAttribute>
+		<GenerateAssemblyFileVersionAttribute>true</GenerateAssemblyFileVersionAttribute>
+		<GenerateAssemblyInformationalVersionAttribute>true</GenerateAssemblyInformationalVersionAttribute>
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 		<UnoFeatures>Skia;Toolkit;WebView;MediaPlayerElement</UnoFeatures>
 		<ApplicationManifest>app.manifest</ApplicationManifest>
