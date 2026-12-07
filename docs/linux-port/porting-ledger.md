@@ -92,24 +92,34 @@
 做法：`src/Starward.LinuxApp/UpstreamSpike.props` 把 `src/Starward/**` 的 274 个 `.cs` 与 88 个 `.xaml` 以 `Compile`/`Page` 链接进 Uno head，默认关闭，用
 `dotnet build src/Starward.LinuxApp/Starward.LinuxApp.csproj -p:EnableUpstreamSpike=true` 复现。
 
-第一版结果：**846 行错误 / 423 个去重错误**；补上 Win2D 兼容层后降到 **636 行 / 326 个去重**（2026-12-08 第二轮），按类型归并如下（行数）：
+三轮之后的进展（每轮都以 `-p:EnableUpstreamSpike=true` 实测）：
 
-| 类别 | 行数 | 说明 |
+| 轮次 | 做了什么 | 行错误 | 去重错误 |
+|---|---|---|---|
+| 1 | 原样链接上游 274 个 `.cs` + 88 个 `.xaml` | 846 | 423 |
+| 2 | 补 Win2D 兼容层（§2.3） | 636 | 326 |
+| 3 | 按上游版本引用 CommunityToolkit 与可移植 TFM 的 Windows 包 | **150** | **71** |
+
+第 3 轮的关键判断：**先怀疑依赖没接对，而不是先怀疑平台不支持**。上游 7 个 CommunityToolkit 包与 `Vanara.PInvoke.*`、`H.InputSimulator`、`ComputeSharp.D2D1`、`MiniExcel`、`System.IO.Hashing` 都带可移植 TFM（`netstandard2.0` / `net8.0` / `net9.0`），直接按上游版本引用即可，错误一次消掉 110 行。`UpstreamSpike.props` 里没有任何替换实现。
+
+剩余 71 个去重错误（行数）：
+
+| 类别 | 行数 | 性质与下一步 |
 |---|---|---|
-| `CanvasBitmap` / `CanvasDrawingSession` / `CanvasDevice` / `CanvasSwapChainPanel` / `CanvasEffectGraph` | 176 + 8 处 XAML | Win2D，按设计改为 SkiaSharp；是最大一块 |
-| `Starward.Codec` 命名空间缺失 | 60 | `Starward.Codec` 是 `net10.0-windows7.0`，需按 R11 重写成 SkiaSharp 版本 |
-| `ComputeSharp` / `ID2D1PixelShader` / `float4` / `float3` / `D2DShaderProfile` | 48 | 像素着色器，随 Win2D 一起走 SkiaSharp `RuntimeEffect` |
-| `User32`（`Vanara.PInvoke`） | 30 | 已定方案：libc / XDG / portal |
-| `ColorPrimaries`（`Microsoft.Graphics.Display`） | 24 | HDR 相关，平台缝隙：Linux 无对应 API，功能降级（R2.2） |
-| `GameInputGamepadButtons` / `VirtualKeyCode`（`H.InputSimulator`） | 30 | 已定方案：Silk.NET.SDL / uinput |
-| XAML：`CommunityToolkit.WinUI.Controls`（`WrapPanel` / `Segmented`）、`CommunityToolkit.WinUI.UIElementExtensions.ClipToBounds`、`Microsoft.Xaml.Interactivity.Interaction` | 50 | 上游 XAML 里的控件与行为库在 Uno 下不可用，需要逐处替换或条件编译 |
-| 其余 `UXAML0001: Processing failed for an unknown reason` / `Invalid identifier character` | 60 | XAML 编译器在中文资源字符与 `x:Bind` 组合上报错，需逐个定位 |
+| `Starward.Codec` 命名空间缺失 | 60 | NuGet 只有 `net10.0-windows7.0`；源码不在主仓（`large-resource` 分支已不存在，独立 repo 也不存在）→ 反编译已发布的包取得同一套 P/Invoke 包装代码，按 Linux 的 `.so` 编译（见 §2.5） |
+| `CanvasEffectGraph` / `CanvasEffect` / `ID2D1PixelShader` / `float4` | 48 | 像素着色器族，随兼容层第二批走 Skia `RuntimeEffect`（§2.3 未覆盖项） |
+| `ColorPrimaries` | 24 | 与 Codec 同源（`Starward.Features.Codec` 自己的类型），Codec 一落地即消失 |
+| `GameInputGamepadButtons` / `GameInputGamepadState` | 24 | `Starward.GameInput` 包是 Windows-only；平台缝隙：上游文件内条件编译，Linux 侧绑 evdev（`src/Starward.Linux/Gamepad`） |
+| XAML `Processing failed for an unknown reason` / `Invalid identifier character` | 44 | XAML 编译器在中文资源键与 `x:Bind` 组合上报错，需逐处定位 |
+| `Microsoft.AspNetCore`（上游内嵌 gRPC 服务端） | 8 | 补包引用即可 |
+| `CanvasSwapChainPanel` | 6 | 兼容层第二批 |
+| 其余零散 | ~20 | 逐个看 |
 
-结论（写进 `status.md` 阻塞表）：
+结论（对应 `status.md` 的阻塞表）：
 
-1. **打样不能只挑一个功能**——`AppConfig.ServiceProvider.cs` 是 DI 组合根，注册全部 23 个功能的服务，只接 `GameSetting` 会连带 39 个错误全是"命名空间不存在"（GameLauncher / Gacha / Database / Helpers …）。
-2. 真正的规模在 **Win2D → SkiaSharp**（约 220 行）与 **XAML 控件替换**（约 110 行），两者都已有既定方案，不是未知风险。
-3. 因此 M2 的顺序调整为：先做 SkiaSharp 绘制层与 `Starward.Codec` 重写（解除最大一块），再全量纳入编译；而不是反过来先纳入再救火。
+1. **打样不能只挑一个功能**：`AppConfig.ServiceProvider.cs` 是 DI 组合根，注册全部 23 个功能的服务，只接 `GameSetting` 会连带几十个“命名空间不存在”。
+2. 真正的未知项只剩 **Codec 的源码获取** 与 **像素着色器换 Skia**；其余都在既定方案内。
+3. M2 顺序：Codec（最大块，且 `ColorPrimaries` 依赖它）→ 着色器 → XAML 报错逐个定位 → 全量纳入后接 `GameSetting` 打样。
 
 ## 2.3 Win2D 兼容层（`src/Starward.LinuxApp/Drawing/`）
 
@@ -127,7 +137,18 @@
 
 两点实测：`DirectXPixelFormat` **不要在兼容层里自己定义**——Uno 自带 `Windows.Graphics.DirectX.DirectXPixelFormat`，重复定义会 `CS0104` 二义；`SKFilterQuality` 在 SkiaSharp 3 已删除，改用 `SKSamplingOptions`。
 
-尚未覆盖（下一批）：`CanvasEffectGraph` 与像素着色器（`HDR10GammaEffect` / `SrgbGammaEffect` / `UhdrGainmapEffect`，20 行错误）、`CanvasSwapChain` + `CanvasSwapChainPanel`（XAML 控件，`GenshinHDRLuminanceSettingDialog` 用）、`Starward.Codec`（60 行，需整包重写）。
+尚未覆盖（下一批）：`CanvasEffectGraph` / `CanvasEffect` / `ID2D1PixelShader` 与像素着色器（`HDR10GammaEffect` / `SrgbGammaEffect` / `UhdrGainmapEffect`，共 48 行）、`CanvasSwapChain` + `CanvasSwapChainPanel`（XAML 控件，`GenshinHDRLuminanceSettingDialog` 用）。
+
+## 2.5 `Starward.Codec` 的 Linux 版（待办）
+
+事实（2026-12-08 本机实测）：
+
+- NuGet 包 `Starward.Codec 0.5.2` **只有 `net10.0-windows7.0` 一个 TFM**，内容是对 libavif 1.3.0 / libjxl 0.11.1 / libultrahdr 1.4.0 / Little-CMS 2.17 / libvpx 1.16.1 的 P/Invoke 包装。
+- nuspec 指向的 `Scighost/Starward` `large-resource` 分支**已不存在**（远端只有 `main`、`l10n/main`、`release-metadata`），也没有独立的 Codec 仓库。
+- 本机已有 `libavif 1.4.2`、`libjxl 0.13`、`lcms2 2.20`，**缺 `libultrahdr`**。
+- `ilspycmd` 反编译该包得到 **161 个 `.cs`**，其中大部分是 P/Invoke 声明与枚举表（`JxlDecoderNativeMethod.cs` 100 KB、`avifNativeMethod.cs` 41 KB）。
+
+路线：把这套反编译出来的包装代码作为 `src/Starward.Linux/Codec` 项目（`net11.0`）编译，`.so` 名字按 Linux 的 `libavif.so` / `libjxl.so` / `lcms2.so` 绑定；`libultrahdr` 缺失时做能力探测降级（上游 `ImageInfo` 已经把 HDR 标记与色彩基色分开处理，亮度曲线缺失只影响 HDR 预览）。这是**代码级移植而不是重写 API**：上游 `Features/Codec/*.cs` 调用点仍然一行不改。
 
 ## 3. 例外表（临时实现）
 

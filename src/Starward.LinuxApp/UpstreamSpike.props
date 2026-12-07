@@ -15,6 +15,29 @@
 	</PropertyGroup>
 
 	<ItemGroup Condition="'$(EnableUpstreamSpike)' == 'true'">
+		<!-- The toolkit packages upstream names; same versions, so the XAML types resolve identically. -->
+		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+		<PackageReference Include="CommunityToolkit.HighPerformance" Version="8.4.2" />
+		<PackageReference Include="CommunityToolkit.WinUI.Animations" Version="8.2.251219" />
+		<PackageReference Include="CommunityToolkit.WinUI.Behaviors" Version="8.2.251219" />
+		<PackageReference Include="CommunityToolkit.WinUI.Controls.Primitives" Version="8.2.251219" />
+		<PackageReference Include="CommunityToolkit.WinUI.Controls.Segmented" Version="8.2.251219" />
+		<PackageReference Include="CommunityToolkit.WinUI.Helpers" Version="8.2.251219" />
+		<!-- Windows-targeted P/Invoke and shader packages: their portable TFMs exist, so compile
+		     against them and let the runtime seam decide behaviour on Linux. -->
+		<PackageReference Include="Vanara.PInvoke.User32" Version="5.0.8" />
+		<PackageReference Include="H.InputSimulator" Version="1.5.0" />
+		<PackageReference Include="ComputeSharp.D2D1" Version="3.2.0" />
+		<PackageReference Include="MiniExcel" Version="2.0.1" />
+		<PackageReference Include="System.IO.Hashing" Version="11.0.0" />
+		<PackageReference Include="Vanara.PInvoke.DwmApi" Version="5.0.8" />
+		<PackageReference Include="Vanara.PInvoke.DXGI" Version="5.0.8" />
+		<PackageReference Include="Vanara.PInvoke.Ole" Version="5.0.8" />
+		<PackageReference Include="Vanara.PInvoke.SetupAPI" Version="5.0.8" />
+		<PackageReference Include="Vanara.PInvoke.Shell32" Version="5.0.8" />
+	</ItemGroup>
+
+	<ItemGroup Condition="'$(EnableUpstreamSpike)' == 'true'">
 		<Compile Include="$(MSBuildThisFileDirectory)..\Starward\**\*.cs"
 		         Exclude="$(MSBuildThisFileDirectory)..\Starward\obj\**;$(MSBuildThisFileDirectory)..\Starward\bin\**"
 		         Link="Upstream\%(RecursiveDir)%(Filename)%(Extension)" />
