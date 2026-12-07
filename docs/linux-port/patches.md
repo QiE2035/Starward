@@ -29,6 +29,7 @@
 | P6 | Uno（Windows.Graphics.Capture） | **平台级 API 形状绑定 D3D，不是可填的实现缺口**。证据：`src/Uno.WinRT/Generated/3.0.0.0/Windows.Graphics.Capture/Direct3D11CaptureFrame.cs:27` 的 `Surface` 返回 `Windows.Graphics.DirectX.Direct3D11.IDirect3DSurface`（D3D11 纹理面，Uno 无 D3D 层），`:31` 抛 `ApiInformation.CreateNotImplementedException`；`GraphicsCapturePicker.cs` 25 行全桩；`GraphicsCaptureItem` 的 `TryCreateFromWindowId(WindowId)` 语义即 HWND | 不收编：填它等于发明一个假的 `IDirect3DSurface` | **结案（平台差异）**。应用侧 `src/Starward.Linux/Capture/ScreenshotPortal.cs` 走 `org.freedesktop.portal.Screenshot` 是契约层的正确等价物，功能 17 验收 ✅ |
 | P9 | Uno.UI + Uno.UI.WebView.X11 7.0.65 | WebView2 的消息面在 Uno 上全是桩：`AddScriptToExecuteOnDocumentCreatedAsync`、`RemoveScriptToExecuteOnDocumentCreated`、`PostWebMessageAsJson`、`PostWebMessageAsString` 都 `throw`（`src/Uno.UI/Generated/3.0.0.0/Microsoft.Web.WebView2.Core/CoreWebView2.cs`），provider 只注册了 WebKit 的脚本消息处理器 `unoWebView`，**没有 `window.chrome.webview`**，于是照 Edge 写的页面（米哈游登录 bundle）一个消息也发不出来 | Uno 源：新增 `src/Uno.UI/UI/Xaml/Controls/WebView/Native/ISupportsWebMessageApi.cs`（能力接口，避免改 `INativeWebView` 打破 Android/Wasm 实现）+ `CoreWebView2` 手写四个成员并删生成桩；provider 新增 `src/AddIns/Uno.UI.WebView.X11/X11NativeWebView.WebMessageApi.cs` —— 文档起始注入 `chrome.webview` shim（`postMessage` → `webkit.messageHandlers.unoWebView`，`addEventListener('message')` ← `__dispatch`），`PostWebMessage` 反过来调用 `__dispatch` | 已接入（真机回环：页面 `postMessage` 到宿主、宿主 `PostWebMessageAsJson` 回页面，截图 `screenshots/webview-message.png`；登录 bundle 自己用上 `HYPClient`/`CefViewQuery` 并渲出深色登录框，`screenshots/hyp-login-host.png`） |
 | P10 | Uno.UI + Uno.UI.WebView.X11 7.0.65 | `CoreWebView2.WebResourceResponseReceived` 在 Uno 上整个缺失（生成代码只有空壳，provider 无从上报），而米哈游登录要读页面 `POST /account/login` 的响应体才能拿 stoken | Uno 源：新增 `ISupportsWebResourceResponseReceived.cs`（`WebResourceResponseInfo` record + 能力接口）与 `CoreWebView2WebResourceResponseReceived.cs`（视图带 `StatusCode`/`ReasonPhrase`/`Headers`/`GetContentAsync`，args 的 `Request` 用观察到的 URI/Method）；`CoreWebView2` 手写事件，首个订阅者打开捕获。provider 新增 `X11NativeWebView.WebResourceResponseCapture.cs`：WebKitGTK 拿不到响应体（`WebKitWebResource` 只给 URI/头，data 信号无托管封装），改为在文档起始注入脚本包装页面自己的 `fetch` 与 `XMLHttpRequest`，把 status/headers/body（base64，上限 512KB）经 `unoWebView` 消息通道回传，命中 `__uno_response` 的消息不再转发给应用的 `WebMessageReceived` | 已接入（真机回环页 fetch + XHR 两条都上报 200 与 25 字节体；HYP 登录页运行时也能上报，被页面取消的请求 status=0 一律丢弃） |
+| P12 | x:Bind 实参里的字面量原样写进生成代码，字符串里的 `\` 变成非法转义（`DailyNoteButton.xaml:483` 的 `HH\:mm`） | Uno（`XBindExpressionParser.EscapeLiteral`） | 已接入 | fork `df3e7962`；补丁 `uno-patches/xbind-literal-escaping.patch`；投放方式见下 |
 | P8 | Uno（Launcher） | `LaunchFolderAsync`（两个重载）在生成代码里无条件 throw（`src/Uno.WinRT/Generated/3.0.0.0/Windows.System/Launcher.cs:104-113`），只有 `LaunchUriAsync` 有 Skia 实现 | 不阻塞：`LaunchUriAsync(new Uri(path))` 走 `file://`，xdg-open 交默认文件管理器，行为等价 | 待裁决 |
 | P7 | Tmds.DBus | **不是垫片，账记错了**。`src/Starward.Linux/Starward.Linux.csproj:20` 引用的是 `Tmds.DBus.Protocol 0.95.2` —— 同项目当前 API（nuspec："Modern, low-level, high-performance D-Bus library for .NET that is NativeAOT compatible"），它本来就要求实现 `IPathMethodHandler` 自己写编解码；`Tmds.DBus 0.21.2` 是旧的 codegen 包（`RegisterObjectAsync` + 生成的导出对象），也是当初 `Properties.GetAll` 报 `UnknownMethod` 的那条路 | 无需 fork；`status-notifier` 那份手写实现就是该库的正常用法 | **结案（非垫片）**，`m0-desktop.md` 的旧表述一并更正 |
 
@@ -51,6 +52,19 @@
 | P12 | 回环供给页面后，页面里的绝对地址 API 变跨源，axios 报 `Network Error` | `src/AddIns/Uno.UI.WebView.X11/X11NativeWebView.WebResourceRequested.cs`（`ApplyCors`、`OPTIONS` 直接 204、转发时改写 `Origin`/`Referer`） | 已接入（fork `afd5327a`，补丁 `docs/linux-port/uno-patches/webview-cors.patch`）；SMS 登录仍报网络异常，见 `status.md` 阻塞 |
 
 | P13 | Uno 把 `Microsoft.Graphics.Canvas.Effects.Matrix5x4` 写成内部类型，应用无法构造 Win2D 色彩矩阵效果 | `src/Uno.UI.Composition/Win2D/Microsoft/Graphics/Canvas/Effects/Matrix5x4.cs`（改为 public，补 20 参数构造函数） | 已接入（fork `5234ceea`，补丁 `docs/linux-port/uno-patches/matrix5x4-public.patch`）；`tools/build-uno-fork.sh` 已同时投放 `Uno.UI.Composition.dll` |
+
+## 生成器补丁的投放方式
+
+XAML 生成器以 analyzer 形式随 `uno.winui` 包发布，源码补丁要落到包目录才会生效：
+
+```bash
+cd ~/projects/github/uno
+dotnet build src/SourceGenerators/Uno.UI.SourceGenerators/Uno.UI.SourceGenerators.csproj -c Release
+cp src/SourceGenerators/Uno.UI.SourceGenerators/bin/Release/netstandard2.0/Uno.UI.SourceGenerators.dll \
+   ~/.nuget/packages/uno.winui/7.0.65/analyzers/dotnet/cs/Uno.UI.SourceGenerators.dll
+```
+
+原件备份为同目录的 `Uno.UI.SourceGenerators.dll.upstream`。改完记得删 `src/Starward.LinuxApp/obj` 再构建，否则生成器缓存不刷新。
 
 ## 变更日志
 
