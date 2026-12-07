@@ -43,7 +43,7 @@
 
 ## 3.1 2026-12-08 实测：全量纳入编译的缺口
 
-`UpstreamSpike.props` 把上游 274 个 `.cs` + 88 个 `.xaml` 链进 Uno head 编译，得到 **846 行错误 / 423 个去重错误**（补上 Win2D 兼容层后 **636 行 / 326 个去重**；按上游版本接回 CommunityToolkit 等可移植包后 **150 行 / 71 个去重**）；明细与分类见 `porting-ledger.md` §2.2。最大两块是 Win2D（约 220 行）与上游 XAML 用的 CommunityToolkit/Interactivity 控件（约 110 行）。
+`UpstreamSpike.props` 把上游 274 个 `.cs` + 88 个 `.xaml` 链进 Uno head 编译，得到 **846 行错误 / 423 个去重错误**（补上 Win2D 兼容层后 **636 行 / 326 个去重**；按上游版本接回 CommunityToolkit 等可移植包后 **150 行 / 71 个去重**，接上 Linux 版 Codec 后 **99 行**）；明细与分类见 `porting-ledger.md` §2.2。最大两块是 Win2D（约 220 行）与上游 XAML 用的 CommunityToolkit/Interactivity 控件（约 110 行）。
 
 由此调整 M2 顺序：**先补 SkiaSharp 绘制层与 `Starward.Codec`，再全量纳入编译**。原计划的「单功能打样」在实测里不成立——`AppConfig.ServiceProvider.cs` 是组合根，注册全部 23 个功能，单独接一个页面会连带 39 个「命名空间不存在」错误。
 

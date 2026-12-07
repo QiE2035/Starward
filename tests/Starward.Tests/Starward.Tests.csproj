@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Starward.Linux\Starward.Linux.csproj" />
+    <ProjectReference Include="..\..\src\Starward.Linux.Codec\Starward.Linux.Codec.csproj" />
   </ItemGroup>
 
 </Project>

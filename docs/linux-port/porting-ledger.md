@@ -99,6 +99,7 @@
 | 1 | 原样链接上游 274 个 `.cs` + 88 个 `.xaml` | 846 | 423 |
 | 2 | 补 Win2D 兼容层（§2.3） | 636 | 326 |
 | 3 | 按上游版本引用 CommunityToolkit 与可移植 TFM 的 Windows 包 | **150** | **71** |
+| 4 | 落地 Linux 版 `Starward.Codec`（§2.5）并接进编译 | **99** | — |
 
 第 3 轮的关键判断：**先怀疑依赖没接对，而不是先怀疑平台不支持**。上游 7 个 CommunityToolkit 包与 `Vanara.PInvoke.*`、`H.InputSimulator`、`ComputeSharp.D2D1`、`MiniExcel`、`System.IO.Hashing` 都带可移植 TFM（`netstandard2.0` / `net8.0` / `net9.0`），直接按上游版本引用即可，错误一次消掉 110 行。`UpstreamSpike.props` 里没有任何替换实现。
 
@@ -106,9 +107,9 @@
 
 | 类别 | 行数 | 性质与下一步 |
 |---|---|---|
-| `Starward.Codec` 命名空间缺失 | 60 | NuGet 只有 `net10.0-windows7.0`；源码不在主仓（`large-resource` 分支已不存在，独立 repo 也不存在）→ 反编译已发布的包取得同一套 P/Invoke 包装代码，按 Linux 的 `.so` 编译（见 §2.5） |
-| `CanvasEffectGraph` / `CanvasEffect` / `ID2D1PixelShader` / `float4` | 48 | 像素着色器族，随兼容层第二批走 Skia `RuntimeEffect`（§2.3 未覆盖项） |
-| `ColorPrimaries` | 24 | 与 Codec 同源（`Starward.Features.Codec` 自己的类型），Codec 一落地即消失 |
+| （已解决）`Starward.Codec` 命名空间缺失 | 0 | 已由 §2.5 的 Linux 版接管 |
+| `CanvasEffectGraph` / `CanvasEffect` / `ID2D1PixelShader` / `float4` / `Matrix5x4` | ~46 | 像素着色器族，随兼容层第二批走 Skia `RuntimeEffect`（§2.3 未覆盖项） |
+| `ColorPrimaries` | 0 | 与 Codec 同源，Codec 落地后已消失 |
 | `GameInputGamepadButtons` / `GameInputGamepadState` | 24 | `Starward.GameInput` 包是 Windows-only；平台缝隙：上游文件内条件编译，Linux 侧绑 evdev（`src/Starward.Linux/Gamepad`） |
 | XAML `Processing failed for an unknown reason` / `Invalid identifier character` | 44 | XAML 编译器在中文资源键与 `x:Bind` 组合上报错，需逐处定位 |
 | `Microsoft.AspNetCore`（上游内嵌 gRPC 服务端） | 8 | 补包引用即可 |
