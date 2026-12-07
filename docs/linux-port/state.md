@@ -99,7 +99,7 @@ Tray/TrayService.cs
 | F23 | **运行时层端到端已通**：`ProtonLaunchIntegrationTests`（`STARWARD_E2E=1` 门控）用 `ProtonSession.Build` + `ProcessRunner.Start` + `ProcessWatcher.WaitForAsync` 真实拉起 `YuanShen.exe`，首建 prefix 328 MB，冷启动到游戏进程出现约 4–8 秒；session 结束后 prefix 可被完全清空 | `dotnet test --filter ProtonLaunchIntegrationTests`（2026-12-07），全量 57 个单测全绿 |
 | F24 | **`proton waitforexitandrun` 全程常驻**（只有 `proton run` 会提前返回），因此"游戏是否在跑"只能靠 `/proc` 观测；另 Proton 导出的 `WINEPREFIX` **带尾斜杠**（`.../pfx/`），比对前缀必须先 `TrimEnd('/')` | 采样 `/proc/*/environ`（F23 同一轮） |
 | F25 | 新 prefix 里第一个出现的进程是 `wineboot.exe`，不是游戏；"启动成功"必须用谓词匹配 `YuanShen.exe`，否则会把 prefix 初始化误判成游戏已起 | 同上 |
-| F26 | **`WEBKIT_DISABLE_DMABUF_RENDERER` 在进程内设置无效**：`Program.Main` 第一行 `Environment.SetEnvironmentVariable` 返回成功（日志有标记），WebKit 仍建 DMABUF（`Failed to create GBM buffer` 2 条、页面全白）；只有**进程启动时环境里就有**才生效。解法：启动时按 NVIDIA 判定 + `STARWARD_REEXEC` 防环，自重启一次；实测重启后 0 条 GBM 报错、`STARWARD_PROBE=webview` 页面正常渲染（`m0-webview-gate-pass.png`），全量单测 66 绿 | `unset WEBKIT_DISABLE_DMABUF_RENDERER STARWARD_REEXEC; STARWARD_PROBE=webview ./Starward.LinuxApp`（2026-12-07） |
+| F26 | **更正（2026-12-07）**：~~`WEBKIT_DISABLE_DMABUF_RENDERER` 进程内设置无效~~ —— 只有 **`Environment.SetEnvironmentVariable`** 无效（它写的是运行时的环境副本）；改用 `libc setenv`（`WebViewEnvironment.NativeWriter`）在 `Program.Main` 首行写入即可生效，不需要自重启。真机 `env -u WEBKIT_DISABLE_DMABUF_RENDERER -u STARWARD_REEXEC` 下 0 条 GBM 报错、页面正常渲染（`dmabuf-inprocess.png`）；自重启相关代码已删除，`STARWARD_REEXEC` 不再使用 | `env -u WEBKIT_DISABLE_DMABUF_RENDERER -u STARWARD_REEXEC STARWARD_PROBE=webview ./Starward.LinuxApp`（2026-12-07） |
 | F27 | **`MessageWriter` 携带自己的写偏移**：把它当参数传给辅助方法（或塞进 `Action<MessageWriter>` 回调）传的是**副本**，正文写进副本、原 writer 的 `CreateMessage()` 只带表头 → dbus-daemon 收到与签名不符的消息，直接把连接掐掉（客户端看到 `Remote peer disconnected`，服务端连异常都不会抛）。一切 reply 正文必须和 `CreateReplyWriter` 在**同一个作用域**里写完，或改 `ref MessageWriter`（`using` 声明不能取 ref，要用 `using (...)` 块） | `busctl --user call <name> /MenuBar com.canonical.dbusmenu GetLayout iias 0 1 0`（2026-12-07） |
 | F28 | 菜单节点在 `av` 里**必须包一层 variant**：先 `WriteSignature("(ia{sv}av)")` 再写 struct；Tmds 没有 `WriteVariant` 的 struct 重载，漏了这层同样被 daemon 掐连接 | 同上，`GetLayout` 能解出 8 行 |
 | F29 | 托盘菜单真机闭环：应用在真实会话总线上 `registered=True`，`RegisteredStatusNotifierItems` 里出现本进程条目；点「设置」（id 6）窗口从隐藏状态恢复并跳到设置页（`tray-menu-action.png`），点「退出」（id 8）进程结束，无残留 | `busctl --user call org.kde.StatusNotifierItem-<pid>-1 /MenuBar com.canonical.dbusmenu Event isvu 6 clicked s "" 0`（2026-12-07） |
@@ -125,7 +125,7 @@ Tray/TrayService.cs
 
 | 缺口 | 影响 | 处置 | 状态 |
 |---|---|---|---|
-| **Uno Linux WebView 子窗口尺寸** | 原以为卡 7 功能 / 183 处引用 | **F20 实测：7.0.65 已正确跟随布局**，无需 fork 修尺寸；①NVIDIA DMABUF 白屏：`WebViewEnvironment.EnsureRenderer()` 在 `Program.Main` 首行调用，按 `/proc/driver/nvidia/version` 判定，用户未设过时**重启一次**并带上 `WEBKIT_DISABLE_DMABUF_RENDERER=1`（F26 实测进程内设无效）②`WebResourceRequested` 缺实现：改用**本地回环 HTTP 服务**供给虚拟域内容（`https://starward.local/*` → `http://127.0.0.1:<port>/*`），随对应功能（CutsceneResourceWindow、HypLoginWindow）一起落地 | 尺寸：已排除；DMABUF：已生效（闸门通过）；资源拦截：方案已定，待随功能实现 |
+| **Uno Linux WebView 子窗口尺寸** | 原以为卡 7 功能 / 183 处引用 | **F20 实测：7.0.65 已正确跟随布局**，无需 fork 修尺寸；①NVIDIA DMABUF 白屏：`WebViewEnvironment.EnsureRenderer()` 在 `Program.Main` 首行调用，按 `/proc/driver/nvidia/version` 判定，用户未设过时**用 `libc setenv` 就地写入**（F26 更正：托管 setter 无效，libc 有效，无需重启）②`WebResourceRequested` 缺实现：改用**本地回环 HTTP 服务**供给虚拟域内容（`https://starward.local/*` → `http://127.0.0.1:<port>/*`），随对应功能（CutsceneResourceWindow、HypLoginWindow）一起落地 | 尺寸：已排除；DMABUF：已生效（闸门通过）；资源拦截：方案已定，待随功能实现 |
 | Win2D/ComputeSharp 效果（effect graph、滤镜） | 5 功能 / ~200 处 | SkiaSharp 自绘 + `RuntimeEffect` | 未开始（第二主线） |
 | `Tmds.DBus` 高层 `Properties.GetAll` 报 `UnknownMethod` | 托盘 | 现用手写低层 = **shim** | 待补 issue 或 fork |
 | Uno `Image.NineGrid` 未实现（Uno0001） | 9-slice 显示 | 模板中已移除绑定 | 待上游 |
@@ -140,7 +140,7 @@ Tray/TrayService.cs
 
 1. ~~`m0-game-launch`：验证 A1~~ ✅ 已完成（F17），反作弊假设成立，运行时不需 Blob 补丁。
 2. ~~**dwproton runner 实现**：`ProtonLocator` → `ProtonSession` → `ProcessWatcher` → 端到端~~ ✅ 已完成（F23–F25）。
-3. **WebView 收尾**：尺寸缺陷已在 7.0.65 消失（F20），改为①把 `WEBKIT_DISABLE_DMABUF_RENDERER=1` 定为 NVIDIA 默认并实测替代方案 ②确认 `WebResourceRequested` 缺口的替代路径（脚本桥 + API 直连）③重跑 `m0-webview` 闸门并改写 `m0-desktop.md` 的旧结论。
+3. **WebView 收尾**：尺寸缺陷已在 7.0.65 消失（F20），改为①把 `WEBKIT_DISABLE_DMABUF_RENDERER=1` 定为 NVIDIA 默认（已改为进程内 libc setenv，免重启） ②确认 `WebResourceRequested` 缺口的替代路径（脚本桥 + API 直连）③重跑 `m0-webview` 闸门并改写 `m0-desktop.md` 的旧结论。
 4. **Skia 重写**：Codec 最小集先行（缩略图/裁剪），完整版随后。
 
 时间线：`tree-58469d481e2bc3dd`（6 组 24 叶子）。
@@ -362,7 +362,7 @@ Tray/TrayService.cs
 - **Skia 最小集落地**：`src/Starward.Linux/Imaging/Thumbnailer.cs`（缩放/裁剪/尺寸探测）、`ThumbnailCache.cs`（按路径+mtime+大小做键、临时文件写穿、按源失效）。10 个单测覆盖长边缩放、不放大小图、非图片字节、区域裁剪与越界、JPEG 质量、缓存复用与失效；全量 76 绿。
 - **踩到一个 Skia 崩溃**：`SKCodec.Create(Stream)` / `SKBitmap.Decode(Stream)` 走托管流适配器时会读到 `Stream` 末尾之外，进程直接崩（`SKFrontBufferedManagedStream.OnPeek`）。改成读全量字节 → `SKData.CreateCopy` → `SKCodec/SKBitmap`，并把原因写进代码注释。
 
-- **WebView 闸门通过**：`STARWARD_PROBE=webview` 在**不设任何环境变量**的干净环境下渲染正常（`m0-webview-gate-pass.png`），DMABUF 开关由进程自重启生效（F26）。
+- **WebView 闸门通过**：`STARWARD_PROBE=webview` 在**不设任何环境变量**的干净环境下渲染正常（`m0-webview-gate-pass.png`），DMABUF 开关在进程内由 `libc setenv` 生效（F26 更正）。
 - **运行时层端到端通过**（F23）：`ProtonLauncher` 三件套真机拉起原神，`/proc` 归属判定工作正常。定位过程同时确认两个容易踩的坑：`waitforexitandrun` 常驻（F24）、首个进程是 `wineboot` 而非游戏（F25）。
 - 给 `ProcessWatcher` 补 `WaitForAsync`（谓词等待）与 `WaitForQuietAsync`（有界静默等待），端到端用例不再依赖"游戏自己退出"才结束。
 - 修 `WINEPREFIX` 尾斜杠导致的归属漏判（`Normalize` 统一 `TrimEnd('/')`）。
@@ -403,3 +403,5 @@ Tray/TrayService.cs
 - 探针 `STARWARD_PROBE=settings` + `STARWARD_PROBE_AUTOSTART=1|0` 写完即用 shell 读文件核对。
 - 真机（隔离 `XDG_CONFIG_HOME`）：文件内容 `Exec=/home/.../net11.0-desktop/Starward.LinuxApp --minimized`，权限 `-rw-------`。
 - 5 例测试 `AutostartRegistrationTests`。
+
+- **2026-12-07 DMABUF 开关改为进程内生效**：删除自重启整套机制（`ReexecMarker`/`ShouldReexec`/`TryRestart` 及其 argv 修补），`WebViewEnvironment.NativeWriter` 走 `libc setenv`；`WebViewEnvironmentTests` 10 例（含 C 环境读回断言）；真机干净环境 0 条 GBM 报错、WebView 页面正常渲染（`dmabuf-inprocess.png`），全量 399 绿。

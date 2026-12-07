@@ -72,20 +72,31 @@ public sealed class WebViewEnvironmentTests
     }
 
     [Theory]
-    [InlineData(null, true, null, true)]
-    [InlineData("1", true, null, false)]
-    [InlineData(null, false, null, false)]
-    [InlineData(null, true, "1", false)]
-    public void Restarts_only_once_and_only_when_nothing_is_set(string? switchValue, bool nvidia, string? marker, bool expected)
+    [InlineData(null, true, true)]
+    [InlineData("1", true, false)]
+    [InlineData("0", true, false)]
+    [InlineData(null, false, false)]
+    public void Writes_only_when_the_user_left_it_unset_on_nvidia(string? switchValue, bool nvidia, bool expected)
     {
-        var values = new Dictionary<string, string?>
-        {
-            [WebViewEnvironment.DmaBufSwitch] = switchValue,
-            [WebViewEnvironment.ReexecMarker] = marker,
-        };
+        var written = new Dictionary<string, string?>();
 
-        var result = WebViewEnvironment.ShouldReexec(name => values.GetValueOrDefault(name), nvidia);
+        var applied = WebViewEnvironment.ApplyDefaults(
+            nvidiaDetected: () => nvidia,
+            readVariable: _ => switchValue,
+            writeVariable: (name, value) => written[name] = value);
 
-        Assert.Equal(expected, result);
+        Assert.Equal(expected, applied);
+        Assert.Equal(expected ? 1 : 0, written.Count);
+    }
+
+    [Fact]
+    public void The_default_writer_reaches_the_c_environment_that_webkit_reads()
+    {
+        var name = "STARWARD_ENV_PROBE_" + Guid.NewGuid().ToString("N");
+
+        WebViewEnvironment.NativeWriter(name, "1");
+
+        Assert.Equal("1", WebViewEnvironment.NativeReader(name));
+        Assert.Null(WebViewEnvironment.NativeReader(name + "_absent"));
     }
 }
