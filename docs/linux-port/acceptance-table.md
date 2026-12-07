@@ -48,7 +48,7 @@
 | 19 | Setting | 🟡 | `Pages/SettingsPage`（版本与更新/系统集成/数据与日志/启动与记录/首页背景/手柄六个分区）；`Interop/AutostartRegistration.cs` 登录自启（5 例测试，真机隔离 XDG 验证写入 `autostart/com.starward.linux.desktop`） | 设置项未逐条对照上游清单；JSON 配置导入导出未迁 |
 | 20 | Update | ✅ | `Update/AurPackageClient.cs`、`UpdateChecker.cs`（AUR RPC 版本对比 + 提示）、8 例单测 | 自更新本身交给 pacman（用户裁决） |
 | 21 | UrlProtocol | ✅ | UrlScheme 注册写 `.desktop` + `mimeapps.list`（不调 `xdg-mime`） | — |
-| 22 | ViewHost | 🟡 | `Tray/StatusNotifierItemHost.cs`（SNI）、`Tray/DbusMenuHost.cs`（`com.canonical.dbusmenu`：GetLayout/GetProperty/GetGroupProperties/Event/EventGroup/AboutToShow(+Group)/Properties/Introspect）、`SecondaryWindow`（独立窗口内同页同参数，双窗口实测通过，截图 `second-window.png`）；真机 `registered=True`，菜单点击「设置」跳到设置页（`tray-menu-action.png`）、「退出」结束进程；单测 `DbusMenuHostTests`(5) | 窗口内 WebView 内容仍等 WebView 主线 |
+| 22 | ViewHost | ✅ | `Tray/StatusNotifierItemHost.cs`（SNI）、`Tray/DbusMenuHost.cs`（`com.canonical.dbusmenu`：GetLayout/GetProperty/GetGroupProperties/Event/EventGroup/AboutToShow(+Group)/Properties/Introspect）、`SecondaryWindow`（独立窗口内同页同参数，双窗口实测通过，截图 `second-window.png`）；真机 `registered=True`，菜单点击「设置」跳到设置页（`tray-menu-action.png`）、「退出」结束进程；单测 `DbusMenuHostTests`(5) | — | 窗口内 WebView 已实测：`SecondaryWindow.Open(typeof(HypLoginPage))` 的第二窗口里 SDK 页面正常渲染（截图 `second-window-webview.png`，左侧还能看到 MangoHud 叠加，证明 HUD 透传同时生效） |
 | 23 | Widget | ✅ | `Widget/WidgetCardRenderer.cs`（600×608 2x，按游戏布局差异）、预览 `widget-skia.png` / `widget-skia-zzz.png` | zzz 的 survey/active 特色块、`zzz-letter` 水印、真实图标资源 |
 
 ## 汇总

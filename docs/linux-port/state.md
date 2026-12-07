@@ -166,6 +166,12 @@ Tray/TrayService.cs
 
 ## 9. 变更日志
 
+### 2026-12-07 · 第二窗口内的 WebView（功能 22 收口）
+
+- 之前 ViewHost 只验证了"第二个窗口能显示同一页"，窗口里的 WebView 内容一直挂着。这次用 `STARWARD_PROBE=window-webview` 开一个 `SecondaryWindow` 装 `HypLoginPage`：SDK 页面在第二窗口里正常渲染（截图 `second-window-webview.png`），说明 WebView host 不绑主窗口。
+- 截图左上角同时出现 MangoHud 叠加层——宿主的 `MANGOHUD=1` 直接透传到了子进程，HUD 通路因此也顺带被证实。
+- 功能 22 记 ✅。
+
 ### 2026-12-07 · 安装栈直接复用上游并跑通下载阶段（功能 7）
 
 - 推翻旧结论：`Starward.GameInstall` **能在 Linux 上编译**（0 错；csproj 里 `EnableWindowsTargeting` 注释本就写着"Windows API 只做运行时守卫，库必须能在 Linux 构建"）。因此不再重写安装栈，改为 `ProjectReference` 直接托管。
