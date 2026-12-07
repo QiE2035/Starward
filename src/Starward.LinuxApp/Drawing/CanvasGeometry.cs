@@ -43,6 +43,13 @@ public sealed class CanvasGeometry : IDisposable
         return new CanvasGeometry(path);
     }
 
+    /// <summary>Finishes a builder into a geometry; the builder's path is copied.</summary>
+    public static CanvasGeometry CreatePath(CanvasPathBuilder pathBuilder)
+    {
+        ArgumentNullException.ThrowIfNull(pathBuilder);
+        return new CanvasGeometry(new SKPath(pathBuilder.ToSkPath()));
+    }
+
     /// <summary>Seam escape hatch: wraps an existing Skia path so callers can build any shape.</summary>
     public static CanvasGeometry FromSkPath(SKPath path)
     {

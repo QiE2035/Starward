@@ -44,7 +44,7 @@ internal partial class ScRGBToHDR10Effect : CanvasEffect
 
 
 
-    private static Matrix5x4 BT709ToBT2020ColorMatrix = new(
+    private static Matrix5x4 BT709ToBT2020ColorMatrix = Starward.Linux.Drawing.Matrix5x4Factory.Create(
         0.6284037f, 0.0644736f, 0.0164828f, 0f,
         0.3298326f, 0.9171785f, 0.0880559f, 0f,
         0.0433918f, 0.0110605f, 0.8955600f, 0f,
@@ -115,7 +115,7 @@ internal partial class HDR10ToScRGBEffect : CanvasEffect
 
 
 
-    private static Matrix5x4 BT2020ToBT709ColorMatrix = new(
+    private static Matrix5x4 BT2020ToBT709ColorMatrix = Starward.Linux.Drawing.Matrix5x4Factory.Create(
          1.6535364f, -0.1160068f, -0.0190270f, 0f,
         -0.5876440f, 1.1328219f, -0.1005690f, 0f,
         -0.0728597f, -0.0083700f, 1.1187837f, 0f,

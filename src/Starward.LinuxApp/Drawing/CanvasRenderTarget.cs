@@ -42,6 +42,19 @@ public sealed class CanvasRenderTarget : CanvasBitmap
     };
 
     /// <summary>Opens a drawing session that paints straight into this target's pixels.</summary>
+    public CanvasRenderTarget(CanvasDevice device, float width, float height, float dpi)
+        : this(device, width, height, dpi, DirectXPixelFormat.B8G8R8A8UIntNormalized, CanvasAlphaMode.Premultiplied)
+    {
+    }
+
+    /// <summary>Clears to the given colour before handing back the session, as Win2D does.</summary>
+    public CanvasDrawingSession CreateDrawingSession(global::Windows.UI.Color clearColor)
+    {
+        var session = CreateDrawingSession();
+        session.Clear(clearColor);
+        return session;
+    }
+
     public CanvasDrawingSession CreateDrawingSession()
     {
         _surface ??= SKSurface.Create(SkiaBitmap.Info, SkiaBitmap.GetPixels(), SkiaBitmap.RowBytes);

@@ -5,6 +5,8 @@
 // Not responsible for: behaviour. Each enum is interpreted by CanvasBitmap / CanvasDrawingSession.
 // Update when: an upstream file names a member that is missing here (the compiler will say which).
 
+using System;
+
 namespace Microsoft.Graphics.Canvas;
 
 /// <summary>Win2D <c>CanvasAlphaMode</c>.</summary>
@@ -51,4 +53,41 @@ public enum CanvasUnits
 {
     Dips = 0,
     Pixels = 1,
+}
+
+/// <summary>Win2D <c>CanvasTextAntialiasing</c>.</summary>
+public enum CanvasTextAntialiasing
+{
+    Auto = 0,
+    Aliased = 1,
+    Grayscale = 2,
+    ClearType = 3,
+}
+
+/// <summary>Win2D <c>CanvasWordWrapping</c>.</summary>
+public enum CanvasWordWrapping
+{
+    Wrap = 0,
+    NoWrap = 1,
+    EmergencyBreak = 2,
+    WholeWord = 3,
+    Character = 4,
+}
+
+/// <summary>Win2D <c>CanvasLineSpacingMode</c>.</summary>
+public enum CanvasLineSpacingMode
+{
+    Default = 0,
+    FontSize = 1,
+    Proportional = 2,
+}
+
+/// <summary>Win2D <c>CanvasDrawTextOptions</c>; flags.</summary>
+[Flags]
+public enum CanvasDrawTextOptions
+{
+    Default = 0,
+    NoPixelSnapping = 1,
+    Clip = 2,
+    EnableColorFont = 4,
 }

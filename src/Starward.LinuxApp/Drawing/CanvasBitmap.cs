@@ -18,7 +18,7 @@ using Windows.UI;
 namespace Microsoft.Graphics.Canvas;
 
 /// <summary>Win2D <c>CanvasBitmap</c> backed by an <see cref="SKBitmap"/>.</summary>
-public class CanvasBitmap : ICanvasImage, IDisposable
+public class CanvasBitmap : ICanvasImage, global::Windows.Graphics.Effects.IGraphicsEffectSource, IDisposable
 {
     /// <summary>Pixels, in the colour type the Win2D format maps to.</summary>
     protected SKBitmap _bitmap;

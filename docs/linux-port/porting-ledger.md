@@ -166,7 +166,21 @@
 | `Features/Screenshot/*` | 24+24+22+22 | `IDirect3DDevice`/`CanvasDevice` 互转、屏幕抓取的 D3D 面 |
 | `Features/Codec/HDR10GammaEffect.cs` | 24 | `PixelShaderEffect` 的常量缓冲/精度成员 |
 
-合计约 630 行（含生成物重复计数）。这些是**真实的 Win2D/Codec 表面积**，与投影问题无关；Matrix5x4 只是先前把这一层挡住的那一个符号。
+合计约 630 行（含生成物重复计数）。
+
+**2026-12-08 02:59 补完一轮后降到 454 行**。本轮新增/改动（`src/Starward.LinuxApp/Drawing/`）：
+
+| 文件 | 内容 |
+|---|---|
+| `Effects.cs`（新） | `ColorMatrixEffect`、`LinearTransferEffect`、`ShadowEffect`、`WhiteLevelAdjustmentEffect`、`HdrToneMapEffect`、`HistogramEffect` 六个效果 + `HdrToneMapEffectDisplayMode`/`HistogramEffectChannelSelector` 枚举，全部公开、走 Skia 的 `SKColorFilter`/`SKImageFilter` |
+| `CanvasPathBuilder.cs`（新） | `CanvasPathBuilder`（`BeginFigure`/`AddLine`/`AddCubicBezier`/`AddQuadraticBezier`/`AddArc`/`EndFigure`）+ `CanvasFigureLoop`/`CanvasGeometryCombine` |
+| `Matrix5x4Factory.cs`（新） | 打包类型没有 20 参构造，用字段初始化补上；`HDR10GammaEffect`、`ImageViewWindow2` 三处改用工厂 |
+| `CanvasEnums.cs` | 补 `CanvasTextAntialiasing`/`CanvasWordWrapping`/`CanvasLineSpacingMode`/`CanvasDrawTextOptions` |
+| `CanvasTextLayout.cs` | `CanvasTextFormat` 补 `FontStretch`/`FontStyle`/`LineSpacing`/`LineSpacingMode`/`LocaleName`/`Options`/`WordWrappingMode` |
+| `CanvasDrawingSession.cs` | 单参 `DrawImage`、`TextAntialiasing`、`Units` |
+| `CanvasBitmap.cs` / `CanvasCommandList.cs` / `CanvasRenderTarget.cs` | 实现 `IGraphicsEffectSource`；`CreateDrawingSession(Color)`；`CanvasRenderTarget(device, w, h, dpi)` |
+
+**仍剩的簇（按条数）**：`CoreDispatcher` facade 42、`ControlStoryboardAction`/`DependencyObjectCollection` 60、`CanvasBitmap → IGraphicsEffectSource` 36（本轮改了声明，需再确认生成两遍的计数）、`double → uint` 20、`CanvasTextLayout.LineMetrics` 10、`CanvasGradientStop` 10、`IDirect3DDevice` 10、`PickerLocationId` 8。这些是**真实的 Win2D/Codec 表面积**，与投影问题无关；Matrix5x4 只是先前把这一层挡住的那一个符号。
 
 **历史上的唯一编译阻塞（记录）**（spike 剩余 23 个错误全是它，8 处使用点）。四组实测：
 

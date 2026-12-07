@@ -36,6 +36,14 @@ public sealed class CanvasCommandList : ICanvasImage, IDisposable
 
     public Size SizeInPixels => new(Width, Height);
 
+    /// <summary>Clears to the given colour first, as Win2D's command list does.</summary>
+    public CanvasDrawingSession CreateDrawingSession(global::Windows.UI.Color clearColor)
+    {
+        var session = CreateDrawingSession();
+        session.Clear(clearColor);
+        return session;
+    }
+
     public CanvasDrawingSession CreateDrawingSession() => new(_surface.Canvas, _surface);
 
     public SKImage ToSkImage() => _surface.Snapshot();

@@ -41,6 +41,19 @@ public sealed class CanvasDrawingSession : IDisposable
     }
 
     /// <summary>Draws a drawable into <paramref name="destinationRectangle"/> using the whole source.</summary>
+    /// <summary>Draws the image at its own size, at the origin.</summary>
+    public void DrawImage(ICanvasImage image)
+    {
+        var size = image.Size;
+        DrawImage(image, new Rect(0, 0, size.Width, size.Height), new Rect(0, 0, size.Width, size.Height));
+    }
+
+    /// <summary>Win2D <c>CanvasTextAntialiasing</c>; Skia always antialiases glyphs.</summary>
+    public CanvasTextAntialiasing TextAntialiasing { get; set; } = CanvasTextAntialiasing.Auto;
+
+    /// <summary>Win2D <c>CanvasUnits</c>; the Skia backend always works in DIPs.</summary>
+    public CanvasUnits Units { get; set; } = CanvasUnits.Dips;
+
     public void DrawImage(ICanvasImage image, Rect destinationRectangle, Rect sourceRectangle, float opacity = 1f, CanvasImageInterpolation interpolation = CanvasImageInterpolation.Linear)
     {
         ArgumentNullException.ThrowIfNull(image);

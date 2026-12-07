@@ -1564,7 +1564,7 @@ public sealed partial class ImageViewWindow2 : Window
 
     private static Matrix5x4 ToMatrix5x4(Matrix4x4 matrix4x4)
     {
-        return new Matrix5x4(matrix4x4.M11, matrix4x4.M12, matrix4x4.M13, matrix4x4.M14,
+        return Starward.Linux.Drawing.Matrix5x4Factory.Create(matrix4x4.M11, matrix4x4.M12, matrix4x4.M13, matrix4x4.M14,
                              matrix4x4.M21, matrix4x4.M22, matrix4x4.M23, matrix4x4.M24,
                              matrix4x4.M31, matrix4x4.M32, matrix4x4.M33, matrix4x4.M34,
                              matrix4x4.M41, matrix4x4.M42, matrix4x4.M43, matrix4x4.M44,

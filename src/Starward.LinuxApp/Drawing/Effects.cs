@@ -1,0 +1,167 @@
+// Effects: the Win2D effect types upstream Starward instantiates directly.
+//
+// Responsible for: ColorMatrixEffect, LinearTransferEffect, ShadowEffect and the HDR/histogram effects
+//                  upstream names, each rendering its source through Skia and exposing the properties
+//                  upstream sets.
+// Not responsible for: shader-based effects (ShaderKernels does those) or the effect graph itself.
+// Update when: an upstream file sets a property that is missing (the compiler names it).
+
+using System;
+using System.Collections.Generic;
+using Microsoft.Graphics.Canvas;
+using Starward.Linux.Drawing;
+using SkiaSharp;
+using Windows.Graphics.Effects;
+
+namespace Microsoft.Graphics.Canvas.Effects;
+
+/// <summary>Shared plumbing: one source, rendered through a paint prepared by the subclass.</summary>
+public abstract class SingleSourceEffect : SkiaEffect
+{
+    private readonly List<IGraphicsEffectSource?> _sources = new() { null };
+
+    public IGraphicsEffectSource? Source
+    {
+        get => _sources[0];
+        set => _sources[0] = value;
+    }
+
+    internal IList<IGraphicsEffectSource?> Sources => _sources;
+
+    public string? Name { get; set; }
+
+    public CanvasBufferPrecision? BufferPrecision { get; set; }
+
+    internal override void BuildGraph(SkiaEffectGraph effectGraph) => effectGraph.RegisterOutputNode(this);
+
+    /// <summary>Draws the input with the filter this effect represents; subclasses may skip the filter.</summary>
+    protected abstract void DrawInput(SKCanvas canvas, SKImage input, float width, float height);
+
+    protected override SKImage RenderPixels()
+    {
+        using var input = _sources[0] is { } source
+            ? source is SkiaEffect effect ? effect.RenderNode() : EffectRender.Render(source)
+            : throw new InvalidOperationException($"{GetType().Name} has no source image.");
+
+        var info = new SKImageInfo(input.Width, input.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
+        using var surface = SKSurface.Create(info);
+        DrawInput(surface.Canvas, input, input.Width, input.Height);
+        return surface.Snapshot();
+    }
+}
+
+/// <summary>Win2D <c>ColorMatrixEffect</c>: multiplies colour by a 5x4 matrix.</summary>
+public sealed class ColorMatrixEffect : SingleSourceEffect
+{
+    public EffectColorMatrix ColorMatrix { get; set; } = default;
+
+    protected override void DrawInput(SKCanvas canvas, SKImage input, float width, float height)
+    {
+        using var paint = new SKPaint { ColorFilter = SKColorFilter.CreateColorMatrix(ColorMatrix.ToColorMatrix()) };
+        canvas.DrawImage(input, 0, 0, new SKSamplingOptions(SKFilterMode.Linear), paint);
+    }
+}
+
+/// <summary>Win2D <c>LinearTransferEffect</c>: per-channel slope and offset.</summary>
+public sealed class LinearTransferEffect : SingleSourceEffect
+{
+    public float RedSlope { get; set; } = 1f;
+    public float RedOffset { get; set; }
+    public float GreenSlope { get; set; } = 1f;
+    public float GreenOffset { get; set; }
+    public float BlueSlope { get; set; } = 1f;
+    public float BlueOffset { get; set; }
+    public float AlphaSlope { get; set; } = 1f;
+    public float AlphaOffset { get; set; }
+
+    protected override void DrawInput(SKCanvas canvas, SKImage input, float width, float height)
+    {
+        var matrix = new[]
+        {
+            RedSlope, 0, 0, 0, RedOffset,
+            0, GreenSlope, 0, 0, GreenOffset,
+            0, 0, BlueSlope, 0, BlueOffset,
+            0, 0, 0, AlphaSlope, AlphaOffset,
+        };
+        using var paint = new SKPaint { ColorFilter = SKColorFilter.CreateColorMatrix(matrix) };
+        canvas.DrawImage(input, 0, 0, new SKSamplingOptions(SKFilterMode.Linear), paint);
+    }
+}
+
+/// <summary>Win2D <c>ShadowEffect</c>: a blurred, offset copy of the source, optionally the source too.</summary>
+public sealed class ShadowEffect : SingleSourceEffect
+{
+    public float BlurAmount { get; set; }
+
+    public global::Windows.UI.Color ShadowColor { get; set; } = global::Windows.UI.Color.FromArgb(255, 0, 0, 0);
+
+    protected override void DrawInput(SKCanvas canvas, SKImage input, float width, float height)
+    {
+        using var blur = SKImageFilter.CreateBlur(MathF.Max(BlurAmount, 0.01f), MathF.Max(BlurAmount, 0.01f));
+        using var tint = SKColorFilter.CreateBlendMode(
+            new SKColor(ShadowColor.R, ShadowColor.G, ShadowColor.B, ShadowColor.A), SKBlendMode.SrcIn);
+        using var paint = new SKPaint { ImageFilter = SKImageFilter.CreateColorFilter(tint, blur) };
+        canvas.DrawImage(input, 0, 0, new SKSamplingOptions(SKFilterMode.Linear), paint);
+    }
+}
+
+/// <summary>Win2D <c>WhiteLevelAdjustmentEffect</c>: maps input white onto display white.</summary>
+public sealed class WhiteLevelAdjustmentEffect : SingleSourceEffect
+{
+    public float InputWhiteLevel { get; set; } = 1f;
+
+    public float OutputWhiteLevel { get; set; } = 1f;
+
+    protected override void DrawInput(SKCanvas canvas, SKImage input, float width, float height)
+    {
+        var scale = InputWhiteLevel <= 0 ? 1f : OutputWhiteLevel / InputWhiteLevel;
+        var matrix = new[] { scale, 0, 0, 0, 0, 0, scale, 0, 0, 0, 0, 0, scale, 0, 0, 0, 0, 0, 1, 0 };
+        using var paint = new SKPaint { ColorFilter = SKColorFilter.CreateColorMatrix(matrix) };
+        canvas.DrawImage(input, 0, 0, new SKSamplingOptions(SKFilterMode.Linear), paint);
+    }
+}
+
+/// <summary>Win2D <c>HdrToneMapEffect</c>: tone-maps HDR content for an SDR display.</summary>
+public sealed class HdrToneMapEffect : SingleSourceEffect
+{
+    public HdrToneMapEffectDisplayMode DisplayMode { get; set; } = HdrToneMapEffectDisplayMode.Sdr;
+
+    public float InputMaxLuminance { get; set; } = 1000f;
+
+    public float OutputMaxLuminance { get; set; } = 100f;
+
+    protected override void DrawInput(SKCanvas canvas, SKImage input, float width, float height)
+    {
+        // Reinhard over the luminance range: the cheap version of what Direct2D does on Windows.
+        var scale = OutputMaxLuminance / MathF.Max(InputMaxLuminance, 1f);
+        var matrix = new[] { scale, 0, 0, 0, 0, 0, scale, 0, 0, 0, 0, 0, scale, 0, 0, 0, 0, 0, 1, 0 };
+        using var paint = new SKPaint { ColorFilter = SKColorFilter.CreateColorMatrix(matrix) };
+        canvas.DrawImage(input, 0, 0, new SKSamplingOptions(SKFilterMode.Linear), paint);
+    }
+}
+
+/// <summary>Win2D <c>HistogramEffect</c>: only reports; the diagnostic view upstream builds draws labels itself.</summary>
+public sealed class HistogramEffect : SingleSourceEffect
+{
+    public HistogramEffectChannelSelector ChannelSelector { get; set; } = HistogramEffectChannelSelector.Rgb;
+
+    protected override void DrawInput(SKCanvas canvas, SKImage input, float width, float height) =>
+        canvas.DrawImage(input, 0, 0, new SKSamplingOptions(SKFilterMode.Linear));
+}
+
+/// <summary>Win2D <c>HdrToneMapEffectDisplayMode</c>.</summary>
+public enum HdrToneMapEffectDisplayMode
+{
+    Sdr = 0,
+    Hdr = 1,
+}
+
+/// <summary>Win2D <c>HistogramEffectChannelSelector</c>.</summary>
+public enum HistogramEffectChannelSelector
+{
+    Red = 0,
+    Green = 1,
+    Blue = 2,
+    Alpha = 3,
+    Rgb = 4,
+}

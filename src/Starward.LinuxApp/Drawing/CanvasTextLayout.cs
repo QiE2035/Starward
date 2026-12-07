@@ -32,6 +32,26 @@ public sealed class CanvasTextFormat
 
     /// <summary>Trimming is applied by the layout; <c>None</c> keeps every glyph.</summary>
     public CanvasTextTrimming Trimming { get; set; } = CanvasTextTrimming.None;
+
+    /// <summary>Win2D keeps wrapping as an enum; the Skia path only distinguishes wrap versus none.</summary>
+    public CanvasWordWrapping WordWrappingMode
+    {
+        get => WordWrapping ? CanvasWordWrapping.Wrap : CanvasWordWrapping.NoWrap;
+        set => WordWrapping = value != CanvasWordWrapping.NoWrap;
+    }
+
+    public int FontStretch { get; set; } = 5;
+
+    public global::Windows.UI.Text.FontStyle FontStyle { get; set; } = global::Windows.UI.Text.FontStyle.Normal;
+
+    /// <summary>Extra space between lines, interpreted with <see cref="LineSpacingMode"/>.</summary>
+    public float LineSpacing { get; set; }
+
+    public CanvasLineSpacingMode LineSpacingMode { get; set; } = CanvasLineSpacingMode.Default;
+
+    public string LocaleName { get; set; } = string.Empty;
+
+    public CanvasDrawTextOptions Options { get; set; } = CanvasDrawTextOptions.Default;
 }
 
 public enum CanvasHorizontalAlignment
