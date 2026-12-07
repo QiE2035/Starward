@@ -30,7 +30,7 @@
 
 | 依赖 | 曾记的结论 | 核实结果 |
 |---|---|---|
-| Silk.NET.SDL | "nuget 不可达，只能手写 uinput" | `api.nuget.org` 返回 302；`dotnet add package Silk.NET.SDL --version 2.21.0` 3.47 s 还原成功。手柄读取应改回 Silk.NET.SDL |
+| Silk.NET.SDL | "nuget 不可达，只能手写 uinput" | `api.nuget.org` 返回 302；`dotnet add package Silk.NET.SDL --version 2.21.0` 3.47 s 还原成功。**已改回**：`src/Starward.Linux/Gamepad/SdlGamepads.cs` 用 SDL 做设备发现与按钮编号，`InputDevices`/`InputEventReader`（evdev 位图解析）删除 |
 | Uno `Windows.System.Launcher` | "可能未实现，所以自建 portal" | 已实现：Uno 源 `src/Uno.WinRT/System/Launcher.skia.cs:23-31` + `LinuxLauncherExtension.skia.cs`；真机验证 `STARWARD_PROBE=cloud` → 日志 `opened the cloud game page` 且 msedge 起了 22 个进程。应用侧 `OpenUriPortal`（106 行）已删除，三处调用改回 `Launcher.LaunchUriAsync` |
 | CommunityToolkit.WinUI.* | 以为没有 Linux 目标 | 每个包都带 `net9.0` TFM，可直接引用 |
 | Tmds.DBus.Protocol 的 `MessageWriter` | 曾以为可以传参 | 是携带写偏移的 ref struct，传参等于传副本（本项目的使用错误，不是依赖缺口） |
@@ -44,4 +44,5 @@
 ## 变更日志
 
 - 2026-12-07 建立台账：核实 P1–P7 的证据行号，登记四条勘误。
+- 2026-12-07 手柄改回依赖：新增 `SdlGamepads`（`Silk.NET.SDL 2.21.0`），删除 `InputDevices.cs`、`InputEventReader.cs`，`GamepadGuideService` 只把 `ControllerButtonGuide`/`Back`/`Misc1` 翻成和弦。真机日志 `gamepad reader started on SDL device 0 (Starward Virtual Pad)`。
 - 2026-12-07 P8 登记；`OpenUriPortal` 删除，`SettingsPage`（2 处）与 `LauncherPage`（1 处）改回 `Windows.System.Launcher.LaunchUriAsync`，真机确认浏览器被拉起。

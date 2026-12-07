@@ -164,7 +164,7 @@ public sealed partial class SettingsPage : Page
         GamepadGuideBox.Text = _gamepadSettings.GuideChord;
         GamepadShareBox.Text = _gamepadSettings.ShareChord;
 
-        var devices = InputDevices.Gamepads();
+        var devices = SdlGamepads.List();
         if (devices.Count == 0)
         {
             GamepadDeviceText.Text = "没有检测到手柄。";
@@ -180,7 +180,7 @@ public sealed partial class SettingsPage : Page
     }
 
 
-    private void StartGamepad(InputDevice device)
+    private void StartGamepad(SdlGamepad device)
     {
         try
         {
@@ -191,7 +191,7 @@ public sealed partial class SettingsPage : Page
             if (_gamepad.Start(device, _gamepadSettings.ToMapping(), sink))
             {
                 GamepadStatusText.Text = $"已接管：{device.Name}（Guide {_gamepadSettings.GuideChord} / Share {_gamepadSettings.ShareChord}）";
-                Logger.Info($"gamepad reader started on {device.EventNode} ({device.Name}), guide={_gamepadSettings.GuideChord} share={_gamepadSettings.ShareChord}");
+                Logger.Info($"gamepad reader started on SDL device {device.Index} ({device.Name}), guide={_gamepadSettings.GuideChord} share={_gamepadSettings.ShareChord}");
             }
             else
             {
@@ -244,7 +244,7 @@ public sealed partial class SettingsPage : Page
         _gamepad.Stop();
         if (_gamepadSettings.Enabled)
         {
-            var device = InputDevices.Gamepads().FirstOrDefault();
+            var device = SdlGamepads.Default();
             if (device is null)
             {
                 GamepadDeviceText.Text = "没有检测到手柄。";

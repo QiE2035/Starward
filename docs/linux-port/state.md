@@ -166,6 +166,14 @@ Tray/TrayService.cs
 
 ## 9. 变更日志
 
+### 2026-12-07（手柄改用 Silk.NET.SDL）
+
+- 新增 `src/Starward.Linux/Gamepad/SdlGamepads.cs`：`SlidGamepad(Index, Name, IsController)` + `List()`/`Default()` + `BeginReading/EndReading`；SDL 负责设备发现、控制器映射与热插拔。
+- 删除 `Gamepad/InputDevices.cs`（手写 `/proc/bus/input/devices` 解析 + key 位图编号）与 `Gamepad/InputEventReader.cs`（24 字节事件解码）；`GamepadGuideService` 构造不再要 event 节点，`Handle` 收 `GameControllerButton`（Guide→Guide 和弦，Back/Misc1→Share 和弦）。
+- `VirtualKeyboard` 保留（uinput 是内核设施，SDL 无法在窗口外合成按键），事件记录长度改本地 `EventSize = 24`。
+- 真机：`tools/virtual-gamepad.py` 起虚拟手柄后，`STARWARD_GAMEPAD=1` 的 `Sdl_reports_a_virtual_gamepad_as_a_controller` 通过；应用日志 `INF gamepad reader started on SDL device 0 (Starward Virtual Pad)`。
+- 测试：`STARWARD_UINPUT=1` 的 uinput 往返用例改用 `EVIOCGNAME` 找节点（ioctl 号 `0x80504506`）；全量 **398 绿**。
+
 ### 2026-12-07（Launcher 改回依赖 + 依赖补丁台账）
 
 - 新增 `docs/linux-port/patches.md`：依赖补丁台账，登记 P1–P8（Uno WebView 三处、DMABUF、AppLifecycle、Capture、Tmds、Launcher）与四条勘误。

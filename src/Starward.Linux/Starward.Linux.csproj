@@ -24,6 +24,7 @@
     <PackageReference Include="Microsoft.Extensions.Http" Version="11.0.0" />
     <PackageReference Include="Microsoft.Extensions.Logging" Version="11.0.0" />
     <PackageReference Include="ZiggyCreatures.FusionCache" Version="2.10.0" />
+    <PackageReference Include="Silk.NET.SDL" Version="2.21.0" />
   </ItemGroup>
 
   <ItemGroup>

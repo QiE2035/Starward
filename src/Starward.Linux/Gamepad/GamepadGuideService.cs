@@ -1,5 +1,9 @@
-using System.Runtime.InteropServices;
-using System.Runtime.InteropServices;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Silk.NET.SDL;
 
 namespace Starward.Linux.Gamepad;
 
@@ -132,37 +136,27 @@ public sealed record GamepadMapping(IReadOnlyList<ushort> GuideKeys, IReadOnlyLi
 
 /// <summary>
 /// Turns the guide and share buttons into keystrokes. The Windows version needs GameInput plus a redistributable
-/// and simulates input through <c>H.InputSimulator</c>; here the kernel's <c>evdev</c> stream is the input and
-/// <c>uinput</c> is the output, so the whole feature needs no dependency at all.
+/// and simulates input through <c>H.InputSimulator</c>; here SDL reports which button was pressed and
+/// <c>uinput</c> is the output, so no button decoding is hand-written.
 /// </summary>
 public sealed class GamepadGuideService
 {
-    private const ushort BtnMode = 0x13c;
-    private const ushort BtnSelect = 0x13a;
-    private const ushort KeyRecord = 0x18b;
-
     private readonly IKeyboardSink _keyboard;
-    private readonly string _eventNode;
 
 
-    public GamepadGuideService(IKeyboardSink keyboard, string eventNode)
+    public GamepadGuideService(IKeyboardSink keyboard)
     {
         _keyboard = keyboard;
-        _eventNode = eventNode;
     }
 
 
-    /// <summary>Handles one decoded event; returns the chord that was sent, or null.</summary>
-    public IReadOnlyList<ushort>? Handle(InputEvent value, GamepadMapping mapping)
+    /// <summary>Handles one button press; returns the chord that was sent, or null.</summary>
+    public IReadOnlyList<ushort>? Handle(GameControllerButton button, GamepadMapping mapping)
     {
-        if (!value.IsPress)
+        IReadOnlyList<ushort> keys = button switch
         {
-            return null;
-        }
-        IReadOnlyList<ushort> keys = value.Code switch
-        {
-            BtnMode => mapping.GuideKeys,
-            BtnSelect or KeyRecord => mapping.ShareKeys,
+            GameControllerButton.ControllerButtonGuide => mapping.GuideKeys,
+            GameControllerButton.ControllerButtonBack or GameControllerButton.ControllerButtonMisc1 => mapping.ShareKeys,
             _ => [],
         };
         if (keys.Count == 0)
@@ -175,36 +169,33 @@ public sealed class GamepadGuideService
 
 
     /// <summary>
-    /// Reads the device until cancelled. Opened non-blocking: an idle gamepad must not park a thread, and the
-    /// poll loop is what makes <paramref name="cancellationToken"/> observable at all.
+    /// Polls SDL until cancelled. The 8 ms nap keeps an idle gamepad from spinning a core, and SDL's event queue
+    /// is the same one the rest of the session sees, so no device node has to be opened (or permission fought over).
     /// </summary>
     public async Task RunAsync(GamepadMapping mapping, CancellationToken cancellationToken = default)
     {
-        int fd = Libc.open(_eventNode, Libc.O_RDONLY | Libc.O_NONBLOCK);
-        if (fd < 0)
-        {
-            throw new IOException($"打不开 {_eventNode}（errno {Marshal.GetLastPInvokeError()}）——需要在 input 组里。");
-        }
+        Sdl sdl = SdlGamepads.BeginReading();
         try
         {
-            byte[] buffer = new byte[InputEventReader.Size * 16];
+            Event evt = default;
             while (!cancellationToken.IsCancellationRequested)
             {
-                nint read = Libc.read(fd, buffer, buffer.Length);
-                if (read < InputEventReader.Size)
+                unsafe
                 {
-                    await Task.Delay(8, cancellationToken).ConfigureAwait(false);
-                    continue;
+                    while (sdl.PollEvent(&evt) == 1)
+                    {
+                        if (evt.Type == (uint)EventType.Controllerbuttondown)
+                        {
+                            Handle((GameControllerButton)evt.Cbutton.Button, mapping);
+                        }
+                    }
                 }
-                foreach (InputEvent value in InputEventReader.ReadAll(buffer.AsSpan(0, (int)read)))
-                {
-                    Handle(value, mapping);
-                }
+                await Task.Delay(8, cancellationToken).ConfigureAwait(false);
             }
         }
         finally
         {
-            Libc.close(fd);
+            SdlGamepads.EndReading();
         }
     }
 }

@@ -76,16 +76,16 @@ public sealed class GamepadHost
 
 
     /// <summary>Starts reading <paramref name="device"/>. Returns false when the mapping ends up empty.</summary>
-    public bool Start(InputDevice device, GamepadMapping mapping, IKeyboardSink keyboard)
+    public bool Start(SdlGamepad device, GamepadMapping mapping, IKeyboardSink keyboard)
     {
         Stop();
-        if (device.EventNode is null || !mapping.AllKeys.Any())
+        if (!device.IsController || !mapping.AllKeys.Any())
         {
             return false;
         }
         _cts = new CancellationTokenSource();
         LastError = null;
-        var service = new GamepadGuideService(keyboard, device.EventNode);
+        var service = new GamepadGuideService(keyboard);
         _runner = Task.Run(() => service.RunAsync(mapping, _cts.Token));
         // A device can disappear (a virtual one is torn down with its owner); the failure belongs in the page,
         // not in an unobserved task exception.

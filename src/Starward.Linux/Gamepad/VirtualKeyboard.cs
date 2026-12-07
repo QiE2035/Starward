@@ -115,9 +115,13 @@ public sealed class VirtualKeyboard : IKeyboardSink, IDisposable
     }
 
 
+    /// <summary>struct input_event: timeval (16 bytes on this ABI) + type + code + value.</summary>
+    private const int EventSize = 24;
+
+
     private void Write(ushort type, ushort code, int value)
     {
-        Span<byte> buffer = stackalloc byte[InputEventReader.Size];
+        Span<byte> buffer = stackalloc byte[EventSize];
         buffer.Clear();
         MemoryMarshal.Write(buffer[16..], type);
         MemoryMarshal.Write(buffer[18..], code);
