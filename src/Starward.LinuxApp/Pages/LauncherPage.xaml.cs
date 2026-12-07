@@ -348,6 +348,49 @@ var game = SelectedGame;
     }
 
 
+    private async void OnUninstallClick(object sender, RoutedEventArgs e)
+    {
+        if (GameList.SelectedItem is not GameInstallation game)
+        {
+            return;
+        }
+        string target = string.IsNullOrWhiteSpace(InstallPathBox.Text) ? game.Directory : InstallPathBox.Text.Trim();
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "卸载游戏",
+            Content = $"将删除 {target}\n\n账号、prefix、截图目录之外的配置都会保留。",
+            PrimaryButtonText = "删除",
+            CloseButtonText = "取消",
+            DefaultButton = ContentDialogButton.Close,
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        {
+            return;
+        }
+        try
+        {
+            UninstallButton.IsEnabled = false;
+            InstallText.Text = $"正在删除 {target} …";
+            _installer ??= new InstallService();
+            UninstallResult result = await _installer.UninstallAsync(CurrentCoreGameId(), target, Path.Combine(game.Directory, "ScreenShot"), Path.Combine(_paths.DataDirectory, "screenshots-backup", game.Game.GameId));
+            InstallText.Text = result.Success ? "已删除安装目录。" : $"删除失败：{result.Error}";
+            if (result.Success)
+            {
+                LoadGames();
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException)
+        {
+            InstallText.Text = $"删除失败：{ex.Message}";
+        }
+        finally
+        {
+            UninstallButton.IsEnabled = true;
+        }
+    }
+
+
     private void OnPauseInstallClick(object sender, RoutedEventArgs e)
     {
         if (_installer is null || CurrentCoreGameId() is not { } gameId)
@@ -370,6 +413,21 @@ var game = SelectedGame;
 
 
     /// <summary>Headless hook: stops whatever install is running.</summary>
+    /// <summary>Deletes a throwaway folder without the confirmation dialog, for headless checks.</summary>
+    public async void ProbeUninstall()
+    {
+        string? target = Environment.GetEnvironmentVariable("STARWARD_PROBE_UNINSTALL_DIR");
+        if (string.IsNullOrWhiteSpace(target) || CurrentCoreGameId() is not { } gameId)
+        {
+            return;
+        }
+        _installer ??= new InstallService();
+        UninstallResult result = await _installer.UninstallAsync(gameId, target);
+        InstallText.Text = result.Success ? $"已删除 {target}" : $"删除失败：{result.Error}";
+        Logger.Info($"probe uninstall {target}: {result.Success} {result.Error}");
+    }
+
+
     public void ProbeStopInstall() => OnStopInstallClick(this, new RoutedEventArgs());
 
 

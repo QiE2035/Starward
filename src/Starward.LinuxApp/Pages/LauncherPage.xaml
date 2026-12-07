@@ -65,6 +65,7 @@
                     <Button x:Name="InstallButton" Content="安装 / 更新" Click="OnInstallClick" />
                     <Button x:Name="PauseInstallButton" Content="暂停" Click="OnPauseInstallClick" IsEnabled="False" />
                     <Button x:Name="StopInstallButton" Content="停止" Click="OnStopInstallClick" IsEnabled="False" />
+                    <Button x:Name="UninstallButton" Content="卸载" Click="OnUninstallClick" />
                 </StackPanel>
                 <TextBlock x:Name="InstallText" Opacity="0.75" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
 

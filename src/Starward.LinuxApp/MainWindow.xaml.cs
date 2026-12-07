@@ -95,6 +95,7 @@ public sealed partial class MainWindow : Window
                 await System.Threading.Tasks.Task.Delay(2500);
                 if (ContentFrame.Content is LauncherPage launcher)
                 {
+                    launcher.ProbeUninstall();
                     launcher.ProbeInstall();
                     await System.Threading.Tasks.Task.Delay(12000);
                     launcher.ScrollToBottom();

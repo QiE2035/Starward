@@ -45,6 +45,12 @@ public sealed record InstallSnapshot(
 }
 
 
+/// <summary>Outcome of <see cref="InstallService.UninstallAsync"/>.</summary>
+/// <param name="Success">True when the folder is gone.</param>
+/// <param name="Error">Why it survived, when it did.</param>
+public sealed record UninstallResult(bool Success, string? Error);
+
+
 /// <summary>
 /// Drives the upstream install pipeline for the Linux app.
 /// </summary>
@@ -151,6 +157,37 @@ public sealed class InstallService : IDisposable
             CategoryScenario = CategoryScenario.CATEGORY_SCENARIO_FULL,
         };
         return Remember(await _runner.CreateContextAsync(request, cancellationToken));
+    }
+
+
+    /// <summary>
+    /// Removes an installed game folder, keeping screenshots when a backup path is given.
+    /// </summary>
+    /// <remarks>
+    /// The removal itself is upstream's, including its guard against deleting a filesystem root; this only supplies
+    /// the launcher configuration it needs and flattens the response.
+    /// </remarks>
+    /// <param name="game">The installed game.</param>
+    /// <param name="installPath">The folder to delete.</param>
+    /// <param name="screenshotPath">Where the game's screenshots live, if they should be rescued.</param>
+    /// <param name="screenshotBackupPath">Where to move them first; skipped when null.</param>
+    public async Task<UninstallResult> UninstallAsync(GameId game, string installPath, string? screenshotPath = null, string? screenshotBackupPath = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(game);
+        ArgumentException.ThrowIfNullOrWhiteSpace(installPath);
+        await InitializeAsync(cancellationToken);
+        var request = new UninstallGameRequest
+        {
+            GameId = game,
+            LauncherConfig = ResolveConfig(game),
+            InstallPath = installPath,
+            ScreenshotPath = screenshotPath,
+            ScreenshotBackupPath = screenshotBackupPath,
+        };
+        _tasks.TryRemove(game.GameBiz.Value, out _);
+        UninstallGameResponse response = await _runner.UninstallGameAsync(request, cancellationToken);
+        Logger.Info($"uninstall {game.GameBiz.Value} at {installPath}: {response.Success}");
+        return new UninstallResult(response.Success, response.ErrorMessage);
     }
 
 
