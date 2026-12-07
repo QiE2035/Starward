@@ -13,7 +13,7 @@ using Windows.UI;
 namespace Microsoft.Graphics.Canvas.Text;
 
 /// <summary>Win2D <c>CanvasTextFormat</c> reduced to the properties upstream assigns.</summary>
-public sealed class CanvasTextFormat
+public sealed class CanvasTextFormat : IDisposable
 {
     public string FontFamily { get; set; } = "Noto Sans CJK SC";
 
@@ -39,6 +39,11 @@ public sealed class CanvasTextFormat
         get => WordWrapping ? CanvasWordWrapping.Wrap : CanvasWordWrapping.NoWrap;
         set => WordWrapping = value != CanvasWordWrapping.NoWrap;
     }
+
+    /// <summary>Distance from the top of the line box to the baseline; set by the widget painter.</summary>
+    public float LineSpacingBaseline { get; set; }
+
+    public void Dispose() { }
 
     public int FontStretch { get; set; } = 5;
 

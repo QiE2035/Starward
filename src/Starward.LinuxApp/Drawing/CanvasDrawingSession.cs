@@ -8,6 +8,8 @@
 using System;
 using Microsoft.Graphics.Canvas.Geometry;
 using Microsoft.Graphics.Canvas.Text;
+using System.Numerics;
+using Microsoft.Graphics.Canvas.Effects;
 using SkiaSharp;
 using Windows.Foundation;
 using Windows.UI;
@@ -42,6 +44,20 @@ public sealed class CanvasDrawingSession : IDisposable
 
     /// <summary>Draws a drawable into <paramref name="destinationRectangle"/> using the whole source.</summary>
     /// <summary>Draws the image at its own size, at the origin.</summary>
+    /// <summary>Draws an effect's flattened output, as Win2D does for effect graphs.</summary>
+    public void DrawImage(SkiaEffect effect)
+    {
+        using var image = effect.ToSkImage();
+        _canvas.DrawImage(image, 0, 0, new SKSamplingOptions(SKFilterMode.Linear));
+    }
+
+    /// <summary>Draws an effect's output at an offset; the shadow painter relies on this.</summary>
+    public void DrawImage(SkiaEffect effect, Vector2 offset)
+    {
+        using var image = effect.ToSkImage();
+        _canvas.DrawImage(image, offset.X, offset.Y, new SKSamplingOptions(SKFilterMode.Linear));
+    }
+
     public void DrawImage(ICanvasImage image)
     {
         var size = image.Size;

@@ -14,9 +14,13 @@ using Windows.Graphics.DirectX;
 namespace Microsoft.Graphics.Canvas;
 
 /// <summary>Win2D <c>CanvasDevice</c>, backed by nothing: SkiaSharp owns all real resources.</summary>
-public sealed class CanvasDevice : IDisposable
+public sealed class CanvasDevice : IDisposable, global::Windows.Graphics.DirectX.Direct3D11.IDirect3DDevice
 {
     private static readonly CanvasDevice _shared = new();
+
+    /// <summary>Win2D's device is also an <c>IDirect3DDevice</c>; the DirectX trim hook has no Skia counterpart.</summary>
+    public void Trim() { }
+
 
     private CanvasDevice()
     {

@@ -13,7 +13,7 @@ using Windows.UI;
 namespace Microsoft.Graphics.Canvas;
 
 /// <summary>Recorded drawing that can later be used as an image source.</summary>
-public sealed class CanvasCommandList : ICanvasImage, IDisposable
+public sealed class CanvasCommandList : ICanvasImage, global::Windows.Graphics.Effects.IGraphicsEffectSource, IDisposable
 {
     private readonly SKSurface _surface;
 

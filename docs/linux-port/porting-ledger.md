@@ -252,7 +252,7 @@
 | `CanvasTextLayout.LineMetrics` + `CanvasLineMetrics` | 控件文本绘制按行取基线 |
 | `CanvasGradientStop`（`Microsoft.Graphics.Canvas.Brushes` 命名空间）| 卡面渐变色标 |
 
-**剩余 254 行的主簇**：`ControlStoryboardAction` → `DependencyObject` 60（生成器解析到 HotDesign 的设计时 `Microsoft.Xaml.Interactivity`，与 Uno 的 `DependencyObject` 不同族）、`double → uint` 20、`CanvasDevice → IDirect3DDevice` 10、`CreateDrawingSession` 单参 8。
+**剩余 196 行的主簇**：`ControlStoryboardAction` → `DependencyObject` 60（生成器解析到 HotDesign 的设计时 `Microsoft.Xaml.Interactivity`，与 Uno 的 `DependencyObject` 不同族）、`double → uint` 20、`CanvasDevice → IDirect3DDevice` 10、`CreateDrawingSession` 单参 8。
 
 **`ControlStoryboardAction` 一族（60 行）的定性**（2026-12-08 03:16，本机实测）：
 
@@ -261,7 +261,7 @@
 - 最小复现（`src/Starward.LinuxApp/_probe.cs`，验完即删）：`var a = new Microsoft.Xaml.Interactivity.ControlStoryboardAction(); Microsoft.UI.Xaml.DependencyObject d = a;` → `CS0029`。
 - 定性：这是**依赖缺口**（Uno 侧的行为库与自己的生成器不自洽），不是上游代码问题。修法方向是给该程序集打 IL 补丁、把 `Behavior`/`TriggerAction` 的基类改成 `Microsoft.UI.Xaml.DependencyObject`（并让 `.ctor` 改调基类构造），登记为 P15；不打这个补丁，这 60 行不会消失。
 
-**第 11 轮（2026-12-08 03:28，本机实测：spike 454 → 254）**
+**第 11 轮（2026-12-08 03:28，本机实测：spike 454 → 254；第 12 轮末 196）**
 
 - 依赖补丁 **P15**：`tools/ilpatch --rebase-behaviors` 把 `Microsoft.Xaml.Interactivity.dll` 里 `Behavior`/`Behavior<T>`/`Trigger`/`Trigger<T>` 及所有实现 `IAction`/`IBehavior`/`ITrigger` 的类的基类从 `System.Object` 改挂到 `Microsoft.UI.Xaml.DependencyObject`，实例构造改调基类构造；`tools/patch-interactivity.sh` 原地打补丁（先备份 `.upstream`）。8 个类型被重挂，`ControlStoryboardAction` 一族 60 行清零。
 - Win2D 表面继续补齐（`src/Starward.LinuxApp/Drawing/`）：`BitmapSize`（uint 域，`SizeInPixels` 的返回类型，上游 `uint w = bitmap.SizeInPixels.Width` 依赖它）、`ShadowEffect` + `DrawImage(effect, Vector2 offset)`、`CanvasTextFormat.LineSpacingBaseline`/`CanvasLineSpacingMode`、`CanvasTextLayout.GetCaretPosition`、`CanvasSwapChain.CreateDrawingSession(Color)`、`CanvasDevice.DeviceLost` 改成 `TypedEventHandler<CanvasDevice, object>`（上游处理器就是这个签名）。
@@ -269,3 +269,10 @@
 - `UpstreamSpike.props` 的 `<Page>` 去掉 `Features\Widget\**` 排除项：Widget 的 XAML 现在参与编译，`GridView_Backgrounds` 一类“生成器没生成字段”的错误消失（净减 8）。
 - Codec 反编译源的重复 BOM（`\ufeff` 两层）会让 C# 报非法字符，批量去 BOM 后 `Starward.Linux.Codec` 0 错。
 - 生成器遗留问题：`Features/Widget/PointsPanel.xaml` 上 Uno 的 XAML 生成器抛 `Sequence contains more than one matching element`（`XamlFileGenerator.cs:1041`），登记 **P16**；它的 XAML 当前靠 `<Page Remove>` 之外的路径绕过，未修。
+
+**第 12 轮（2026-12-08 03:34，本机实测：254 → 196）**
+
+- `SkiaEffect` 实现 `IDisposable`（Win2D 的效果都是 `using var`），`CanvasTextFormat` 亦然；`CanvasCommandList` 补 `IGraphicsEffectSource`；`CanvasDrawingSession` 增 `DrawImage(SkiaEffect)` 与 `DrawImage(SkiaEffect, Vector2)` 两个重载（阴影按偏移绘制）。
+- `CanvasDevice` 实现 `Windows.Graphics.DirectX.Direct3D11.IDirect3DDevice`（Win2D 的 `CanvasDevice` 在 Windows 上就是这个接口的实现者，`Trim()` 在 Skia 侧是空实现）。截图链路里 16 行“参数无法从 CanvasDevice 转 IDirect3DDevice”由此消失——**编译通了不等于能截屏**，运行期仍走 portal（P6）。
+- `UpstreamSpike.props` 的 `<Page>` 真正去掉了 `Features\Widget\**` 排除项（上一轮改的字符串没匹配上，排除项还在；本轮用计数确认 `removed 1` 后才生效），Widget 的 XAML 由此参与编译。
+- 结论仍成立：编译面在收敛，但 `Screenshot` 一族（约 42 行）即便编译通过也需要运行期的 portal 替代，属 P6 口径。

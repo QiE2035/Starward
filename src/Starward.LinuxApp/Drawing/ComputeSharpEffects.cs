@@ -23,7 +23,7 @@ namespace Microsoft.Graphics.Canvas.Effects;
 
 
 /// <summary>Base for effects: builds a node graph, then renders the registered output node.</summary>
-public abstract class SkiaEffect : ICanvasImage, IGraphicsEffectSource
+public abstract class SkiaEffect : ICanvasImage, IGraphicsEffectSource, IDisposable
 {
     internal abstract void BuildGraph(SkiaEffectGraph effectGraph);
 
@@ -49,6 +49,9 @@ public abstract class SkiaEffect : ICanvasImage, IGraphicsEffectSource
         throw new NotSupportedException($"{GetType().Name} registers itself as the output but draws nothing.");
 
     public SKImage ToSkImage() => RenderNode();
+
+    /// <summary>Win2D effects are disposable; the Skia graph holds no unmanaged handle we must free eagerly.</summary>
+    public void Dispose() { }
 
     public BitmapSize SizeInPixels
     {
