@@ -43,6 +43,8 @@
 
 ### fork 即用，PR 顺带
 
+- 本地 fork 一律放在 `/home/qie2035/projects/github/<repo>`（不放 `/tmp`，重启会丢），改动提交在专用分支上；构建与投放用 `tools/build-uno-fork.sh`，补丁原文同时导出到 `docs/linux-port/uno-patches/`。
+
 - 上游缺什么，直接 fork 改，本地配置立刻用起来；不提"等上游合并后再做"的路径。
 - 提交 PR 是顺带的礼貌，不是前置条件。
 - 每处 fork / patch 必须记进 patch 台账：改了什么、为什么、如何跟随上游更新。

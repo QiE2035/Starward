@@ -46,7 +46,7 @@
 - 2026-12-07 建立台账：核实 P1–P7 的证据行号，登记四条勘误。
 - 2026-12-07 手柄改回依赖：新增 `SdlGamepads`（`Silk.NET.SDL 2.21.0`），删除 `InputDevices.cs`、`InputEventReader.cs`，`GamepadGuideService` 只把 `ControllerButtonGuide`/`Back`/`Misc1` 翻成和弦。真机日志 `gamepad reader started on SDL device 0 (Starward Virtual Pad)`。
 - 2026-12-07 P8 登记；`OpenUriPortal` 删除，`SettingsPage`（2 处）与 `LauncherPage`（1 处）改回 `Windows.System.Launcher.LaunchUriAsync`，真机确认浏览器被拉起。
-- 2026-12-07 P1/P3 落地：Uno 7.0.65 源码在 `/tmp/uno-fork` 编译通过；`CreateWebResourceResponse` 改成真实实现（新增 `NativeWebResourceResponse`），X11 provider 新增 `X11NativeWebView.WebResourceRequested.cs`（回环 `HttpListener` 端点 + `AddWebResourceRequestedFilter` + `WebResourceRequested` 事件 + 未命中过滤器的请求透传）。P2 勘误撤销（IVT 已覆盖）。
+- 2026-12-07 P1/P3 落地：Uno 7.0.65 源码（本地 fork，见「本地 fork 的位置」）编译通过；`CreateWebResourceResponse` 改成真实实现（新增 `NativeWebResourceResponse`），X11 provider 新增 `X11NativeWebView.WebResourceRequested.cs`（回环 `HttpListener` 端点 + `AddWebResourceRequestedFilter` + `WebResourceRequested` 事件 + 未命中过滤器的请求透传）。P2 勘误撤销（IVT 已覆盖）。
   - 真机证据（覆盖 package 目录里的两个 dll、`STARWARD_PROBE=webview STARWARD_WEBRES=https://example.com/`）：`INF webres filter installed, navigating to https://example.com/` → `INF webres requested: https://example.com/ [Document]` → `INF webres requested: https://s.js/ [Document]`。**事件链路通**。
   - 已知缺口：相对子资源还原错（`s.js` 被当成主机名，`https://s.js/`），因为回环 URL 的路径前缀在 base 解析时丢了；重定向（`Location`）未改写回回环；`CreateWebResourceResponse` 分支未在真机执行到。
   - 补丁原文：`docs/linux-port/uno-patches/webview-resource-requested.patch`（`git diff` 全量）+ `docs/linux-port/uno-patches/files/`（两个新文件的完整副本）。
@@ -58,3 +58,17 @@
   - 修法按 Uno 自己的注释（该接口 remarks 写着"Kept as one interface while Win32 is the sole implementer; split it the moment a WebKit-based host wants the portable half"）：把 `ISupportsWebViewEnvironmentInfo` 拆成**可移植半**（`BrowserVersionString`、`UserDataFolder`）与新的 `ISupportsWebViewProcessInfo`（`FailureReportFolderPath`、`BrowserProcessId`、`GetProcessInfos`）；`CoreWebView2.Environment` 只探测可移植半，`BrowserProcessId`/`GetProcessInfos` 探测进程半；Win32 host 两个都实现；X11 provider 新增 `X11NativeWebView.Environment.cs` 实现可移植半（版本号取 `WebKit.Global.MajorVersion/MinorVersion/MicroVersion`，UserDataFolder 用 `$XDG_DATA_HOME/uno/webview`）。
   - 真机证据：`webres response created: False`（非 null）→ `webres assigned, readback=200 size=141` → provider `handler response for https://example.com/s.js: 200 content=141` → 页面顶部出现「WebResourceRequested 合成响应已生效」marker，截图 `docs/linux-port/webres-synthetic.png`。
   - 补丁文件：`uno-patches/files/src/AddIns/Uno.UI.WebView.X11/X11NativeWebView.Environment.cs`、`NativeWebResourceResponse.cs`、`X11NativeWebView.WebResourceRequested.cs`；`uno-patches/webview-resource-requested.patch` 为 `git diff` 全量。
+
+## 本地 fork 的位置
+
+Uno 的补丁不是靠文档描述、而是靠一份可构建的源码树支撑的，所以它必须落在不会被清掉的地方：
+
+| 项 | 值 |
+|---|---|
+| fork 目录 | `/home/qie2035/projects/github/uno`（`origin` = `https://github.com/unoplatform/uno`） |
+| 分支 | `starward-linux`，基于 tag/commit `30034eef`（7.0.65） |
+| 唯一提交 | `starward(linux): WebResourceRequested for the X11 host, plus the portable environment half` |
+| 构建 + 投放 | `tools/build-uno-fork.sh`（加 `--package` 同时刷新 `~/.nuget/packages/uno.winui{,.webview.x11}/7.0.65/…`，原件留 `.upstream`） |
+| 补丁原文 | `docs/linux-port/uno-patches/webview-resource-requested.patch`（`git diff` 全量）与 `uno-patches/files/`（新增文件副本） |
+
+早期在 `/tmp/uno-fork` 里直接改源码是错的：`/tmp` 在重启后不保证存在，补丁会连同构建产物一起消失。现在源码树在项目目录下、改动已提交在 `starward-linux` 分支上；`docs/linux-port/uno-patches/` 里的 diff 仍保留，用于在没有 fork 的机器上复现。跟随上游的做法见上文「跟随上游的方式」。

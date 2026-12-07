@@ -1,0 +1,99 @@
+{
+ "info": {
+  "uid": "100000001",
+  "lang": "zh-cn",
+  "export_time": "2026-12-07 07:00:00",
+  "export_app": "fixture",
+  "export_app_version": "1",
+  "version": "v4.2"
+ },
+ "hk4e": [
+  {
+   "uid": "100000001",
+   "timezone": 8,
+   "lang": "zh-cn",
+   "list": [
+    {
+     "uigf_gacha_type": "301",
+     "gacha_type": "301",
+     "id": "1",
+     "name": "三星甲",
+     "item_type": "角色",
+     "rank_type": "3",
+     "time": "2026-11-01 10:00:00",
+     "item_id": "10000002"
+    },
+    {
+     "uigf_gacha_type": "301",
+     "gacha_type": "301",
+     "id": "2",
+     "name": "五星甲",
+     "item_type": "角色",
+     "rank_type": "5",
+     "time": "2026-11-01 10:01:00",
+     "item_id": "10000002"
+    },
+    {
+     "uigf_gacha_type": "301",
+     "gacha_type": "301",
+     "id": "3",
+     "name": "四星甲",
+     "item_type": "角色",
+     "rank_type": "4",
+     "time": "2026-11-01 10:02:00",
+     "item_id": "10000002"
+    },
+    {
+     "uigf_gacha_type": "200",
+     "gacha_type": "200",
+     "id": "4",
+     "name": "三星乙",
+     "item_type": "角色",
+     "rank_type": "3",
+     "time": "2026-11-02 10:00:00",
+     "item_id": "10000002"
+    },
+    {
+     "uigf_gacha_type": "200",
+     "gacha_type": "200",
+     "id": "5",
+     "name": "四星乙",
+     "item_type": "角色",
+     "rank_type": "4",
+     "time": "2026-11-02 10:01:00",
+     "item_id": "10000002"
+    },
+    {
+     "uigf_gacha_type": "200",
+     "gacha_type": "200",
+     "id": "6",
+     "name": "三星丙",
+     "item_type": "角色",
+     "rank_type": "3",
+     "time": "2026-11-02 10:02:00",
+     "item_id": "10000002"
+    },
+    {
+     "uigf_gacha_type": "200",
+     "gacha_type": "200",
+     "id": "7",
+     "name": "五星乙",
+     "item_type": "角色",
+     "rank_type": "5",
+     "time": "2026-11-02 10:03:00",
+     "item_id": "10000002"
+    },
+    {
+     "uigf_gacha_type": "301",
+     "gacha_type": "301",
+     "id": "8",
+     "name": "三星丁",
+     "item_type": "角色",
+     "rank_type": "3",
+     "time": "2026-11-03 10:00:00",
+     "item_id": "10000002"
+    }
+   ]
+  }
+ ]
+}
