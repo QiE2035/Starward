@@ -21,7 +21,7 @@ public interface ICanvasImage
     Size Size { get; }
 
     /// <summary>Size in physical pixels.</summary>
-    Size SizeInPixels { get; }
+    BitmapSize SizeInPixels { get; }
 
     /// <summary>Backing Skia surface; the Linux seam's own escape hatch.</summary>
     SKImage ToSkImage();

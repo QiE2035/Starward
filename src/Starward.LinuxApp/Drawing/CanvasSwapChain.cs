@@ -43,7 +43,7 @@ public sealed class CanvasSwapChain : IDisposable
 
     public Size Size => new((double)_pixelWidth * 96 / Dpi, (double)_pixelHeight * 96 / Dpi);
 
-    public Size SizeInPixels => new(_pixelWidth, _pixelHeight);
+    public BitmapSize SizeInPixels => new((int)_pixelWidth, (int)_pixelHeight);
 
     private SKSurface CreateSurface(int width, int height)
     {
@@ -52,6 +52,14 @@ public sealed class CanvasSwapChain : IDisposable
     }
 
     public CanvasDrawingSession CreateDrawingSession() => new(_surface.Canvas, _surface);
+
+    /// <summary>Clears to the given colour first, as Win2D's swap chain does.</summary>
+    public CanvasDrawingSession CreateDrawingSession(global::Windows.UI.Color clearColor)
+    {
+        var session = CreateDrawingSession();
+        session.Clear(clearColor);
+        return session;
+    }
 
     public void Present()
     {

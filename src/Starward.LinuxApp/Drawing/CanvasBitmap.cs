@@ -72,7 +72,7 @@ public class CanvasBitmap : ICanvasImage, global::Windows.Graphics.Effects.IGrap
     /// <summary>Resolution in dots per inch; Win2D derives the DIP size from it.</summary>
     public float Dpi => _dpi;
 
-    public Size SizeInPixels => new(_bitmap.Width, _bitmap.Height);
+    public BitmapSize SizeInPixels => new(_bitmap.Width, _bitmap.Height);
 
     public Size Size => new(_bitmap.Width * 96f / _dpi, _bitmap.Height * 96f / _dpi);
 

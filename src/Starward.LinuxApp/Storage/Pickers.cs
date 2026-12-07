@@ -12,7 +12,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Microsoft.UI;
-using PickerLocationId = Windows.Storage.Pickers.PickerLocationId;
 
 namespace Microsoft.Windows.Storage.Pickers;
 
@@ -24,6 +23,21 @@ public sealed class PickFileResult
     public string Path { get; }
 }
 
+/// <summary>WinAppSDK's start folder names; Uno's enum carries the same members.</summary>
+public enum PickerLocationId
+{
+    DocumentsLibrary,
+    ComputerFolder,
+    Desktop,
+    Downloads,
+    HomeGroup,
+    MusicLibrary,
+    PicturesLibrary,
+    VideosLibrary,
+    Objects3D,
+    Unspecified,
+}
+
 public sealed class FileOpenPicker
 {
     private readonly global::Windows.Storage.Pickers.FileOpenPicker _picker = new();
@@ -32,8 +46,8 @@ public sealed class FileOpenPicker
 
     public PickerLocationId SuggestedStartLocation
     {
-        get => _picker.SuggestedStartLocation;
-        set => _picker.SuggestedStartLocation = value;
+        get => (PickerLocationId)_picker.SuggestedStartLocation;
+        set => _picker.SuggestedStartLocation = (global::Windows.Storage.Pickers.PickerLocationId)value;
     }
 
     public IList<string> FileTypeFilter => _picker.FileTypeFilter;
@@ -65,8 +79,8 @@ public sealed class FileSavePicker
 
     public PickerLocationId SuggestedStartLocation
     {
-        get => _picker.SuggestedStartLocation;
-        set => _picker.SuggestedStartLocation = value;
+        get => (PickerLocationId)_picker.SuggestedStartLocation;
+        set => _picker.SuggestedStartLocation = (global::Windows.Storage.Pickers.PickerLocationId)value;
     }
 
     public string SuggestedFileName
@@ -92,8 +106,8 @@ public sealed class FolderPicker
 
     public PickerLocationId SuggestedStartLocation
     {
-        get => _picker.SuggestedStartLocation;
-        set => _picker.SuggestedStartLocation = value;
+        get => (PickerLocationId)_picker.SuggestedStartLocation;
+        set => _picker.SuggestedStartLocation = (global::Windows.Storage.Pickers.PickerLocationId)value;
     }
 
     public async Task<PickFileResult?> PickSingleFolderAsync()

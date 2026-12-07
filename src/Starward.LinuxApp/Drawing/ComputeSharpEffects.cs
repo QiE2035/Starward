@@ -50,16 +50,16 @@ public abstract class SkiaEffect : ICanvasImage, IGraphicsEffectSource
 
     public SKImage ToSkImage() => RenderNode();
 
-    public Size SizeInPixels
+    public BitmapSize SizeInPixels
     {
         get
         {
             using var image = RenderNode();
-            return new Size(image.Width, image.Height);
+            return new BitmapSize(image.Width, image.Height);
         }
     }
 
-    public Size Size => SizeInPixels;
+    public Size Size => new(SizeInPixels.Width, SizeInPixels.Height);
 
     public Rect Bounds => new(0, 0, SizeInPixels.Width, SizeInPixels.Height);
 }

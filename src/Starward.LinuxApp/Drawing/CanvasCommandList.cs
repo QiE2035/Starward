@@ -34,7 +34,7 @@ public sealed class CanvasCommandList : ICanvasImage, IDisposable
 
     public Size Size => new(Width, Height);
 
-    public Size SizeInPixels => new(Width, Height);
+    public BitmapSize SizeInPixels => new((int)Width, (int)Height);
 
     /// <summary>Clears to the given colour first, as Win2D's command list does.</summary>
     public CanvasDrawingSession CreateDrawingSession(global::Windows.UI.Color clearColor)
@@ -79,7 +79,7 @@ public sealed class CanvasImageSource : ICanvasImage, IDisposable
 
     public Size Size => new(Width, Height);
 
-    public Size SizeInPixels => new(Width, Height);
+    public BitmapSize SizeInPixels => new((int)Width, (int)Height);
 
     public CanvasDrawingSession CreateDrawingSession(Color clearColor)
     {
