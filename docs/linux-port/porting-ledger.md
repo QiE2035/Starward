@@ -154,7 +154,21 @@
 
 **全量纳入编译的当前状态（2026-12-08 02:40）**：默认构建 0 错误；`EnableUpstreamSpike=true` 时 **3 个错误**，全部是 `Matrix5x4` 的 `CS0122`（`HDR10GammaEffect.cs` 两处、`ImageViewWindow2.xaml.cs` 一处）。
 
-**`Matrix5x4` 是当前唯一编译阻塞**（spike 剩余 23 个错误全是它，8 处使用点）。四组实测：
+**Matrix5x4 解决后的真实缺口（2026-12-08 02:51，`EnableUpstreamSpike=true`）**：
+
+| 文件 | 错误行 | 缺什么 |
+|---|---|---|
+| `Features/Widget/WidgetCardPainter.cs` | 88 | `CanvasDrawingSession.TextAntialiasing`、`CanvasTextAntialiasing` 枚举、单参 `DrawImage`、`ShadowEffect` |
+| `Features/Codec/ImageSaver.cs` | 58 | `Starward.Codec` 尚未提供的编码入口（存图/转码 API） |
+| `Features/Widget/WidgetTextPainter.cs` | 46 | 同 `WidgetCardPainter`（文字渲染一半是 Win2D 独有 API） |
+| `BindableMetadata.g.cs` | 46 | 绑定元数据里对 `CoreDispatcher`/`Color` 的引用（生成物，需查生成器对投影类型的处理） |
+| `Features/Background/AppBackground.xaml.cs` | 26 | 背景绘制用到的 `CanvasSwapChainPanel` 成员 |
+| `Features/Screenshot/*` | 24+24+22+22 | `IDirect3DDevice`/`CanvasDevice` 互转、屏幕抓取的 D3D 面 |
+| `Features/Codec/HDR10GammaEffect.cs` | 24 | `PixelShaderEffect` 的常量缓冲/精度成员 |
+
+合计约 630 行（含生成物重复计数）。这些是**真实的 Win2D/Codec 表面积**，与投影问题无关；Matrix5x4 只是先前把这一层挡住的那一个符号。
+
+**历史上的唯一编译阻塞（记录）**（spike 剩余 23 个错误全是它，8 处使用点）。四组实测：
 
 1. 在应用内声明 `public struct Matrix5x4` → 618 错误级联。
 2. fork Uno 把 `src/Uno.UI.Composition/Win2D/Microsoft/Graphics/Canvas/Effects/Matrix5x4.cs` 改 `public`（fork `5234ceea`）并整块替换 `Uno.UI.Composition.dll` → 329 错误级联；**换回未打补丁的同源构建也 329**，证明整块替换本身不成立（该组件产物含 `Uno.UI.Composition.Managed.dll` 分体，与包内布局不兼容）。
@@ -170,7 +184,11 @@
 
 **2026-12-08 02:45 的新证据**：fork 里 `Matrix5x4` 源文本本来就是 `public`（`src/Uno.UI.Composition/Win2D/Microsoft/Graphics/Canvas/Effects/Matrix5x4.cs:6`），但发布的 `Uno.UI.Composition.dll` 里 `ColorMatrixEffect` 是 `internal`、整族类型都被压过可见性；把 fork 单件编译出的 dll 换进包目录后 spike 从 3 涨到 311（`Window.As`、`CanvasDrawingSession.TextAntialiasing`、`ShadowEffect`、`DrawImage` 单参重载等全丢），说明**只换 `Uno.UI.Composition.dll` 会让编译器改用另一套 Win2D 投影**，必须整包重建。另试 `using Matrix5x4 = Starward.Linux.Drawing.EffectColorMatrix;`（`#if STARWARD_LINUX` 包裹）＋定义 `STARWARD_LINUX`：`CS0122` 消失，但冒出 42 处 `CoreDispatcher`/`Color` 的 `Uno` facade 错误与 40 处 `ControlStoryboardAction` 转换错误——即同一批投影级联。结论：`Matrix5x4` 只是引信，正解是**整包重建 Uno（本地 NuGet feed 覆盖 7.0.65）**，而不是单件替换或类型别名。
 
-**因此 `Matrix5x4` 的可访问性问题仍然存在**：只要给它一个可见的公开定义（应用内或兄弟程序集），编译就退回投影类型并报上百个 `Uno` facade 错误；`internal` + `InternalsVisibleTo` 可行但会撞 `CS0053`。下一步要么把 Uno 的投影改正（`Uno.UI.Composition` 整块重建而不是换单个 dll），要么按上游允许的方式绕开这三处使用点。
+**解法（2026-12-08 02:50，已接入）**：不去重建 Uno，而是把**已发布包里的可见性**改回来 —— `tools/ilpatch`（Mono.Cecil）把 `Microsoft.Graphics.Canvas.Effects.Matrix5x4` 及其构造/字段从 `internal` 改成 `public`，`tools/patch-uno-matrix5x4.sh` 负责备份原件（`.upstream`）并重复执行。改完 `CS0122` 全部消失，**投影级联也没有出现**（对比：单件换 fork 构建的 dll 会 3→311，类型别名会 42 处 `CoreDispatcher` facade —— 两条都不是正路）。
+
+**先前单件替换失败的机理**：fork 构建产物的 `AssemblyRef` 指向 facade 名 `Uno, Version=255.255.255.255`，而发布包是经 Uno 打包管线合并过的，两者不自洽；因此「整包重建」要连带跑 Uno 的打包脚本，代价远高于 IL 级可见性修正。
+
+**因此 `Matrix5x4` 的可访问性问题仍然存在**（已被上面解法取代，保留原文以记录推理过程）：只要给它一个可见的公开定义（应用内或兄弟程序集），编译就退回投影类型并报上百个 `Uno` facade 错误；`internal` + `InternalsVisibleTo` 可行但会撞 `CS0053`。下一步要么把 Uno 的投影改正（`Uno.UI.Composition` 整块重建而不是换单个 dll），要么按上游允许的方式绕开这三处使用点。
 
 ## 2.5 `Starward.Codec` 的 Linux 版（待办）
 
