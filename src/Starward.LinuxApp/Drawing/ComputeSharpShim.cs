@@ -26,8 +26,17 @@ namespace ComputeSharp
         }
 
         public static float2 operator *(float2 value, float scalar) => new(value.X * scalar, value.Y * scalar);
+        public static float2 operator *(float scalar, float2 value) => value * scalar;
         public static float2 operator +(float2 left, float2 right) => new(left.X + right.X, left.Y + right.Y);
+        public static float2 operator +(float2 value, float scalar) => new(value.X + scalar, value.Y + scalar);
+        public static float2 operator +(float scalar, float2 value) => value + scalar;
+        public static float2 operator -(float2 value, float scalar) => new(value.X - scalar, value.Y - scalar);
+        public static float2 operator -(float scalar, float2 value) => new(scalar - value.X, scalar - value.Y);
+        public static float2 operator -(float2 value) => new(-value.X, -value.Y);
+        public static float2 operator /(float2 left, float2 right) => new(left.X / right.X, left.Y / right.Y);
+        public static float2 operator /(float scalar, float2 value) => new(scalar / value.X, scalar / value.Y);
     }
+
 
     /// <summary>Three-component HLSL vector.</summary>
     public struct float3
@@ -53,7 +62,15 @@ namespace ComputeSharp
         public static float3 operator +(float3 left, float3 right) => new(left.X + right.X, left.Y + right.Y, left.Z + right.Z);
         public static float3 operator -(float3 left, float3 right) => new(left.X - right.X, left.Y - right.Y, left.Z - right.Z);
         public static float3 operator /(float3 value, float scalar) => new(value.X / scalar, value.Y / scalar, value.Z / scalar);
+        public static float3 operator +(float3 value, float scalar) => new(value.X + scalar, value.Y + scalar, value.Z + scalar);
+        public static float3 operator +(float scalar, float3 value) => value + scalar;
+        public static float3 operator -(float3 value, float scalar) => new(value.X - scalar, value.Y - scalar, value.Z - scalar);
+        public static float3 operator -(float scalar, float3 value) => new(scalar - value.X, scalar - value.Y, scalar - value.Z);
+        public static float3 operator -(float3 value) => new(-value.X, -value.Y, -value.Z);
+        public static float3 operator /(float3 left, float3 right) => new(left.X / right.X, left.Y / right.Y, left.Z / right.Z);
+        public static float3 operator /(float scalar, float3 value) => new(scalar / value.X, scalar / value.Y, scalar / value.Z);
     }
+
 
     /// <summary>Four-component HLSL vector.</summary>
     public struct float4
@@ -97,8 +114,19 @@ namespace ComputeSharp
         }
 
         public static float4 operator *(float4 value, float scalar) => new(value.X * scalar, value.Y * scalar, value.Z * scalar, value.W * scalar);
+        public static float4 operator *(float scalar, float4 value) => value * scalar;
         public static float4 operator +(float4 left, float4 right) => new(left.X + right.X, left.Y + right.Y, left.Z + right.Z, left.W + right.W);
+        public static float4 operator -(float4 left, float4 right) => new(left.X - right.X, left.Y - right.Y, left.Z - right.Z, left.W - right.W);
+        public static float4 operator /(float4 value, float scalar) => new(value.X / scalar, value.Y / scalar, value.Z / scalar, value.W / scalar);
+        public static float4 operator +(float4 value, float scalar) => new(value.X + scalar, value.Y + scalar, value.Z + scalar, value.W + scalar);
+        public static float4 operator +(float scalar, float4 value) => value + scalar;
+        public static float4 operator -(float4 value, float scalar) => new(value.X - scalar, value.Y - scalar, value.Z - scalar, value.W - scalar);
+        public static float4 operator -(float scalar, float4 value) => new(scalar - value.X, scalar - value.Y, scalar - value.Z, scalar - value.W);
+        public static float4 operator -(float4 value) => new(-value.X, -value.Y, -value.Z, -value.W);
+        public static float4 operator /(float4 left, float4 right) => new(left.X / right.X, left.Y / right.Y, left.Z / right.Z, left.W / right.W);
+        public static float4 operator /(float scalar, float4 value) => new(scalar / value.X, scalar / value.Y, scalar / value.Z, scalar / value.W);
     }
+
 
     /// <summary>The HLSL intrinsics the colour shaders use, evaluated in C#.</summary>
     public static class Hlsl
