@@ -24,6 +24,7 @@
 ## 运行时口径
 
 - **dwproton 第一优先，且是唯一必须保证跑通的运行时**。系统 wine、umu-run、自定义 runner 一律保留为兜底路径，不删、不降级实现。
+- **环境管理要有**：runner 与 DXVK/VKD3D 组件的下载、安装、版本选择、删除（参考 AAGL），组件落 `<data>/runtimes/`、`<data>/components/`；发布包不内嵌这些二进制。此项排在 dwproton 直连与上游应用层接入之后，记为 TODO。
 - **umu 不否定**：`umu-run` 保留在可执行白名单里，与其它兜底 runner 同等对待，不单独加"不优先"标记。
 - dwproton 路径下 Proton 负责：前缀创建、DXVK/VKD3D 落盘、盘符（`z:`→`/`）、`steam.exe` 启动者。我们只负责：构造 env、拉进程、进程观测、注册表/账号、HUD 透传。
 - **HUD 不是 Proton 能力**：`MANGOHUD` / `MANGOHUD_CONFIG` 由我们透传给宿主 MangoHud 的 Vulkan 隐式层，默认关闭。

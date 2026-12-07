@@ -33,7 +33,9 @@ IRunner
 探测顺序：`/usr/share/steam/compatibilitytools.d/*` → `~/.local/share/Steam/compatibilitytools.d/*` → `~/.steam/{steam,root}/compatibilitytools.d/*` → `steamapps/common/Proton*`。
 判定 Proton 类：同时存在可执行 `proton` 与 `files/`；版本取 `version` 文件第二个字段（本机 `dwproton-11.0-18`）。`SteamLinuxRuntime*` 无 `proton`，自动排除。
 
-**不复制 runner，直接用系统包**（本机 `dwproton-bin 1:11.0_18-1`）；只记录路径与版本用于诊断与漂移告警。
+**探测优先用系统包**（本机 `dwproton-bin 1:11.0_18-1`），路径与版本记录用于诊断与漂移告警。
+
+**应用内另有一套环境管理（TODO，见 `requirements.md` R4.6/R4.8）**：runner 与 DXVK/VKD3D 组件支持应用内下载、安装、版本选择、删除，落在 `<data>/runtimes/` 与 `<data>/components/`，参考 AAGL 的组件管理。优先级排在 dwproton 直连路径与上游应用层接入之后；dwproton 仍是第一优先运行时。
 
 ## 3. Proton 会话环境
 
