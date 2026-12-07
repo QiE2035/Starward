@@ -32,10 +32,10 @@ public sealed class CanvasDevice : IDisposable
     public float Dpi => 96;
 
     /// <summary>Win2D raises this when the GPU device goes away; Skia surfaces simply fail to allocate.</summary>
-    public event EventHandler<object>? DeviceLost;
+    public event global::Windows.Foundation.TypedEventHandler<CanvasDevice, object>? DeviceLost;
 
     /// <summary>Not needed by upstream; kept so the Win2D shape is complete for future call sites.</summary>
-    public void RaiseDeviceLost() => DeviceLost?.Invoke(this, EventArgs.Empty);
+    public void RaiseDeviceLost() => DeviceLost?.Invoke(this, new object());
 
     public void Dispose()
     {
