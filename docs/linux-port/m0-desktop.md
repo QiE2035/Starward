@@ -34,7 +34,7 @@ second exit=0
 ## SNI 托盘（已通过注册与 Activate，菜单待 M1）
 
 - 实现：`src/Starward.Linux/Tray/StatusNotifierItemHost.cs`（低层 `Tmds.DBus.Protocol`，手写 Introspect / Properties.Get/GetAll/Set 与 Activate 等方法）+ `TrayService.cs`（注册 `org.kde.StatusNotifierItem-<pid>-1` 到 `org.kde.StatusNotifierWatcher`）。
-- 高层 `Tmds.DBus 0.21.2` 无法导出 `org.freedesktop.DBus.Properties`（GetAll 报 UnknownMethod），已改用低层协议 —— **这是临时垫片**，按 `AGENTS.md` 需补上游 issue 或 fork 修 `Tmds.DBus`。
+- 高层 `Tmds.DBus 0.21.2`（codegen 包）无法导出 `org.freedesktop.DBus.Properties`（GetAll 报 UnknownMethod）；改用 `Tmds.DBus.Protocol 0.95.2` —— 这是同项目的当前 API，低层实现 `IPathMethodHandler` 是其正常用法，**不是垫片**（2026-12-07 更正）。
 - 真实 Plasma 会话实测：
   - `RegisteredStatusNotifierItems` 出现 `org.kde.StatusNotifierItem-596597-1/StatusNotifierItem`；
   - `dbus-send … org.kde.StatusNotifierItem.Activate` 返回成功，窗口保持激活。
