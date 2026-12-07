@@ -33,7 +33,7 @@
 | GamepadControl | 2 | 1 | 1430 | 已纳入编译 | — |
 | GameRecord | 31 | 16 | 15675 | 已纳入编译 | — |
 | GameSelector | 15 | 7 | 4770 | 已纳入编译 | — |
-| GameSetting | 5 | 2 | 1650 | 能运行 | 页面：`STARWARD_PROBE=upstream-page` 真机渲染（`screenshots/upstream-gamesetting.png`）；读写：`STARWARD_PROBE=upstream-registry` 走上游 `GameSettingService` 读出 `1920x1080 fullscreen=True`、写入 `2560x1440 fullscreen=False` 并回读一致。页面正文仍为空，卡在 `GameEntry.InstallPath`（数据库无游戏条目），不是注册表 |
+| GameSetting | 5 | 2 | 1650 | 能运行 | 页面：`STARWARD_PROBE=upstream-page` 真机渲染并回填设置（`screenshots/upstream-game-setting.png`）；读写：页面自己的 `ApplySettingCommand` 把 `1600x900`+窗口化写进 `<data>/prefixes/hk4e_cn/pfx/user.reg`，探针回读一致。两个把关的 Skia 侧桩（`DisplayArea`、`Microsoft.Graphics.Display`）见 §2.7 |
 | Overlay | 3 | 1 | 359 | 已纳入编译 | — |
 | Passport | 5 | 1 | 1600 | 已纳入编译 | — |
 | PlayTime | 12 | 2 | 2484 | 已纳入编译 | — |
@@ -255,6 +255,20 @@ REG_SZ→`string`，其余类型抛 `NotSupportedException`。`GetValueNames`/`G
 真机证据（2026-12-08）：`STARWARD_PROBE=upstream-registry` 走上游 `GameSettingService`，输出
 `registry read: 1920x1080 fullscreen=True` / `registry write: 2560x1440 fullscreen=False; file says 2560x1440`
 / `registry seam ok`；`tests/Starward.Tests/Registry/LinuxRegistryTests.cs` 6 例覆盖读写、hive 路由、子树删除。
+
+## 2.7 Skia 侧的窗口/显示 API 补齐（fork）
+
+上游页面在 Windows 上直接调 WinAppSDK 的窗口几何与高级色彩 API；Skia 后端这两族都是 `[Uno.NotImplemented]` 生成桩。
+两处都在 fork 里实现，而不是给上游加 `try/catch`——异常在这里是「平台不会发生的事」，吞掉只会让页面静默停在初始值。
+
+| 类型 | 上游用法 | fork 实现 | 语义边界 |
+|---|---|---|---|
+| `Microsoft.UI.Windowing.DisplayArea` | `Primary`、`GetFromWindowId`、`GetFromPoint`、`OuterBounds`、`WorkArea`、`FindAll`（6 个功能） | `src/Uno.WinRT/Microsoft/UI/Windowing/DisplayArea.cs`；`Primary` 由窗口像素尺寸（`DisplayInformation.GetOrCreateForWindowId(AppWindow.MainWindowId)`）推导，`GetFromWindowId` 按窗口中心归属，单显示器模型 | `CreateWatcher()` 抛 `NotImplementedException`；多显示器/热插拔未建模（Linux 多屏后可扩展） |
+| `Microsoft.Graphics.Display.DisplayInformation` / `DisplayAdvancedColorInfo` | `CreateForWindowId(WindowId)`、`AdvancedColorInfoChanged`、`GetAdvancedColorInfo()`、`IsAdvancedColorKindAvailable` | `src/Uno.WinRT/Microsoft/Graphics/Display/DisplayInformation.cs` 与 `DisplayAdvancedColorInfo.cs`；报 SDR：sRGB 原色、SDR 白点 80 nit、`MaxLuminance`=80、无 HDR 元数据 | `GetColorProfile()`/`GetColorProfileAsync()` 抛 `NotSupportedException`（无每窗口色彩配置）；`AdvancedColorInfoChanged` 无事件源。HDR 直通归合成器（`requirements.md`） |
+
+投放：`tools/build-uno-fork.sh --package` 负责把 `Uno.WinRT.dll` 写回
+`~/.nuget/packages/uno.winrt/7.0.65/{lib/net11.0,uno-runtime/net11.0/generic}/`（原件留 `.upstream`）并覆盖 app 的 `bin/`。
+**只改 `lib/net11.0` 不会进 bin**：运行时读的是 `uno-runtime/net11.0/generic` 那份。
 
 ## 3. 例外表（临时实现）
 

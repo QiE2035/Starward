@@ -29,6 +29,7 @@ WINRT_DLL=$FORK/src/Uno.WinRT/bin/Uno.WinRT.Generic/Debug/net11.0/Uno.WinRT.dll
 COMPOSITION_DLL=$FORK/src/Uno.UI.Composition/bin/Uno.UI.Composition/Debug/net11.0/Uno.UI.Composition.dll
 GENERATOR_DLL=$FORK/src/SourceGenerators/Uno.UI.SourceGenerators/bin/Debug/netstandard2.0/Uno.UI.SourceGenerators.dll
 GENERATOR_PKG=$HOME/.nuget/packages/uno.winui/7.0.65/analyzers/dotnet/cs
+WINRT_RUNTIME=$HOME/.nuget/packages/uno.winrt/7.0.65/uno-runtime/net11.0/generic/Uno.WinRT.dll
 
 cp "$UNO_DLL" "$APP/"
 cp "$WINRT_DLL" "$APP/"
@@ -41,6 +42,12 @@ if [[ ${1:-} == --package ]]; then
   done
   cp "$UNO_DLL" "$UNO_PKG/Uno.UI.dll"
   cp "$WINRT_DLL" "$WINRT_PKG/Uno.WinRT.dll"
+  # The runtime asset (what ResolveRuntimePackAssets copies into an app's bin) lives in uno-runtime/,
+  # not lib/ — patching only lib/ silently does nothing at run time.
+  if [[ -f $WINRT_RUNTIME ]]; then
+    [[ -f $WINRT_RUNTIME.upstream ]] || cp "$WINRT_RUNTIME" "$WINRT_RUNTIME.upstream"
+    cp "$WINRT_DLL" "$WINRT_RUNTIME"
+  fi
   cp "$WEBVIEW_DLL" "$WEBVIEW_PKG/Uno.UI.WebView.X11.dll"
   cp "$COMPOSITION_DLL" "$UNO_PKG/Uno.UI.Composition.dll"
   [[ -f $GENERATOR_PKG/Uno.UI.SourceGenerators.dll.upstream ]] || cp "$GENERATOR_PKG/Uno.UI.SourceGenerators.dll" "$GENERATOR_PKG/Uno.UI.SourceGenerators.dll.upstream"

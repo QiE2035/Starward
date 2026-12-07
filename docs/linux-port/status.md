@@ -22,7 +22,7 @@
 
 | 能力 | 证据 |
 |---|---|
-| 上游 `GameSettingPage` 在 Uno head 里渲染 | `STARWARD_PROBE=upstream-page`：日志 `navigate returned True, content=Starward.Features.GameSetting.GameSettingPage`；截图 `screenshots/upstream-gamesetting.png`（页脚「应用」与提示行来自上游 XAML） |
+| 上游 `GameSettingPage` 在 Uno head 里渲染并读写设置 | `STARWARD_PROBE=upstream-page`：日志 `navigate returned True`，页面回填 `1920 × 1080` 全屏，`ApplySettingCommand` 写回 `1600 × 900` 窗口化并由 `GameSettingService` 回读一致；截图 `screenshots/upstream-game-setting.png` |
 | 上游 `GameSettingService` 读写前缀注册表 | `STARWARD_PROBE=upstream-registry`：读 `1920x1080 fullscreen=True`、写 `2560x1440 fullscreen=False` 并回读一致（`registry seam ok`） |
 | dwproton 真实拉起原神并通过反作弊 | 进程链 `proton → steam.exe → YuanShen.exe → BLPlatform64/game_security_protection.exe`，无 1114/643；`screenshots/m1-genshin-agreement.png` |
 | 运行时端到端单测（`STARWARD_E2E=1`） | `ProtonLaunchIntegrationTests`，首建 prefix 328 MB，冷启动 4–8 s |
@@ -39,8 +39,8 @@
 |---|---|---|---|
 | B1 | **WebKitGTK 无法在“不改 URL”的前提下替换响应** | 米哈游登录页只能本地供给，origin 变成回环 → 跨源调 API 失败（`Network Error`）；公告页这类整站反代不受影响 | 已定性为平台能力缺口；上游 issue 草稿在 [`issues/webkitgtk-resource-replacement.md`](issues/webkitgtk-resource-replacement.md)，待提交。登录类功能全部冻结 |
 | B2 | 登录/战绩/抽卡刷新需要真账号 | 8 类功能只能验到“请求链路通、错误映射对” | 冻结，等用户提供账号或明确替代路径 |
-| B3 | Skia 重写未开始 | 上游 5 个功能、约 200 处 Win2D/Canvas 调用 | 排在运行时之后 |
-| B4 | 上游应用层已全部纳入编译，但只有 `GameSetting` 一个目录真机跑起来 | 其余 22 个目录按路线 A 口径**都还不算移植完成** | 编译 0 错误（§3.1）；按 §4 顺序逐目录推进 |
+| B3 | Skia 绘制替换只完成编译面 | Win2D 面已由 `src/Starward.LinuxApp/Drawing/` 兼容层顶上（编译 0 错误），但运行期行为只验过设置页这一条链路；截图/HDR/小组件绘制仍需逐个真机验 | 排在运行期验收里逐目录过 |
+| B4 | 上游应用层已全部纳入编译，但只有 `GameSetting` 一个目录真机跑通（读 + 写，§3.4） | 其余 22 个目录按路线 A 口径**都还不算移植完成** | 编译 0 错误（§3.1）；按 §4 顺序逐目录推进 |
 | B5 | `hyg_cn`（官服星布谷地）从未在 dwproton 下拉起过 | 四款验收底线之一，未验证即无法结案 | 本机有 `~/Games/hyg_cn` 1.0.0（官方形状 `config.ini`），上游 `GameId.hyg_cn = ERYDdvf0w8`、数据库表映射齐全，只差真机跑一次 |
 
 ## 3.1 2026-12-08 实测：全量纳入编译已通过
@@ -60,22 +60,34 @@ NuGet 的 `Starward.Codec 0.5.2` 只有 `net10.0-windows7.0`（libavif/libjxl/li
 其余 HKCU 键读写应用自己的 `<data>/user.reg`，上游调用点一行未改。详情与两个顺带修掉的
 `WineRegistryFile` 写入 bug 见 [`porting-ledger.md`](porting-ledger.md) §2.6。
 
-`GameSettingPage` 正文仍为空，原因链已经定位到最后一环：页面 `OnLoaded` 先跑 `InitializeResolutionItem()`，
-它调 `Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(...)`；Uno 里该 API 是生成桩（全文 `[Uno.NotImplemented]`，
-连同 `Primary`/`OuterBounds`/`WorkArea`/`FindAll`），抛 `NotImplementedException`；而 `OnLoaded` 是 `async void`
-（`src/Starward/Features/PageBase.cs:44` 只在 `Loaded` 事件里 `OnLoaded()`），异常逃逸、后面的
-`InitializeGameSettingAsync()` 根本没执行——所以页面正文空白而没有任何 ERR 日志。上游共 6 个功能用 `DisplayArea`
-（`BackgroundViewWindow`、`CutsceneResourceWindow`、`BBSWebBridgeWindow`、`GameSettingPage`、`SimulateInputTipsWindow`），
-值得在 fork 里真实现，而不是在上游加 try/catch。
+上游 `GameLauncherService`/`GameEntry` 这一环早已打通（探针 seed 一个假安装目录
+`<data>/userdata/probe-game/hk4e_cn/config.ini`，`version=5.2.0` 可回读），所以空页面从来不是数据问题；
+两处把关的 Skia 侧桩（`DisplayArea`、`Microsoft.Graphics.Display`）已经补完，见 §3.4。
 
-「有没有游戏」这一环已打通：探针现在会 seed 一个假安装目录（`<data>/userdata/probe-game/hk4e_cn/config.ini`，
-`game_version=5.2.0`）并在 `GameEntry` 表写一行，日志确认 `entry=<path>`、`version=5.2.0`；同一容器里
-`GameLauncherService.GetLocalGameVersionAsync()` 也返回 `5.2.0`。所以空页面不是数据问题，就是上面那个
-`DisplayArea` 抛异常把 `OnLoaded` 打断了。
+## 3.4 spike-run 已达成：上游 `GameSettingPage` 在真机读写设置（2026-12-08）
+
+`STARWARD_PROBE=upstream-page` 把上游页面导航进 Uno head，现在它按上游自己的代码走完整条链路：
+
+- 页面显示 `1920 × 1080`、全屏勾选、分辨率下拉选中 `1920 × 1080`（截图 `screenshots/upstream-game-setting.png`）；
+- HDR 区域出现「当前显示器不支持 HDR」InfoBar —— 这是 Skia 后端如实上报 SDR（P20），不是渲染错误；
+- 探针改值后调用页面自己的 `ApplySettingCommand`（`ApplySetting` 是 `[RelayCommand]`，按钮绑的就是它），
+  上游 `GameSettingService.SetGameResolutionSetting` 把 `1600 × 900`、全屏关写进
+  `<data>/prefixes/hk4e_cn/pfx/user.reg`，文件核对：`Is Fullscreen mode`=0、`Resolution Width`=0x640、
+  `Resolution Height`=0x384。
+
+达成它需要补两处 fork（`patches.md` P19/P20）：
+
+| 缺口 | 表现 | 补法 |
+|---|---|---|
+| `Microsoft.UI.Windowing.DisplayArea` 全桩 | `InitializeResolutionItem()` 抛 `NotImplementedException`（`OnLoaded` 是 `async void`，异常逃逸且无日志）→ 正文空白 | fork 里实现单显示器模型：`Primary` 由窗口像素尺寸推导，`GetFromWindowId` 按窗口中心归属，`CreateWatcher()` 仍抛 |
+| `Microsoft.Graphics.Display.DisplayInformation` 全桩 | `CreateForWindowId` 抛 `NotImplementedException`，被上游 `catch` 吞掉 → 分辨率/HDR 全不加载，页面恒 0×0 | fork 里报 SDR：sRGB 原色、白点 80 nit、无 HDR 元数据，`AdvancedColorInfoChanged` 无事件源 |
+
+投放注意：`Uno.WinRT.dll` 的运行时资产在 `~/.nuget/packages/uno.winrt/7.0.65/uno-runtime/net11.0/generic/`，
+只改 `lib/net11.0/` 不进 bin；`tools/build-uno-fork.sh --package` 两处都覆盖并保留 `.upstream`。
 
 ## 4. 下一步（按顺序）
 
-1. **在 fork 里实现 `DisplayArea`**（`GetFromWindowId`/`GetFromPoint`/`Primary`/`OuterBounds`/`WorkArea`/`FindAll`），把 X11 屏幕几何接进来——这是 `GameSettingPage` 正文空白的唯一剩余原因，也是上游另外 4 个功能的前置。
+1. **把 `GameSetting` 记成「能运行」并推广到下一个目录**：`GameSetting` 已在真机读写（§3.4），下一个按依赖顺序取 `GameLauncher`/`GameInstall`（它们共用 `GameEntry`/`GameLauncherService`，探针里已验证路径）。
 2. 页面宿主逐步换成上游 `MainView` / `MainWindow`，退役 `src/Starward.LinuxApp/Pages/*` 的临时壳。
 3. 每推进一个目录，同步更新 `porting-ledger.md` 的状态列；运行期缺什么按 `patches.md` 口径补依赖或登记平台缺失。
 4. 登录类维持冻结；非登录部分继续。
@@ -98,4 +110,6 @@ NuGet 的 `Starward.Codec 0.5.2` 只有 `net10.0-windows7.0`（libavif/libjxl/li
 | F30 | 抽卡链接可从 `<install>/<Game>_Data/webCaches/*/Cache/Cache_Data/data_2` 读出，不依赖 WebView |
 | F37 | 上游 `Grpc.AspNetCore` 需要 `Microsoft.AspNetCore.App` 共享框架；本机只有 `Microsoft.NETCore.App`，探针用 `/tmp/dotnet11` 叠加速运行时（`DOTNET_ROOT` 指向它，且 muxer 必须是复制件而非软链），发布侧需声明该依赖或自包含发布 |
 | F38 | wine 的 `user.reg` 写回必须走「解析 → 改内存 → 原子重写」，`dword:` 值重写前要真解析（惰性字段不触发解析会写成 0）；键名比较只用解析后的反转义结果，别二次反转义 |
+| F39 | Skia 后端上 `DisplayArea` 与 `Microsoft.Graphics.Display.DisplayInformation` 都是生成桩：前者抛异常打断 `OnLoaded`，后者被上游 `try/catch` 吞掉 → 页面静默停在初始值。两处都已在 fork 里实现（P19/P20），语义是「单显示器 + SDR」 |
+| F40 | `ComboBox`/`NumberBox` 只有在页面自己赋值后才显示设置值；页面加载链一断，界面就停在控件默认值，**不要**据此判断绑定坏了 |
 | F27/F28 | Tmds `MessageWriter` 是带偏移的 ref struct，传参即丢正文；`av` 节点必须先写 variant 签名 |

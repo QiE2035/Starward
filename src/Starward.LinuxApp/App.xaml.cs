@@ -188,16 +188,64 @@ public partial class App : Application
             var window = new Window { Title = "Starward upstream probe", Content = frame };
             window.Activate();
 
+            frame.Navigated += (_, e) =>
+            {
+                Logger.Info($"upstream probe: navigated to {e.Content?.GetType().Name}");
+                if (e.Content is Microsoft.UI.Xaml.FrameworkElement loaded)
+                {
+                    loaded.Loaded += (_, _) => Logger.Info("upstream probe: Loaded event fired");
+                }
+
+                if (e.Content is System.ComponentModel.INotifyPropertyChanged notify)
+                {
+                    notify.PropertyChanged += (_, args) => Logger.Info($"upstream probe: PropertyChanged {args.PropertyName}");
+                }
+            };
+            UnhandledException += (_, e) => Logger.Error(e.Exception, $"upstream probe: unhandled ({e.Message})");
+
             var gameId = Starward.Core.HoYoPlay.GameId.FromGameBiz(Starward.Core.GameBiz.hk4e_cn);
             SeedProbeGame(gameId);
             Logger.Info($"upstream probe: navigating to GameSettingPage with {gameId}");
             bool ok = frame.Navigate(typeof(Starward.Features.GameSetting.GameSettingPage), gameId);
             Logger.Info($"upstream probe: navigate returned {ok}, content={frame.Content?.GetType().FullName ?? "null"}");
-            await Task.Delay(3000);
-            if (frame.Content is Starward.Features.GameSetting.GameSettingPage page)
+            for (int i = 0; i < 6; i++)
             {
-                // OnLoaded runs as async void: if it throws before the flags are set, the page stays empty with no log.
-                Logger.Info($"upstream probe: page flags base={page.IsBaseSettingEnable} graphics={page.IsGraphicsSettingEnable} language={page.IsLanguageSettingEnable}");
+                await Task.Delay(2000);
+                if (frame.Content is Starward.Features.GameSetting.GameSettingPage page)
+                {
+                    // OnLoaded runs as async void: if it throws before the flags are set, the page stays empty with no log.
+                    string area = "n/a";
+                    try
+                    {
+                        var windowId = page.XamlRoot.ContentIslandEnvironment.AppWindowId;
+                        var display = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(windowId, Microsoft.UI.Windowing.DisplayAreaFallback.Nearest);
+                        area = $"{display.OuterBounds.Width}x{display.OuterBounds.Height}@{display.OuterBounds.X},{display.OuterBounds.Y} primary={display.IsPrimary}";
+                    }
+                    catch (Exception ex)
+                    {
+                        area = $"{ex.GetType().Name}: {ex.Message}";
+                    }
+
+                    if (i == 1 && Environment.GetEnvironmentVariable("STARWARD_PROBE_APPLY") is "1")
+                    {
+                        // Drive the upstream save path: change the bound values, then run the page's own apply command.
+                        page.ResolutionWidth = 1600;
+                        page.ResolutionHeight = 900;
+                        page.EnableFullScreen = false;
+                        Logger.Info($"upstream probe: typing 1600x900 windowed, apply enabled={page.IsApplyButtonEnable}");
+                        page.ApplySettingCommand.Execute(null);
+                        var saved = Starward.Features.GameSetting.GameSettingService.GetGameResolutionSetting(page.CurrentGameBiz);
+                        Logger.Info($"upstream probe: after apply -> {saved?.Width}x{saved?.Height} fullscreen={saved?.IsFullScreen}");
+                    }
+                    if (i == 2)
+                    {
+                        Logger.Info($"upstream probe: apply button enabled={page.IsApplyButtonEnable}, error={page.ErrorMessage}");
+                    }
+
+
+                    var live = Starward.Features.GameSetting.GameSettingService.GetGameResolutionSetting(page.CurrentGameBiz);
+                    Logger.Info($"upstream probe: t={2 * (i + 1)}s biz={page.CurrentGameBiz} page full={page.EnableFullScreen} w={page.ResolutionWidth} h={page.ResolutionHeight} custom={page.EnableCustomResolution} live resolution={live?.Width}x{live?.Height} fullscreen={live?.IsFullScreen} area={area} flags base={page.IsBaseSettingEnable} graphics={page.IsGraphicsSettingEnable} language={page.IsLanguageSettingEnable}");
+                }
             }
         }
         catch (Exception ex)
@@ -207,6 +255,31 @@ public partial class App : Application
         await Task.CompletedTask;
     }
 
+
+    /// <summary>
+    /// Spike only: prints the visual tree so a blank page can be told apart from a page whose content is
+    /// collapsed, zero-sized or missing from the tree.
+    /// </summary>
+    private static void DumpVisualTree(Microsoft.UI.Xaml.DependencyObject node, int depth)
+    {
+        if (depth > 9)
+        {
+            return;
+        }
+
+        string description = node switch
+        {
+            Microsoft.UI.Xaml.FrameworkElement fe => $"{fe.GetType().Name} name={fe.Name} vis={fe.Visibility} size={fe.ActualWidth:F0}x{fe.ActualHeight:F0}",
+            _ => node.GetType().Name,
+        };
+        Logger.Info($"upstream probe: {new string(' ', depth * 2)}{description}");
+
+        int count = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(node);
+        for (int i = 0; i < count; i++)
+        {
+            DumpVisualTree(Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(node, i), depth + 1);
+        }
+    }
 
     /// <summary>
     /// Spike only: registers a fake install so the settings page takes the "installed" branch. The page asks
@@ -225,6 +298,15 @@ public partial class App : Application
             game_version=5.2.0
             """);
         Starward.Features.GameSelector.GameEntryService.SetInstallPath(gameId, "hyp_cn", installPath, false);
+        // Write through the upstream service so the page's own read path is exercised end to end (registry seam included).
+        Starward.Features.GameSetting.GameSettingService.SetGameResolutionSetting(gameId.GameBiz, new Starward.Features.GameSetting.GraphicsSettings_PCResolution_h431323223
+        {
+            Width = 1920,
+            Height = 1080,
+            IsFullScreen = true,
+        });
+        var roundTrip = Starward.Features.GameSetting.GameSettingService.GetGameResolutionSetting(gameId.GameBiz);
+        Logger.Info($"upstream probe: resolution round trip {roundTrip?.Width}x{roundTrip?.Height} fullscreen={roundTrip?.IsFullScreen}");
         var entry = Starward.Features.GameSelector.GameEntryService.GetFromId(gameId);
         var ini = Starward.GameInstall.GameConfigService.GetGameConfigIniAsync(installPath).GetAwaiter().GetResult();
         Logger.Info($"upstream probe: seeded install {installPath} (entry={entry?.InstallPath ?? "null"}, version={ini?.GameVersion?.ToString() ?? "null"}, data={Starward.AppConfig.UserDataFolder})");
