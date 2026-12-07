@@ -27,6 +27,7 @@ public sealed partial class MainWindow : Window
             "selfquery" => typeof(SelfQueryPage),
             "record" => typeof(GameRecordPage),
             "window" => typeof(LauncherPage),
+            "window-webview" => typeof(LauncherPage),
             "settings" => typeof(SettingsPage),
             "notices" => typeof(NoticesPage),
             "installinfo" => typeof(LauncherPage),
@@ -84,6 +85,16 @@ public sealed partial class MainWindow : Window
                 {
                     launcher.ProbeCloud();
                 }
+            });
+        }
+
+        if (Environment.GetEnvironmentVariable("STARWARD_PROBE") == "window-webview")
+        {
+            // Probe hook: prove a WebView renders inside a secondary window, not only in the main one.
+            DispatcherQueue.TryEnqueue(async () =>
+            {
+                await System.Threading.Tasks.Task.Delay(2500);
+                SecondaryWindow.Open(typeof(HypLoginPage), null, "Starward · 登录");
             });
         }
 
@@ -228,6 +239,7 @@ public sealed partial class MainWindow : Window
             "environment" => typeof(EnvironmentPage),
             "selfquery" => typeof(SelfQueryPage),
             "window" => typeof(LauncherPage),
+            "window-webview" => typeof(LauncherPage),
             "settings" => typeof(SettingsPage),
             "notices" => typeof(NoticesPage),
             "installinfo" => typeof(LauncherPage),

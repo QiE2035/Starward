@@ -37,7 +37,7 @@ public static class UigfExporter
 
         var root = Map();
         root["hk4e"] = Archives(GenshinRows(selected), "GenshinGachaItem");
-        root["hkrpg"] = Archives(StarRailRows(selected), "StarRailGachaItem");
+        root["hkrpg"] = Archives(StarRailRows(selected), "StarRailGachaItem", withBanner: true);
         root["nap"] = Archives(ZZZRows(selected), "ZZZGachaItem");
 
         int total = root["hk4e"]!.AsArray().Sum(x => x!["list"]!.AsArray().Count)
@@ -76,6 +76,7 @@ public static class UigfExporter
         public string ItemType { get; set; } = string.Empty;
         public long RankType { get; set; }
         public long GachaType { get; set; }
+        public long GachaId { get; set; }
         public long Count { get; set; }
         public string? Lang { get; set; }
     }
@@ -83,8 +84,16 @@ public static class UigfExporter
     private static IEnumerable<Row> GenshinRows(HashSet<long>? uids)
         => Read("GenshinGachaItem", uids);
 
-    private static IEnumerable<Row> StarRailRows(HashSet<long>? uids)
-        => Read("StarRailGachaItem", uids);
+    private static List<Row> StarRailRows(HashSet<long>? uids)
+    {
+        using var conn = StarwardDatabase.CreateConnection();
+        string where = uids is null ? string.Empty : "WHERE Uid IN @uids";
+        return conn.Query<Row>($"""
+            SELECT Uid, Id, Name, Time, ItemId, ItemType, RankType, GachaType, GachaId, Count, Lang
+            FROM StarRailGachaItem {where}
+            ORDER BY Uid, Time DESC, Id DESC;
+            """, new { uids = uids?.ToArray() }).AsList();
+    }
 
     private static IEnumerable<Row> ZZZRows(HashSet<long>? uids)
         => Read("ZZZGachaItem", uids);
@@ -103,7 +112,7 @@ public static class UigfExporter
 
     // ------------------------------------------------------------- file shape
 
-    private static JsonArray Archives(IEnumerable<Row> rows, string table)
+    private static JsonArray Archives(IEnumerable<Row> rows, string table, bool withBanner = false)
     {
         var archives = new JsonArray();
         foreach (var group in rows.GroupBy(x => x.Uid))
@@ -111,7 +120,7 @@ public static class UigfExporter
             var list = new JsonArray();
             foreach (var row in group)
             {
-                list.Add(new JsonObject
+                var item = new JsonObject
                 {
                     ["uid"] = row.Uid.ToString(),
                     ["id"] = row.Id.ToString(),
@@ -123,7 +132,13 @@ public static class UigfExporter
                     ["item_id"] = row.ItemId.ToString(),
                     ["count"] = row.Count.ToString(),
                     ["lang"] = row.Lang ?? "zh-cn",
-                });
+                };
+                if (withBanner)
+                {
+                    // Star Rail's items name the banner they came from; writing 0 back would lose it on a round trip.
+                    item["gacha_id"] = row.GachaId.ToString();
+                }
+                list.Add(item);
             }
 
             archives.Add(new JsonObject

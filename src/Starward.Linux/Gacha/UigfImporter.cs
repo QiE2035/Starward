@@ -81,9 +81,10 @@ public static class UigfImporter
         int zzz = Write("ZZZGachaItem", file.nap);
         int beyond = WriteBeyond(file.hk4e_ugc);
 
-        var uids = (file.hk4e ?? []).Concat(file.hkrpg ?? []).Concat(file.nap ?? [])
-            .Where(x => x.Uid > 0)
-            .Select(x => x.Uid)
+        var uids = (file.hk4e ?? []).Select(x => x.Uid)
+            .Concat((file.hkrpg ?? []).Select(x => x.Uid))
+            .Concat((file.nap ?? []).Select(x => x.Uid))
+            .Where(uid => uid > 0)
             .Distinct()
             .OrderBy(x => x)
             .ToArray();
@@ -144,7 +145,6 @@ public static class UigfImporter
             ItemType = item.ItemType ?? string.Empty,
             item.RankType,
             item.GachaType,
-            GachaId = item is StarRailGachaItem starRail ? starRail.GachaId : 0,
             Count = item.Count == 0 ? 1 : item.Count,
             item.Lang,
         }).ToArray();
@@ -193,27 +193,27 @@ public static class UigfImporter
 
 
     /// <summary>
-    /// Star Rail's table carries a extra <c>GachaId</c> that the UIGF file does not have: it is the banner the
-    /// item was pulled from, which the official API returns but every exporter drops. Imported rows get 0,
-    /// which reads as "banner unknown" rather than a wrong banner.
+    /// Star Rail's table carries an extra <c>GachaId</c>: the banner an item was pulled from. UIGF 4 records it as
+    /// <c>gacha_id</c>, and files written before that field existed leave it 0, which reads as "banner unknown".
     /// </summary>
-    private static int WriteStarRail(List<UigfArchive>? archives)
+    private static int WriteStarRail(List<UigfStarRailArchive>? archives)
     {
-        var rows = Flatten(archives)
-            .Select(x => new
-            {
-                x.Uid,
-                x.Id,
-                x.Name,
-                x.Time,
-                x.ItemId,
-                x.ItemType,
-                x.RankType,
-                x.GachaType,
-                GachaId = 0,
-                x.Count,
-                x.Lang,
-            })
+        var rows = (archives ?? [])
+            .SelectMany(archive => (archive.List ?? []).Where(item => archive.Uid > 0 && item.Id > 0)
+                .Select(item => new
+                {
+                    Uid = archive.Uid,
+                    item.Id,
+                    Name = item.Name ?? string.Empty,
+                    Time = item.Time == default ? string.Empty : item.Time.ToString("yyyy-MM-dd HH:mm:ss"),
+                    item.ItemId,
+                    ItemType = item.ItemType ?? string.Empty,
+                    item.RankType,
+                    item.GachaType,
+                    item.GachaId,
+                    Count = item.Count == 0 ? 1 : item.Count,
+                    Lang = item.Lang ?? archive.Lang,
+                }))
             .ToArray();
         if (rows.Length == 0)
         {
@@ -282,7 +282,7 @@ public static class UigfImporter
 
         [JsonPropertyName("hk4e")] public List<UigfArchive>? hk4e { get; set; }
 
-        [JsonPropertyName("hkrpg")] public List<UigfArchive>? hkrpg { get; set; }
+        [JsonPropertyName("hkrpg")] public List<UigfStarRailArchive>? hkrpg { get; set; }
 
         [JsonPropertyName("nap")] public List<UigfArchive>? nap { get; set; }
 
@@ -305,6 +305,20 @@ public static class UigfImporter
         [JsonPropertyName("lang")] public string? Lang { get; set; }
 
         [JsonPropertyName("list")] public List<GachaLogItem>? List { get; set; }
+    }
+
+
+    /// <summary>
+    /// Star Rail's archive is the same shape as the others, but its items carry <c>gacha_id</c>, the banner they
+    /// were pulled from. Typing the list keeps that field instead of dropping it into the base item type.
+    /// </summary>
+    private sealed class UigfStarRailArchive
+    {
+        [JsonPropertyName("uid")] public long Uid { get; set; }
+
+        [JsonPropertyName("lang")] public string? Lang { get; set; }
+
+        [JsonPropertyName("list")] public List<StarRailGachaItem>? List { get; set; }
     }
 
 

@@ -166,6 +166,13 @@ Tray/TrayService.cs
 
 ## 9. 变更日志
 
+### 2026-12-07 · 星穹铁道卡池 id 导入保真（功能 5 的一项）
+
+- 旧实现把 hkrpg 的 archive 反序列化成基类 `GachaLogItem`，`item is StarRailGachaItem` 恒为 false，`GachaId` 永远写 0（UIGF 4 里这个字段就是 `gacha_id`，上游 `UIGF4` 导入时缺了会直接抛错）。
+- 修法：新增私有 `UigfStarRailArchive`（`List<StarRailGachaItem>`），`WriteStarRail` 直接从这里压平，`gacha_id` 落进 `StarRailGachaItem.GachaId`；文件没有该字段时依然是 0，读作"卡池未知"，不猜。
+- 导出侧补回 `gacha_id`（只对 hkrpg 写，其它游戏的 item 不会多出这个键），这样"导入 → 导出"不再丢信息。
+- 测试：`UigfImporterTests` 加 2 例（带 id 保真、缺字段为 0），`UigfExporterTests` 加 1 例（hkrpg 有 `gacha_id`、hk4e 没有）。
+
 ### 2026-12-07 · 第二窗口内的 WebView（功能 22 收口）
 
 - 之前 ViewHost 只验证了"第二个窗口能显示同一页"，窗口里的 WebView 内容一直挂着。这次用 `STARWARD_PROBE=window-webview` 开一个 `SecondaryWindow` 装 `HypLoginPage`：SDK 页面在第二窗口里正常渲染（截图 `second-window-webview.png`），说明 WebView host 不绑主窗口。

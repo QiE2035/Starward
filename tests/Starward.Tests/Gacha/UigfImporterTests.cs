@@ -36,7 +36,7 @@ public class UigfImporterTests
             }
           ],
           "hkrpg": [
-            { "uid": 200000002, "list": [ { "id": "2001", "gacha_type": "11", "name": "银河铁道之夜", "item_type": "光锥", "rank_type": "5", "time": "2024-02-02 03:04:05", "item_id": "23000", "count": "1" } ] }
+            { "uid": 200000002, "list": [ { "id": "2001", "gacha_id": "2002", "gacha_type": "11", "name": "银河铁道之夜", "item_type": "光锥", "rank_type": "5", "time": "2024-02-02 03:04:05", "item_id": "23000", "count": "1" } ] }
           ],
           "nap": [
             { "uid": 300000003, "list": [ { "id": "3001", "gacha_type": "2", "name": "音擎", "item_type": "音擎", "rank_type": "4", "time": "2024-03-02 03:04:05", "item_id": "10001", "count": "1" } ] }
@@ -46,6 +46,36 @@ public class UigfImporterTests
           ]
         }
         """;
+
+    [Fact]
+    public void Star_Rail_items_keep_the_banner_they_were_pulled_from()
+    {
+        NewDatabase();
+
+        UigfImporter.ImportFromJson(Sample);
+
+        using var conn = StarwardDatabase.CreateConnection();
+        (long Id, long GachaId) row = conn.QuerySingle<(long, long)>(
+            "SELECT Id, GachaId FROM StarRailGachaItem WHERE Id = 2001;");
+        Assert.Equal(2001, row.Id);
+        Assert.Equal(2002, row.GachaId);
+    }
+
+
+    [Fact]
+    public void Star_Rail_items_without_a_banner_id_read_as_unknown()
+    {
+        NewDatabase();
+
+        UigfImporter.ImportFromJson("""
+            { "info": { "version": "v4.1" },
+              "hkrpg": [ { "uid": 200000002, "list": [ { "id": "2003", "gacha_type": "1", "name": "锋镝", "item_type": "光锥", "rank_type": "3", "time": "2024-02-03 03:04:05", "item_id": "20000", "count": "1" } ] } ] }
+            """);
+
+        using var conn = StarwardDatabase.CreateConnection();
+        Assert.Equal(0, conn.ExecuteScalar<long>("SELECT GachaId FROM StarRailGachaItem WHERE Id = 2003;"));
+    }
+
 
     [Fact]
     public void Imports_every_game_into_its_own_table()

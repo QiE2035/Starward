@@ -29,7 +29,7 @@ public class UigfExporterTests
           "hk4e": [ { "uid": 100000001, "lang": "zh-cn", "list": [
             { "id": "1002", "gacha_type": "301", "name": "阿莫斯之弓", "item_type": "武器", "rank_type": "5", "time": "2024-01-03 03:05:05", "item_id": "15503", "count": "1" },
             { "id": "1001", "gacha_type": "301", "name": "天空之翼", "item_type": "武器", "rank_type": "5", "time": "2024-01-02 03:04:05", "item_id": "15502", "count": "1" } ] } ],
-          "hkrpg": [ { "uid": 200000002, "list": [ { "id": "2001", "gacha_type": "11", "name": "银河铁道之夜", "item_type": "光锥", "rank_type": "5", "time": "2024-02-02 03:04:05", "item_id": "23000", "count": "1" } ] } ]
+          "hkrpg": [ { "uid": 200000002, "list": [ { "id": "2001", "gacha_id": "2002", "gacha_type": "11", "name": "银河铁道之夜", "item_type": "光锥", "rank_type": "5", "time": "2024-02-02 03:04:05", "item_id": "23000", "count": "1" } ] } ]
         }
         """;
 
@@ -60,6 +60,25 @@ public class UigfExporterTests
             Assert.Equal("2024-01-02 03:04:05", conn.ExecuteScalar<string>("SELECT Time FROM GenshinGachaItem WHERE Id = 1001"));
         }
     }
+
+    [Fact]
+    public void Star_Rail_rows_write_their_banner_id_back()
+    {
+        NewDatabase();
+        UigfImporter.ImportFromJson(Sample);
+
+        string file = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".json");
+        UigfExporter.Export(file);
+
+        using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(file));
+        System.Text.Json.JsonElement item = doc.RootElement.GetProperty("hkrpg")[0].GetProperty("list")[0];
+        Assert.Equal("2002", item.GetProperty("gacha_id").GetString());
+
+        // Other games have no such field, so they must not grow one.
+        System.Text.Json.JsonElement genshin = doc.RootElement.GetProperty("hk4e")[0].GetProperty("list")[0];
+        Assert.False(genshin.TryGetProperty("gacha_id", out _));
+    }
+
 
     [Fact]
     public void Writes_v4_with_the_keys_other_tools_expect()
