@@ -1,7 +1,10 @@
-# 界面规格：新增/变更部分（Linux 移植）
+# 界面规格：新增与变更部分
 
-配套文档：`AGENTS.md`（界面分层裁决）、`plan-dwproton-first.md`（运行时能力）。
-本文只写**与 Windows 版不同或新增**的界面，其余沿用 Starward 原有页面结构。
+> **唯一职责**：Linux 侧**与 Windows 版不同或新增**的页面结构与交互。
+> **不负责**：上游页面本身（以上游 XAML 为准，不在此复述）、实现状态（见 `status.md`）、需求口径（见 `requirements.md` R10）。
+> 更新时机：界面口径变化时。
+
+配套：`requirements.md` R10（界面分层）、`runtime.md`（运行时能提供什么）。其余沿用 Starward 原有页面结构。
 
 ---
 

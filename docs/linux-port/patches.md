@@ -1,8 +1,12 @@
 # 依赖补丁台账
 
-规则见 `AGENTS.md` 的「fork 即用，PR 顺带」：依赖有缺口就补依赖本身，不在应用层绕路；每处补丁必须记账（改了什么、为什么、怎么跟随上游）；临时垫片必须挂上游 issue 编号。
+> **唯一职责**：每一处 fork / patch / 临时 shim 的动机、位置、影响面与跟随上游的方式。
+> **不负责**：功能设计与验收（见 `requirements.md` / `acceptance-table.md`）。
+> 更新时机：新增、撤销或升级任意一处补丁时。
 
-依赖指 Uno、Tmds.DBus、Silk.NET 这类第三方；Starward 自身的服务层不记在这里，它的复用问题记 `state.md` 的缺口台账。
+规则见 `AGENTS.md` 的「fork 即用，PR 顺带」：依赖有缺口就补依赖本身，不在应用层绕路；每处补丁必须记账；临时垫片必须挂上游 issue 编号。
+
+依赖指 Uno、Tmds.DBus、Silk.NET 这类第三方；Starward 自身服务层的问题记 `status.md` 的阻塞表。
 
 ## 状态说明
 
@@ -23,7 +27,7 @@
 | P4 | Uno 的 Skia/X11 宿主 | NVIDIA 下 WebKitGTK DMABUF 渲染白屏（`Failed to create GBM buffer of size …`） | **不需要改 Uno**：开关必须在 WebKit 的 GL 初始化之前进入进程环境，而那一刻仍在应用进程内 —— 用 `libc setenv` 直接写 C 环境（`src/Starward.Linux/Interop/WebViewEnvironment.cs` 的 `NativeWriter`），不再自重启 | 已闭环，见下条 |
 | P5 | Uno（AppLifecycle） | `RedirectActivationToAsync` 原本是空实现，`FindOrRegisterForKey` 永远返回当前实例（等价于没有单实例） | 在 Uno 里实现跨进程转发：`src/Uno.WinRT/Microsoft/Windows/AppLifecycle/AppInstance.Redirection.cs` —— 每个 key 一个 Unix 域套接字（`$XDG_RUNTIME_DIR/uno-appinstance/<key>.sock`），先 `Connect` 成功即「已有实例」、失败则 `Bind`+`Listen` 成为属主；属主用后台 accept 循环收 JSON 行（`kind`/`commandLine`/`uri`）并触发 `Activated`；`UnregisterKey()` 关监听并删套接字 | 已闭环，见下条 |
 | P6 | Uno（Windows.Graphics.Capture） | **平台级 API 形状绑定 D3D，不是可填的实现缺口**。证据：`src/Uno.WinRT/Generated/3.0.0.0/Windows.Graphics.Capture/Direct3D11CaptureFrame.cs:27` 的 `Surface` 返回 `Windows.Graphics.DirectX.Direct3D11.IDirect3DSurface`（D3D11 纹理面，Uno 无 D3D 层），`:31` 抛 `ApiInformation.CreateNotImplementedException`；`GraphicsCapturePicker.cs` 25 行全桩；`GraphicsCaptureItem` 的 `TryCreateFromWindowId(WindowId)` 语义即 HWND | 不收编：填它等于发明一个假的 `IDirect3DSurface` | **结案（平台差异）**。应用侧 `src/Starward.Linux/Capture/ScreenshotPortal.cs` 走 `org.freedesktop.portal.Screenshot` 是契约层的正确等价物，功能 17 验收 ✅ |
-| P9 | Uno.UI + Uno.UI.WebView.X11 7.0.65 | WebView2 的消息面在 Uno 上全是桩：`AddScriptToExecuteOnDocumentCreatedAsync`、`RemoveScriptToExecuteOnDocumentCreated`、`PostWebMessageAsJson`、`PostWebMessageAsString` 都 `throw`（`src/Uno.UI/Generated/3.0.0.0/Microsoft.Web.WebView2.Core/CoreWebView2.cs`），provider 只注册了 WebKit 的脚本消息处理器 `unoWebView`，**没有 `window.chrome.webview`**，于是照 Edge 写的页面（米哈游登录 bundle）一个消息也发不出来 | Uno 源：新增 `src/Uno.UI/UI/Xaml/Controls/WebView/Native/ISupportsWebMessageApi.cs`（能力接口，避免改 `INativeWebView` 打破 Android/Wasm 实现）+ `CoreWebView2` 手写四个成员并删生成桩；provider 新增 `src/AddIns/Uno.UI.WebView.X11/X11NativeWebView.WebMessageApi.cs` —— 文档起始注入 `chrome.webview` shim（`postMessage` → `webkit.messageHandlers.unoWebView`，`addEventListener('message')` ← `__dispatch`），`PostWebMessage` 反过来调用 `__dispatch` | 已接入（真机回环：页面 `postMessage` 到宿主、宿主 `PostWebMessageAsJson` 回页面，截图 `webview-message.png`；登录 bundle 自己用上 `HYPClient`/`CefViewQuery` 并渲出深色登录框，`hyp-login-host.png`） |
+| P9 | Uno.UI + Uno.UI.WebView.X11 7.0.65 | WebView2 的消息面在 Uno 上全是桩：`AddScriptToExecuteOnDocumentCreatedAsync`、`RemoveScriptToExecuteOnDocumentCreated`、`PostWebMessageAsJson`、`PostWebMessageAsString` 都 `throw`（`src/Uno.UI/Generated/3.0.0.0/Microsoft.Web.WebView2.Core/CoreWebView2.cs`），provider 只注册了 WebKit 的脚本消息处理器 `unoWebView`，**没有 `window.chrome.webview`**，于是照 Edge 写的页面（米哈游登录 bundle）一个消息也发不出来 | Uno 源：新增 `src/Uno.UI/UI/Xaml/Controls/WebView/Native/ISupportsWebMessageApi.cs`（能力接口，避免改 `INativeWebView` 打破 Android/Wasm 实现）+ `CoreWebView2` 手写四个成员并删生成桩；provider 新增 `src/AddIns/Uno.UI.WebView.X11/X11NativeWebView.WebMessageApi.cs` —— 文档起始注入 `chrome.webview` shim（`postMessage` → `webkit.messageHandlers.unoWebView`，`addEventListener('message')` ← `__dispatch`），`PostWebMessage` 反过来调用 `__dispatch` | 已接入（真机回环：页面 `postMessage` 到宿主、宿主 `PostWebMessageAsJson` 回页面，截图 `screenshots/webview-message.png`；登录 bundle 自己用上 `HYPClient`/`CefViewQuery` 并渲出深色登录框，`screenshots/hyp-login-host.png`） |
 | P10 | Uno.UI + Uno.UI.WebView.X11 7.0.65 | `CoreWebView2.WebResourceResponseReceived` 在 Uno 上整个缺失（生成代码只有空壳，provider 无从上报），而米哈游登录要读页面 `POST /account/login` 的响应体才能拿 stoken | Uno 源：新增 `ISupportsWebResourceResponseReceived.cs`（`WebResourceResponseInfo` record + 能力接口）与 `CoreWebView2WebResourceResponseReceived.cs`（视图带 `StatusCode`/`ReasonPhrase`/`Headers`/`GetContentAsync`，args 的 `Request` 用观察到的 URI/Method）；`CoreWebView2` 手写事件，首个订阅者打开捕获。provider 新增 `X11NativeWebView.WebResourceResponseCapture.cs`：WebKitGTK 拿不到响应体（`WebKitWebResource` 只给 URI/头，data 信号无托管封装），改为在文档起始注入脚本包装页面自己的 `fetch` 与 `XMLHttpRequest`，把 status/headers/body（base64，上限 512KB）经 `unoWebView` 消息通道回传，命中 `__uno_response` 的消息不再转发给应用的 `WebMessageReceived` | 已接入（真机回环页 fetch + XHR 两条都上报 200 与 25 字节体；HYP 登录页运行时也能上报，被页面取消的请求 status=0 一律丢弃） |
 | P8 | Uno（Launcher） | `LaunchFolderAsync`（两个重载）在生成代码里无条件 throw（`src/Uno.WinRT/Generated/3.0.0.0/Windows.System/Launcher.cs:104-113`），只有 `LaunchUriAsync` 有 Skia 实现 | 不阻塞：`LaunchUriAsync(new Uri(path))` 走 `file://`，xdg-open 交默认文件管理器，行为等价 | 待裁决 |
 | P7 | Tmds.DBus | **不是垫片，账记错了**。`src/Starward.Linux/Starward.Linux.csproj:20` 引用的是 `Tmds.DBus.Protocol 0.95.2` —— 同项目当前 API（nuspec："Modern, low-level, high-performance D-Bus library for .NET that is NativeAOT compatible"），它本来就要求实现 `IPathMethodHandler` 自己写编解码；`Tmds.DBus 0.21.2` 是旧的 codegen 包（`RegisterObjectAsync` + 生成的导出对象），也是当初 `Properties.GetAll` 报 `UnknownMethod` 的那条路 | 无需 fork；`status-notifier` 那份手写实现就是该库的正常用法 | **结案（非垫片）**，`m0-desktop.md` 的旧表述一并更正 |
@@ -77,7 +81,7 @@ Uno 的补丁不是靠文档描述、而是靠一份可构建的源码树支撑�
 
 早期在 `/tmp/uno-fork` 里直接改源码是错的：`/tmp` 在重启后不保证存在，补丁会连同构建产物一起消失。现在源码树在项目目录下、改动已提交在 `starward-linux` 分支上；`docs/linux-port/uno-patches/` 里的 diff 仍保留，用于在没有 fork 的机器上复现。跟随上游的做法见上文「跟随上游的方式」。
 
-- **P4 收尾（2026-12-07）**：此前把「`WEBKIT_DISABLE_DMABUF_RENDERER` 进程内设置无效」当成事实（state.md F26），据此加了「判定 NVIDIA → 带变量重启自己一次」。重测发现该结论只对 **`Environment.SetEnvironmentVariable`** 成立：托管层写的是运行时自己的环境副本，WebKit 读的是 C 环境。改为 `DllImport("libc") setenv` 后，进程内一次写入即可生效。
+- **P4 收尾（2026-12-07）**：此前把「`WEBKIT_DISABLE_DMABUF_RENDERER` 进程内设置无效」当成事实（该结论已被证伪，作废），据此加了「判定 NVIDIA → 带变量重启自己一次」。重测发现该结论只对 **`Environment.SetEnvironmentVariable`** 成立：托管层写的是运行时自己的环境副本，WebKit 读的是 C 环境。改为 `DllImport("libc") setenv` 后，进程内一次写入即可生效。
   - 真机（`env -u WEBKIT_DISABLE_DMABUF_RENDERER -u STARWARD_REEXEC`，即完全干净的环境）：`gbm=0` 条 GBM 报错，`STARWARD_PROBE=webview` 页面正常渲染，截图 `docs/linux-port/dmabuf-inprocess.png`。自重启（`STARWARD_REEXEC` 标记、`TryRestart`、重启后 argv 修补）全部删除。
   - 单测：`WebViewEnvironmentTests` 10 例（含 `The_default_writer_reaches_the_c_environment_that_webkit_reads` —— 写 `STARWARD_ENV_PROBE_*` 后用 `getenv` 读回，证明走的是 C 环境）。
   - 结论修正：这不是 Uno 宿主缺陷，P4 从「待补」改为「应用侧已正确实现，无需 fork」。
@@ -88,4 +92,4 @@ Uno 的补丁不是靠文档描述、而是靠一份可构建的源码树支撑�
   - 投放注意：`AppInstance` 在 **`Uno.WinRT.dll`**（包 `uno.winrt`）里，不在 `Uno.UI.dll`；本地构建要用 **`Uno.WinRT.Generic.csproj`** 这个 flavor（`Reference` flavor 不含 `.skia.cs` 部分，缺 `CoreDispatcher.DispatchOverride` → 运行期 `MissingMethodException`）。`tools/build-uno-fork.sh` 已改成构建并投放 Generic。
 
 - **P3/P4 收尾（2026-12-07）**：拦截实现里不再往 stderr 打每请求一行（改为 `LogLevel.Trace`，并只在启用时才格式化字符串）；`webview-resource-requested.patch` 已按最新 fork 重新导出（1051 行）。
-  - 应用侧验证：`HypLoginPage` 导航真实源，`index.html`（923 B）/`vendors…js`（3.5 MB）/`main…js` 全部由 `WebResourceRequested` 从 `Assets/Web/hyp_cn` 供给，图片与登录 API 落到网络；`NoticesPage` 直接导航 `sdk.mihoyo.com` 亦完整渲染（`hyp-login.png`、`notices-page.png`）。
+  - 应用侧验证：`HypLoginPage` 导航真实源，`index.html`（923 B）/`vendors…js`（3.5 MB）/`main…js` 全部由 `WebResourceRequested` 从 `Assets/Web/hyp_cn` 供给，图片与登录 API 落到网络；`NoticesPage` 直接导航 `sdk.mihoyo.com` 亦完整渲染（`screenshots/hyp-login.png`、`screenshots/notices-page.png`）。

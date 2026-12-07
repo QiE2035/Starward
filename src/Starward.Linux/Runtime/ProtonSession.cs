@@ -31,7 +31,7 @@ public sealed record ProtonLaunchPlan(
 /// <summary>
 /// Builds the launch plan for <c>proton waitforexitandrun</c>.
 ///
-/// Design notes (see docs/linux-port/state.md F1/F8/F9):
+/// Design notes (see docs/linux-port/runtime.md "现行实测事实" F1/F8/F9):
 /// <list type="bullet">
 /// <item>Only four <c>STEAM_COMPAT_*</c> variables are required; no Steam client is involved.</item>
 /// <item><c>UMU_ID</c> is never set implicitly: without it Proton uses its own
