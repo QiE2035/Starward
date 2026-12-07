@@ -166,6 +166,16 @@ Tray/TrayService.cs
 
 ## 9. 变更日志
 
+### 2026-12-07（WebView2 消息面：补 Uno，不绕路）
+
+- 缺口证据：`src/Uno.UI/Generated/3.0.0.0/Microsoft.Web.WebView2.Core/CoreWebView2.cs` 里 `AddScriptToExecuteOnDocumentCreatedAsync`、`RemoveScriptToExecuteOnDocumentCreated`、`PostWebMessageAsJson`、`PostWebMessageAsString` 全是 `[Uno.NotImplemented]` 桩；provider 只 `RegisterScriptMessageHandler("unoWebView")`，没有 `window.chrome.webview`。
+- Uno 侧（fork 提交 `22fe568a`，台账 P9）：新增能力接口 `ISupportsWebMessageApi`（不改 `INativeWebView`，避免打破 Android/Wasm 实现）；`CoreWebView2` 手写四个成员并删掉生成桩；provider 新增 `X11NativeWebView.WebMessageApi.cs` —— 文档起始注入 `chrome.webview` shim（`postMessage` → `webkit.messageHandlers.unoWebView`，宿主 → 页面走 `__dispatch`），`AddScriptToExecuteOnDocumentCreated` 用 `UserScript` + 字典按 id 移除。
+- 真机回环（截图 `webview-message.png`）：页面 `shim: window.chrome.webview 已注入`，发送 `{"kind":"query","id":7,"action":"ping"}`，收到宿主回的 `{"kind":"resolve","id":7,"json":"pong"}`。
+- 登录页接上游宿主脚本（截图 `hyp-login-host.png`）：`src/Starward.Linux/Passport/hyp-login-host.js` 从 `src/Starward/Features/Passport/HypLoginWindow.xaml.cs` 的 `JsScript`（第 557–680 行）抽出为嵌入资源，`HypHostScript.Text` 读取；`HypLoginPage` 打开 `Settings.IsWebMessageEnabled`、`AddScriptToExecuteOnDocumentCreatedAsync`、`WebMessageReceived` 里实现 `query/getSettings`（回当前 UI 语言）与 `invoke/openInBrowser|exitApp`，其余 `invoke` 记 INFO 忽略。真机日志出现 `hyp login query getSettings -> {"language":"zh-CN"}`、`invoke trackBiz/notifyFEAppInfo/updateRoute`，**页面自己换成了深色登录框**（bundle 的 CSS 生效），说明 `HYPClient`/`CefViewQuery` 已被页面真正调用。
+- 坑：`invoke` 的方法名在 `name` 字段（不是 `method`），照上游 `HandleHostInvoke` 读 `node["name"]`。
+- 待办：`WebResourceResponseReceived`（上游靠它从 `/account/` 的 POST 响应里取 stoken）在 Uno 里仍是桩，属 P10 候选；真账号登录需要它。
+
+
 ### 2026-12-07（手柄改用 Silk.NET.SDL）
 
 - 新增 `src/Starward.Linux/Gamepad/SdlGamepads.cs`：`SlidGamepad(Index, Name, IsController)` + `List()`/`Default()` + `BeginReading/EndReading`；SDL 负责设备发现、控制器映射与热插拔。

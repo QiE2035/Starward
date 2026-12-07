@@ -37,6 +37,17 @@ public sealed partial class WebViewProbePage : Page
             return;
         }
 
+        // STARWARD_WEBMSG proves the WebView2 message API end to end: the page posts through
+        // window.chrome.webview the way Edge pages do, and the host answers with PostWebMessageAsJson.
+        var messageRoot = Environment.GetEnvironmentVariable("STARWARD_WEBMSG");
+        if (!string.IsNullOrEmpty(messageRoot))
+        {
+            ContentHost.Visibility = Microsoft.UI.Xaml.Visibility.Visible;
+            ErrorText.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
+            _ = AttachMessageProbeAsync(messageRoot);
+            return;
+        }
+
         // A remote URL bypasses the loopback host: the gate proved local rendering, this proves the
         // network stack (TLS, redirects, script) that the real login and record pages need.
         var url = Environment.GetEnvironmentVariable("STARWARD_WEBVIEW_URL");
@@ -111,6 +122,30 @@ public sealed partial class WebViewProbePage : Page
             Log.Error($"webres probe failed: {ex}");
             ErrorText.Visibility = Microsoft.UI.Xaml.Visibility.Visible;
             ErrorText.Text = $"WebResourceRequested 探针失败：{ex.Message}";
+        }
+    }
+
+    private async System.Threading.Tasks.Task AttachMessageProbeAsync(string root)
+    {
+        try
+        {
+            _host = LocalContentHost.Start(root);
+            await ContentHost.EnsureCoreWebView2Async();
+            var core = ContentHost.CoreWebView2;
+            core.WebMessageReceived += (_, e) =>
+            {
+                var message = e.TryGetWebMessageAsString();
+                Log.Info($"webmsg page->host: {message}");
+                core.PostWebMessageAsJson($"{{\"kind\":\"resolve\",\"id\":7,\"json\":\"pong\"}}");
+            };
+            AddressText.Text = $"内容源：{_host.BaseAddress}（chrome.webview 消息探针）";
+            core.Navigate(_host.BaseAddress.ToString());
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"webmsg probe failed: {ex}");
+            ErrorText.Visibility = Microsoft.UI.Xaml.Visibility.Visible;
+            ErrorText.Text = $"消息探针失败：{ex.Message}";
         }
     }
 

@@ -32,6 +32,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Passport\hyp-login-host.js" LogicalName="Starward.Linux.Passport.hyp-login-host.js" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Starward.GameInstall\Starward.GameInstall.csproj" />
   </ItemGroup>
 

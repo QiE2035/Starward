@@ -3,11 +3,14 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
 using Microsoft.Web.WebView2.Core;
 using Starward.Linux.Passport;
+using Windows.System;
+using Log = Starward.Linux.Logger;
 
 namespace Starward.LinuxApp.Pages;
 
@@ -58,8 +61,14 @@ public sealed partial class HypLoginPage : Page
         {
             await LoginView.EnsureCoreWebView2Async();
             CoreWebView2 core = LoginView.CoreWebView2;
+            core.Settings.IsWebMessageEnabled = true;
+            core.WebMessageReceived += OnWebMessageReceived;
             core.WebResourceRequested += OnWebResourceRequested;
             core.AddWebResourceRequestedFilter($"{Host}/*", CoreWebView2WebResourceContext.All);
+
+            // The bundle only knows how to talk through HYPClient/CefViewQuery, which exist on the
+            // Windows host; the script installs them on top of chrome.webview before the page runs.
+            await core.AddScriptToExecuteOnDocumentCreatedAsync(HypHostScript.Text);
 
             string url = $"{Host}/index.html{BuildQuery()}";
             core.Navigate(url);
@@ -116,6 +125,77 @@ public sealed partial class HypLoginPage : Page
         Stream stream = File.OpenRead(local);
         args.Response = sender.Environment.CreateWebResourceResponse(
             stream.AsRandomAccessStream(), 200, "OK", $"Content-Type: {mime}");
+    }
+
+    /// <summary>
+    /// Answers the calls the bundle makes through <c>CefViewQuery</c>: it asks for the language, asks
+    /// the host to open links, and reports when the user closes the dialog.
+    /// </summary>
+    private void OnWebMessageReceived(CoreWebView2 sender, CoreWebView2WebMessageReceivedEventArgs args)
+    {
+        string body = args.TryGetWebMessageAsString();
+        JsonNode? message;
+        try
+        {
+            message = JsonNode.Parse(body);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            Log.Warn($"hyp login sent something that is not JSON: {body}");
+            return;
+        }
+
+        string? kind = message?["kind"]?.GetValue<string>();
+        switch (kind)
+        {
+            case "query":
+                HandleHostQuery(sender, message!);
+                break;
+            case "invoke":
+                HandleHostInvoke(sender, message!);
+                break;
+            default:
+                break; // emitted/listen/unlisten carry no meaning for this host
+        }
+    }
+
+    private void HandleHostQuery(CoreWebView2 sender, JsonNode message)
+    {
+        string? id = message["id"]?.ToString();
+        string? action = message["action"]?.GetValue<string>();
+        string json = action switch
+        {
+            "getSettings" => $"{{\"language\":\"{CultureInfo.CurrentUICulture.Name}\"}}",
+            _ => "{}",
+        };
+        sender.PostWebMessageAsJson($"{{\"kind\":\"resolve\",\"id\":{id},\"json\":{JsonValue.Create(json)}}}");
+        Log.Info($"hyp login query {action} -> {json}");
+    }
+
+    private void HandleHostInvoke(CoreWebView2 sender, JsonNode message)
+    {
+        string? method = message["name"]?.GetValue<string>();
+        JsonNode? argument = message["arg"];
+        switch (method)
+        {
+            case "openInBrowser":
+                string? url = argument?["url"]?.GetValue<string>()
+                    ?? argument?["link"]?.GetValue<string>()
+                    ?? argument?["href"]?.GetValue<string>();
+                if (!string.IsNullOrEmpty(url))
+                {
+                    _ = Windows.System.Launcher.LaunchUriAsync(new Uri(url));
+                    Log.Info($"hyp login opened {url} in the browser");
+                }
+                break;
+            case "exitApp":
+                StatusText.Text = "登录页已请求关闭窗口。";
+                Log.Info("hyp login asked the host to close the window");
+                break;
+            default:
+                Log.Info($"hyp login invoke {method} ignored");
+                break;
+        }
     }
 
     private void OnNavigationStarting(string? uri)
