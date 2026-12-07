@@ -30,6 +30,9 @@ namespace Uno.UI.WebView.X11;
 /// </summary>
 public partial class X11NativeWebView : ISupportsWebResourceRequested
 {
+	/// <summary>Suffix that carries the original host in a loopback request.</summary>
+	private const string LoopbackSuffix = ".localhost";
+
 	private static readonly HttpClient ProxyClient = new(new SocketsHttpHandler { AllowAutoRedirect = true, AutomaticDecompression = DecompressionMethods.All });
 
 	private readonly List<WebResourceFilter> _webResourceFilters = [];
@@ -90,23 +93,28 @@ public partial class X11NativeWebView : ISupportsWebResourceRequested
 		}
 
 		_interceptedHosts[uri.Host] = uri.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase);
-		rewritten = new Uri($"http://127.0.0.1:{server.Port}/{uri.Host}{uri.PathAndQuery}");
+		rewritten = new Uri($"http://{uri.Host}{LoopbackSuffix}:{server.Port}{uri.PathAndQuery}");
 		return true;
 	}
 
 	/// <summary>Rebuilds the URL the app asked for from a loopback request.</summary>
 	internal Uri? RebuildOriginalUri(Uri loopbackUri)
 	{
-		var segments = loopbackUri.AbsolutePath.TrimStart('/').Split('/', 2);
-		if (segments.Length == 0 || string.IsNullOrEmpty(segments[0]))
+		// The original host rides in the loopback host name (<host>.localhost), not in the path: a page
+		// that loads "/s.js" resolves against the origin root, and a path prefix would be lost there.
+		var host = loopbackUri.Host;
+		if (host.EndsWith(LoopbackSuffix, StringComparison.OrdinalIgnoreCase))
+		{
+			host = host[..^LoopbackSuffix.Length];
+		}
+
+		if (string.IsNullOrEmpty(host))
 		{
 			return null;
 		}
 
-		var host = segments[0];
-		var path = segments.Length > 1 ? "/" + segments[1] : "/";
 		var scheme = _interceptedHosts.TryGetValue(host, out var plain) && plain ? "http" : "https";
-		return new Uri($"{scheme}://{host}{path}{loopbackUri.Query}");
+		return new Uri($"{scheme}://{host}{loopbackUri.AbsolutePath}{loopbackUri.Query}");
 	}
 
 	/// <summary>
@@ -117,6 +125,7 @@ public partial class X11NativeWebView : ISupportsWebResourceRequested
 	{
 		var loopbackUri = context.Request.Url;
 		var originalUri = loopbackUri is null ? null : RebuildOriginalUri(loopbackUri);
+		Console.Error.WriteLine($"[webres] loopback {context.Request.RawUrl} -> {originalUri?.AbsoluteUri ?? "<unmapped>"}");
 		if (originalUri is null)
 		{
 			context.Response.StatusCode = 400;
@@ -127,6 +136,7 @@ public partial class X11NativeWebView : ISupportsWebResourceRequested
 		if (MatchesFilter(originalUri.AbsoluteUri, WebResourceContextHelper.DetermineResourceContext(originalUri.AbsoluteUri)))
 		{
 			var response = await RaiseWebResourceRequestedAsync(context, originalUri, token);
+			Console.Error.WriteLine($"[webres] handler response for {originalUri}: {(response is null ? "none" : $"{response.StatusCode} content={response.Content?.Size ?? 0}")}");
 			if (response is not null)
 			{
 				await WriteAsync(context.Response, response, token);
@@ -304,7 +314,7 @@ public partial class X11NativeWebView : ISupportsWebResourceRequested
 		private InterceptServer(X11NativeWebView owner, int port)
 		{
 			_listener = new HttpListener();
-			_listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+			_listener.Prefixes.Add($"http://*:{port}/");
 			_listener.Start();
 			_ = Task.Run(() => LoopAsync(owner));
 		}
