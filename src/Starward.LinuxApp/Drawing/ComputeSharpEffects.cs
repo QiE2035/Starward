@@ -4,7 +4,9 @@
 // Responsible for: CanvasEffect (build/configure graph split), CanvasEffectGraph and
 //                  PixelShaderEffect<T> with sources, constant buffer and precision hint — the API
 //                  upstream's HDR and sRGB colour code is written against.
-// Not responsible for: running HLSL. ComputeSharp compiles shaders to HLSL for Direct2D; the five
+// Not responsible for: ColorMatrixEffect — its property type (Matrix5x4) collides with Uno's internal
+//                      copy of the same name, see docs/linux-port/porting-ledger.md §2.4.
+//                      Also not responsible for: running HLSL. ComputeSharp compiles shaders to HLSL for Direct2D; the five
 //                      shader bodies upstream uses are mirrored as C# pixel maths in ShaderKernels.
 // Update when: upstream uses an effect member that is not mirrored here.
 
