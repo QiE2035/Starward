@@ -92,29 +92,34 @@
 做法：`src/Starward.LinuxApp/UpstreamSpike.props` 把 `src/Starward/**` 的 274 个 `.cs` 与 88 个 `.xaml` 以 `Compile`/`Page` 链接进 Uno head，默认关闭，用
 `dotnet build src/Starward.LinuxApp/Starward.LinuxApp.csproj -p:EnableUpstreamSpike=true` 复现。
 
-三轮之后的进展（每轮都以 `-p:EnableUpstreamSpike=true` 实测）：
+五轮之后的进展（每轮都以 `-p:EnableUpstreamSpike=true` 实测）：
 
 | 轮次 | 做了什么 | 行错误 | 去重错误 |
 |---|---|---|---|
 | 1 | 原样链接上游 274 个 `.cs` + 88 个 `.xaml` | 846 | 423 |
 | 2 | 补 Win2D 兼容层（§2.3） | 636 | 326 |
-| 3 | 按上游版本引用 CommunityToolkit 与可移植 TFM 的 Windows 包 | **150** | **71** |
-| 4 | 落地 Linux 版 `Starward.Codec`（§2.5）并接进编译 | **99** | — |
+| 3 | 按上游版本引用 CommunityToolkit 与可移植 TFM 的 Windows 包 | 150 | 71 |
+| 4 | 落地 Linux 版 `Starward.Codec`（§2.5）并接进编译 | 99 | — |
+| 5 | 补 `CanvasSwapChainPanel`/`CanvasSwapChain`、`H.NotifyIcon.TaskbarIcon`，给 Uno 打三个 XAML 生成器补丁（`{x:Null}` 两种形态、`x:Bind` 空参数） | **88** | **30** |
 
 第 3 轮的关键判断：**先怀疑依赖没接对，而不是先怀疑平台不支持**。上游 7 个 CommunityToolkit 包与 `Vanara.PInvoke.*`、`H.InputSimulator`、`ComputeSharp.D2D1`、`MiniExcel`、`System.IO.Hashing` 都带可移植 TFM（`netstandard2.0` / `net8.0` / `net9.0`），直接按上游版本引用即可，错误一次消掉 110 行。`UpstreamSpike.props` 里没有任何替换实现。
 
-剩余 71 个去重错误（行数）：
+剩余 30 个去重错误：
 
-| 类别 | 行数 | 性质与下一步 |
-|---|---|---|
-| （已解决）`Starward.Codec` 命名空间缺失 | 0 | 已由 §2.5 的 Linux 版接管 |
-| `CanvasEffectGraph` / `CanvasEffect` / `ID2D1PixelShader` / `float4` / `Matrix5x4` | ~46 | 像素着色器族，随兼容层第二批走 Skia `RuntimeEffect`（§2.3 未覆盖项） |
-| `ColorPrimaries` | 0 | 与 Codec 同源，Codec 落地后已消失 |
-| `GameInputGamepadButtons` / `GameInputGamepadState` | 24 | `Starward.GameInput` 包是 Windows-only；平台缝隙：上游文件内条件编译，Linux 侧绑 evdev（`src/Starward.Linux/Gamepad`） |
-| XAML `Processing failed for an unknown reason` / `Invalid identifier character` | 44 | XAML 编译器在中文资源键与 `x:Bind` 组合上报错，需逐处定位 |
-| `Microsoft.AspNetCore`（上游内嵌 gRPC 服务端） | 8 | 补包引用即可 |
-| `CanvasSwapChainPanel` | 6 | 兼容层第二批 |
-| 其余零散 | ~20 | 逐个看 |
+| 类别 | 性质与下一步 |
+|---|---|
+| `Starward.GameInput`（`IGameInput`/`GameInputGamepadButtons`/`LightGameInputCallbackToken` 等 10 个类型） | 包是 Windows-only；平台缝隙：上游文件内条件编译，Linux 侧由 `src/Starward.Linux/Gamepad` 的 SDL 实现服务 |
+| `Microsoft.Windows.Widgets`（`IWidgetProvider`/`WidgetContext` 等 5 个） | Windows 小组件平台，Linux 无对应；按平台缺失处理 |
+| `Microsoft.Windows.Storage` | WinRT 存储命名空间缺失，映射到 `Windows.Storage` |
+| `CanvasEffectGraph`/`CanvasEffect`/`CanvasCommandList`/`CanvasImageSource` | 像素着色器族，兼容层第二批（Skia `RuntimeEffect`） |
+| `Microsoft.Graphics.Canvas.Brushes` | 同上，第二批 |
+| `ComputeSharp.D2D1.WinUI` | 着色器宿主控件，随第二批 |
+| `Starward.Language` | 上游资源类，需随 XAML 资源一起纳入 |
+| `Starward.Codec.VP9Decoder` | 反编译时排除的 Media Foundation 解码器，需要 Skia/`libvpx` 替代 |
+| `Serilog` | 上游日志依赖，补包引用即可 |
+| `ZiggyCreatures...SystemTextJson` | FusionCache 序列化包，补引用即可 |
+| `IObjectReference` | 序列化内部类型，补包引用即可 |
+| XAML `ShiyuDefensePage.xaml` `Processing failed for an unknown reason` | **唯一剩余 XAML 缺陷**：该页 `{x:Bind ...ToString('yyyy-MM-dd', x:Null)}` 一带仍让生成器抛 `Invalid identifier character -`，待单独定位 |
 
 结论（对应 `status.md` 的阻塞表）：
 

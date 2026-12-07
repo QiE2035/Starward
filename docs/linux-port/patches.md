@@ -47,6 +47,9 @@
 2. 版本钉住：`Directory.Packages.props` / `Uno.Sdk` 的版本与 fork 的 tag 必须一致，升级时先 rebase 补丁。
 3. 上游 PR：补丁稳定后按 Uno 的 `CONTRIBUTING.md` 提 PR；合并后删除本地 feed 引用，本表状态改「已上游」。
 
+| P11 | Uno XAML 生成器不认 `{x:Null}`：`Prop="{x:Null}"` 报「NullExtension could not be found」，`x:Bind` 参数里的 `x:Null` 让整页失败 | `src/SourceGenerators/.../XamlFileGenerator.cs`（`BuildExtendedProperties` 跳过、`BuildLiteralPropertiesWithFilter` 直接写 `null`）、`XBindExpressionParser.PathRewrite.cs`（空参数剔除、`x:Null`→`null`） | 已接入（fork `eed0171f`，补丁 `docs/linux-port/uno-patches/xaml-null-and-bind.patch`）；`ShiyuDefensePage` 仍有 1 处未解 |
+| P12 | 回环供给页面后，页面里的绝对地址 API 变跨源，axios 报 `Network Error` | `src/AddIns/Uno.UI.WebView.X11/X11NativeWebView.WebResourceRequested.cs`（`ApplyCors`、`OPTIONS` 直接 204、转发时改写 `Origin`/`Referer`） | 已接入（fork `afd5327a`，补丁 `docs/linux-port/uno-patches/webview-cors.patch`）；SMS 登录仍报网络异常，见 `status.md` 阻塞 |
+
 ## 变更日志
 
 - 2026-12-07 建立台账：核实 P1–P7 的证据行号，登记四条勘误。
