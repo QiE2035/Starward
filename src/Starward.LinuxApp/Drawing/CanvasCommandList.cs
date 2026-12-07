@@ -54,7 +54,7 @@ public sealed class CanvasCommandList : ICanvasImage, global::Windows.Graphics.E
 }
 
 /// <summary>Fixed-size image surface that upstream draws video frames into.</summary>
-public sealed class CanvasImageSource : ICanvasImage, IDisposable
+public sealed class CanvasImageSource : global::Microsoft.UI.Xaml.Media.ImageSource, ICanvasImage, IDisposable
 {
     private readonly SKSurface _surface;
 

@@ -22,6 +22,14 @@ public sealed class CanvasDevice : IDisposable, global::Windows.Graphics.DirectX
     public void Trim() { }
 
 
+    private CanvasDevice(bool forceSoftwareRenderer)
+    {
+        ForceSoftwareRenderer = forceSoftwareRenderer;
+    }
+
+    /// <summary>True when the caller asked for software rendering; the Skia device is always software here.</summary>
+    internal bool ForceSoftwareRenderer { get; }
+
     private CanvasDevice()
     {
     }

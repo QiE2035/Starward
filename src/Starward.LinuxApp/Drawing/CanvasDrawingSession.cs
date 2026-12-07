@@ -72,6 +72,10 @@ public sealed class CanvasDrawingSession : IDisposable
         _canvas.DrawRect(x, y, w, h, paint);
     }
 
+    public void DrawImage(ICanvasImage image, float x, float y) => DrawImage(image, new Rect(x, y, 0, 0), Rect.Empty);
+
+    public void DrawImage(ICanvasImage image, Rect destinationRectangle) => DrawImage(image, destinationRectangle, Rect.Empty);
+
     public void DrawImage(ICanvasImage image)
     {
         var size = image.Size;
@@ -93,6 +97,15 @@ public sealed class CanvasDrawingSession : IDisposable
             IsAntialias = Antialias,
             Color = SKColors.White.WithAlpha((byte)Math.Clamp(opacity * 255f, 0f, 255f)),
         };
+        // Win2D treats an empty source rectangle as "the whole image".
+        if (sourceRectangle.Width <= 0 || sourceRectangle.Height <= 0)
+        {
+            sourceRectangle = new Rect(0, 0, skia.Width, skia.Height);
+        }
+        if (destinationRectangle.Width <= 0 || destinationRectangle.Height <= 0)
+        {
+            destinationRectangle = new Rect(destinationRectangle.X, destinationRectangle.Y, skia.Width, skia.Height);
+        }
         var source = new SKRect((float)sourceRectangle.X, (float)sourceRectangle.Y,
                                 (float)(sourceRectangle.X + sourceRectangle.Width),
                                 (float)(sourceRectangle.Y + sourceRectangle.Height));
