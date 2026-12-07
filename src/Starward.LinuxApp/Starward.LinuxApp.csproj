@@ -45,6 +45,9 @@
 		      which fails at runtime when the behaviors' global resources initialise. 4.0.1 is the
 		      first release without that reference. -->
 		<PackageReference Include="Uno.Microsoft.Xaml.Behaviors.Interactivity.WinUI" Version="4.0.1" />
+		<!-- CommunityToolkit.WinUI.* is built against Uno 6, where the toolkit resources lived in
+		     Uno.UI.Toolkit. Uno 7 moved them to Uno.Toolkit.UI; the shim restores the old name. -->
+		<ProjectReference Include="../../tools/uno-ui-toolkit-shim/Uno.UI.Toolkit.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>

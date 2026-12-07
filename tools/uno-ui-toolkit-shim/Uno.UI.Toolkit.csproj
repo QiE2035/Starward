@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<!--
+	  Restores the assembly name Uno 6 used for the toolkit resources.
+
+	  Responsible for: declaring Uno.UI.Toolkit.GlobalStaticResources so packages compiled against
+	                   Uno 6 (CommunityToolkit.WinUI.*, pinned by upstream) bind at runtime; each
+	                   member forwards to the real Uno.Toolkit.UI.GlobalStaticResources.
+	  Not responsible for: any other Uno 6 toolkit type; nothing else in the package references them.
+	  Update when: the toolkit packages are rebuilt for Uno 7 and stop referencing the old name.
+	-->
+	<PropertyGroup>
+		<AssemblyName>Uno.UI.Toolkit</AssemblyName>
+		<!-- CommunityToolkit.WinUI.* references 255.255.255.255 (Uno 6 convention); the loader compares it. -->
+		<AssemblyVersion>255.255.255.255</AssemblyVersion>
+		<RootNamespace>Uno.UI.Toolkit</RootNamespace>
+		<TargetFramework>net11.0</TargetFramework>
+		<Nullable>enable</Nullable>
+		<IsPackable>false</IsPackable>
+		<!-- The point of this project is a specific assembly identity, so keep the Uno SDK out. -->
+		<EnableDefaultCompileItems>true</EnableDefaultCompileItems>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Uno.Toolkit.WinUI" Version="11.0.1" ExcludeAssets="build;buildTransitive;analyzers" />
+	</ItemGroup>
+</Project>
