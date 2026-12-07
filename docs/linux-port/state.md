@@ -405,3 +405,5 @@ Tray/TrayService.cs
 - 5 例测试 `AutostartRegistrationTests`。
 
 - **2026-12-07 DMABUF 开关改为进程内生效**：删除自重启整套机制（`ReexecMarker`/`ShouldReexec`/`TryRestart` 及其 argv 修补），`WebViewEnvironment.NativeWriter` 走 `libc setenv`；`WebViewEnvironmentTests` 10 例（含 C 环境读回断言）；真机干净环境 0 条 GBM 报错、WebView 页面正常渲染（`dmabuf-inprocess.png`），全量 399 绿。
+
+- **2026-12-07 单实例转发回到上游写法**：Uno 的 `AppInstance` 现在真的跨进程（Unix 域套接字，`<XDG_RUNTIME_DIR>/uno-appinstance/<key>.sock`）；应用侧删除自建 `SingleInstanceService`（183 行）与其测试，改回 `FindOrRegisterForKey("Starward.Linux")` + `RedirectActivationToAsync` 后退出。真机：B 转发后退出、A 记 `activation received: Launch`。坑：属主必须是 `AppInstance.GetCurrent()` 那个对象，否则 `NotifyLaunched()` 标在别处、转发来的激活不会触发 `Activated`；`AppInstance` 在 `Uno.WinRT.dll`，本地构建要用 `Uno.WinRT.Generic.csproj`（Reference flavor 缺 `DispatchOverride`，运行期 `MissingMethodException`）。全量 396 绿。

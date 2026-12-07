@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
+using Microsoft.Windows.AppLifecycle;
 using Starward.Linux;
 using Starward.Linux.Data;
 using Starward.Linux.Tray;
@@ -69,8 +70,29 @@ public partial class App : Application
         }
     }
 
+    /// <summary>The key the running instance owns; a second launch hands its activation over and exits.</summary>
+    private const string InstanceKey = "Starward.Linux";
+
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        var instance = AppInstance.FindOrRegisterForKey(InstanceKey);
+        if (!instance.IsCurrent)
+        {
+            // Upstream Starward does the same thing on Windows: the second process forwards what it
+            // was activated with and leaves. Redirection rides a Unix socket inside Uno.
+            instance.RedirectActivationToAsync(instance.GetActivatedEventArgs()).AsTask().GetAwaiter().GetResult();
+            Logger.Info("forwarded the activation to the running instance and exited");
+            Environment.Exit(0);
+            return;
+        }
+
+        var queue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+        instance.Activated += (_, e) => queue?.TryEnqueue(() =>
+        {
+            Logger.Info($"activation received: {e.Kind}");
+            ShowMainWindow();
+        });
+
         MainWindow = new MainWindow();
         MainWindow.Activate();
         _ = StartTrayAsync();

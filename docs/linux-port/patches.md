@@ -21,7 +21,7 @@
 | P2 | — | 原判「`ISupportsWebResourceRequested` internal 导致 provider 无法实现」**不成立**：`src/Uno.UI/AssemblyInfo.cs:19` 已有 `[assembly: InternalsVisibleTo("Uno.UI.WebView.X11")]`，provider 直接实现即可 | 无需改动 | 已取消（勘误） |
 | P3 | Uno.UI.WebView.X11 7.0.65 | provider 没有 `WebResourceRequested` / `AddWebResourceRequestedFilter`（反编译只有 `WebMessageReceived`、`ExecuteScriptAsync`；7.2.0-dev.5 同样没有） | 新增 `src/AddIns/Uno.UI.WebView.X11/X11NativeWebView.WebResourceRequested.cs`：回环端点用**主机名**承载原始站点（`<host>.localhost:port`，`*.localhost` 解析到 `::1`，`http://*:port/` 监听），过滤器 → 事件 → 响应/透传 | 已接入（真机：文档 `https://example.com/ [Document]`、绝对路径子资源 `https://example.com/s.js [Script]` 均正确还原；**合成响应已闭环**，见 P3 收尾） |
 | P4 | Uno 的 Skia/X11 宿主 | NVIDIA 下 WebKitGTK DMABUF 渲染白屏（`Failed to create GBM buffer of size …`） | **不需要改 Uno**：开关必须在 WebKit 的 GL 初始化之前进入进程环境，而那一刻仍在应用进程内 —— 用 `libc setenv` 直接写 C 环境（`src/Starward.Linux/Interop/WebViewEnvironment.cs` 的 `NativeWriter`），不再自重启 | 已闭环，见下条 |
-| P5 | Uno（AppLifecycle） | `RedirectActivationToAsync` 是空实现 `Task.CompletedTask.AsAsyncAction()`，注释自述 "Uno only ever resolves the current instance today"：Uno 源 `src/Uno.WinRT/Microsoft/Windows/AppLifecycle/AppInstance.cs:116-117`；应用侧因此自建 `src/Starward.Linux/Interop/SingleInstanceService.cs`（183 行 socket） | Uno 源同一文件 + X11 宿主的单实例转发 | 待补 |
+| P5 | Uno（AppLifecycle） | `RedirectActivationToAsync` 原本是空实现，`FindOrRegisterForKey` 永远返回当前实例（等价于没有单实例） | 在 Uno 里实现跨进程转发：`src/Uno.WinRT/Microsoft/Windows/AppLifecycle/AppInstance.Redirection.cs` —— 每个 key 一个 Unix 域套接字（`$XDG_RUNTIME_DIR/uno-appinstance/<key>.sock`），先 `Connect` 成功即「已有实例」、失败则 `Bind`+`Listen` 成为属主；属主用后台 accept 循环收 JSON 行（`kind`/`commandLine`/`uri`）并触发 `Activated`；`UnregisterKey()` 关监听并删套接字 | 已闭环，见下条 |
 | P6 | Uno（Windows.Graphics.Capture） | 只有生成桩，编译期就报 `Uno0001 ... is not implemented in Uno`（`GraphicsCapturePicker`）；仓库里 `src/Uno.WinRT/Generated/3.0.0.0/Windows.Graphics.Capture/` 之外无实现。应用侧用 `src/Starward.Linux/Capture/ScreenshotPortal.cs` 走 portal | 需在 Uno 里新增 Skia 实现（portal ScreenCast） | 待裁决（工作量等于新写一个 WinRT 面） |
 | P8 | Uno（Launcher） | `LaunchFolderAsync`（两个重载）在生成代码里无条件 throw（`src/Uno.WinRT/Generated/3.0.0.0/Windows.System/Launcher.cs:104-113`），只有 `LaunchUriAsync` 有 Skia 实现 | 不阻塞：`LaunchUriAsync(new Uri(path))` 走 `file://`，xdg-open 交默认文件管理器，行为等价 | 待裁决 |
 | P7 | Tmds.DBus 0.21.2（高层） | 高层 `Properties.GetAll` 报 `UnknownMethod`（记载于 `state.md` 的 D8/缺口台账），本地 0.21.2 与 0.95.2 两个包都在 | 待定位 `Tmds.DBus` 的 `Properties` handler | 待补（垫片 `src/Starward.Linux/Tray/StatusNotifierItemHost.cs` 尚未挂 issue 编号） |
@@ -69,7 +69,7 @@ Uno 的补丁不是靠文档描述、而是靠一份可构建的源码树支撑�
 | 分支 | `starward-linux`，基于 tag/commit `30034eef`（7.0.65） |
 | 唯一提交 | `starward(linux): WebResourceRequested for the X11 host, plus the portable environment half` |
 | 构建 + 投放 | `tools/build-uno-fork.sh`（加 `--package` 同时刷新 `~/.nuget/packages/uno.winui{,.webview.x11}/7.0.65/…`，原件留 `.upstream`） |
-| 补丁原文 | `docs/linux-port/uno-patches/webview-resource-requested.patch`（`git diff` 全量）与 `uno-patches/files/`（新增文件副本） |
+| 补丁原文 | `uno-patches/webview-resource-requested.patch`（P1/P3/P4 相关，`git diff` 全量）、`uno-patches/appinstance-redirection.patch`（P5），以及 `uno-patches/files/`（新增/替换文件副本） |
 | 真机日志 | `docs/linux-port/logs/webres-2026-12-07.log`（拦截链路）、`logs/install-2026-12-07.log`（安装阶段） |
 
 早期在 `/tmp/uno-fork` 里直接改源码是错的：`/tmp` 在重启后不保证存在，补丁会连同构建产物一起消失。现在源码树在项目目录下、改动已提交在 `starward-linux` 分支上；`docs/linux-port/uno-patches/` 里的 diff 仍保留，用于在没有 fork 的机器上复现。跟随上游的做法见上文「跟随上游的方式」。
@@ -78,3 +78,8 @@ Uno 的补丁不是靠文档描述、而是靠一份可构建的源码树支撑�
   - 真机（`env -u WEBKIT_DISABLE_DMABUF_RENDERER -u STARWARD_REEXEC`，即完全干净的环境）：`gbm=0` 条 GBM 报错，`STARWARD_PROBE=webview` 页面正常渲染，截图 `docs/linux-port/dmabuf-inprocess.png`。自重启（`STARWARD_REEXEC` 标记、`TryRestart`、重启后 argv 修补）全部删除。
   - 单测：`WebViewEnvironmentTests` 10 例（含 `The_default_writer_reaches_the_c_environment_that_webkit_reads` —— 写 `STARWARD_ENV_PROBE_*` 后用 `getenv` 读回，证明走的是 C 环境）。
   - 结论修正：这不是 Uno 宿主缺陷，P4 从「待补」改为「应用侧已正确实现，无需 fork」。
+
+- **P5 收尾（2026-12-07）**：`FindOrRegisterForKey` 在 Linux/macOS 上真的判定了「已有实例」，`IsCurrent` 因此可以为 false；属主必须是**当前实例对象本身**（`_current`），否则 `Application.InvokeOnLaunched()` 里的 `NotifyLaunched()` 标记到的是另一个对象，随后到来的激活会被当成「启动激活」静默存下、不触发 `Activated`（这是本轮踩到的坑，已修）。
+  - 真机：同一 `XDG_RUNTIME_DIR` 下先起 A，再起 B —— B 日志 `forwarded the activation to the running instance and exited` 且进程退出，A 日志 `activation received: Launch`，`$XDG_RUNTIME_DIR/uno-appinstance/Starward.Linux.sock` 存在。
+  - 应用侧随之删除自建的 `src/Starward.Linux/Interop/SingleInstanceService.cs`（183 行 socket）与其 4 个单测，改回上游写法：`AppInstance.FindOrRegisterForKey("Starward.Linux")` → `!IsCurrent` 则 `RedirectActivationToAsync(...)` 后退出。
+  - 投放注意：`AppInstance` 在 **`Uno.WinRT.dll`**（包 `uno.winrt`）里，不在 `Uno.UI.dll`；本地构建要用 **`Uno.WinRT.Generic.csproj`** 这个 flavor（`Reference` flavor 不含 `.skia.cs` 部分，缺 `CoreDispatcher.DispatchOverride` → 运行期 `MissingMethodException`）。`tools/build-uno-fork.sh` 已改成构建并投放 Generic。

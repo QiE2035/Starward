@@ -11,23 +11,28 @@ FORK=${UNO_FORK:-$HOME/projects/github/uno}
 APP=src/Starward.LinuxApp/bin/Debug/net11.0-desktop
 UNO_PKG=$HOME/.nuget/packages/uno.winui/7.0.65/lib/net11.0
 WEBVIEW_PKG=$HOME/.nuget/packages/uno.winui.webview.x11/7.0.65/lib/net11.0
+WINRT_PKG=$HOME/.nuget/packages/uno.winrt/7.0.65/lib/net11.0
 
 [[ -d $FORK/src/AddIns/Uno.UI.WebView.X11 ]] || { echo "no fork at $FORK (set UNO_FORK)" >&2; exit 1; }
 
 dotnet build "$FORK/src/Uno.UI/Uno.UI.csproj" -f net11.0 -c Debug -v q --nologo
+dotnet build "$FORK/src/Uno.WinRT/Uno.WinRT.Generic.csproj" -f net11.0 -c Debug -v q --nologo
 dotnet build "$FORK/src/AddIns/Uno.UI.WebView.X11/Uno.UI.WebView.X11.csproj" -f net11.0 -c Debug -v q --nologo
 
 UNO_DLL=$FORK/src/Uno.UI/bin/Uno.UI/Debug/net11.0/Uno.UI.dll
 WEBVIEW_DLL=$FORK/src/AddIns/Uno.UI.WebView.X11/bin/Uno.UI.WebView.X11/Debug/net11.0/Uno.UI.WebView.X11.dll
+WINRT_DLL=$FORK/src/Uno.WinRT/bin/Uno.WinRT.Generic/Debug/net11.0/Uno.WinRT.dll
 
 cp "$UNO_DLL" "$APP/"
+cp "$WINRT_DLL" "$APP/"
 cp "$WEBVIEW_DLL" "$APP/"
 
 if [[ ${1:-} == --package ]]; then
-  for path in "$UNO_PKG/Uno.UI.dll" "$WEBVIEW_PKG/Uno.UI.WebView.X11.dll"; do
+  for path in "$UNO_PKG/Uno.UI.dll" "$WINRT_PKG/Uno.WinRT.dll" "$WEBVIEW_PKG/Uno.UI.WebView.X11.dll"; do
     [[ -f $path.upstream ]] || cp "$path" "$path.upstream"
   done
   cp "$UNO_DLL" "$UNO_PKG/Uno.UI.dll"
+  cp "$WINRT_DLL" "$WINRT_PKG/Uno.WinRT.dll"
   cp "$WEBVIEW_DLL" "$WEBVIEW_PKG/Uno.UI.WebView.X11.dll"
   echo "refreshed the nuget package copies (originals kept as *.upstream)"
 fi
