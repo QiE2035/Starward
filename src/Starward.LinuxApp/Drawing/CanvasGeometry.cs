@@ -1,0 +1,54 @@
+// CanvasGeometry: Win2D's path type, implemented over SKPath.
+//
+// Responsible for: carrying a Skia path and the factory methods upstream calls (rectangle, rounded
+//                  rectangle, circle, from a path), so FillGeometry/DrawGeometry have something to draw.
+// Not responsible for: boolean path operations (CombineWith) — they arrive only if upstream needs them.
+// Update when: an upstream file calls a geometry factory that is missing here.
+
+using System;
+using SkiaSharp;
+
+namespace Microsoft.Graphics.Canvas.Geometry;
+
+/// <summary>Win2D <c>CanvasGeometry</c> over <see cref="SKPath"/>.</summary>
+public sealed class CanvasGeometry : IDisposable
+{
+    private readonly SKPath _path;
+
+    private CanvasGeometry(SKPath path)
+    {
+        _path = path;
+    }
+
+    internal SKPath ToSkPath() => _path;
+
+    public static CanvasGeometry CreateRectangle(float x, float y, float width, float height)
+    {
+        var path = new SKPath();
+        path.AddRect(new SKRect(x, y, x + width, y + height));
+        return new CanvasGeometry(path);
+    }
+
+    public static CanvasGeometry CreateRoundedRectangle(float x, float y, float width, float height, float radiusX, float radiusY)
+    {
+        var path = new SKPath();
+        path.AddRoundRect(new SKRect(x, y, x + width, y + height), radiusX, radiusY);
+        return new CanvasGeometry(path);
+    }
+
+    public static CanvasGeometry CreateCircle(float x, float y, float radius)
+    {
+        var path = new SKPath();
+        path.AddCircle(x, y, radius);
+        return new CanvasGeometry(path);
+    }
+
+    /// <summary>Seam escape hatch: wraps an existing Skia path so callers can build any shape.</summary>
+    public static CanvasGeometry FromSkPath(SKPath path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        return new CanvasGeometry(path);
+    }
+
+    public void Dispose() => _path.Dispose();
+}

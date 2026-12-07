@@ -92,7 +92,7 @@
 做法：`src/Starward.LinuxApp/UpstreamSpike.props` 把 `src/Starward/**` 的 274 个 `.cs` 与 88 个 `.xaml` 以 `Compile`/`Page` 链接进 Uno head，默认关闭，用
 `dotnet build src/Starward.LinuxApp/Starward.LinuxApp.csproj -p:EnableUpstreamSpike=true` 复现。
 
-第一版结果：**846 行错误 / 423 个去重错误**，按类型归并如下（行数）：
+第一版结果：**846 行错误 / 423 个去重错误**；补上 Win2D 兼容层后降到 **636 行 / 326 个去重**（2026-12-08 第二轮），按类型归并如下（行数）：
 
 | 类别 | 行数 | 说明 |
 |---|---|---|
@@ -110,6 +110,24 @@
 1. **打样不能只挑一个功能**——`AppConfig.ServiceProvider.cs` 是 DI 组合根，注册全部 23 个功能的服务，只接 `GameSetting` 会连带 39 个错误全是"命名空间不存在"（GameLauncher / Gacha / Database / Helpers …）。
 2. 真正的规模在 **Win2D → SkiaSharp**（约 220 行）与 **XAML 控件替换**（约 110 行），两者都已有既定方案，不是未知风险。
 3. 因此 M2 的顺序调整为：先做 SkiaSharp 绘制层与 `Starward.Codec` 重写（解除最大一块），再全量纳入编译；而不是反过来先纳入再救火。
+
+## 2.3 Win2D 兼容层（`src/Starward.LinuxApp/Drawing/`）
+
+上游 23 个文件、约 300 处调用 Win2D。处理方式是在 `Microsoft.Graphics.Canvas` 命名空间下用 SkiaSharp 实现同名类型，**上游调用点一行不改**：
+
+| 文件 | 覆盖的 Win2D 面 |
+|---|---|
+| `CanvasDevice.cs` | `GetSharedDevice()`、`MaxBitmapSizeInPixels`、DPI，以及像素格式到 `SKColorType` 的映射（Bgra8888 / Rgba8888 / Rgba16161616 / RgbaF16 / RgbaF32） |
+| `CanvasBitmap.cs` | `LoadAsync`（路径与 `IRandomAccessStream`）、`CreateFromBytes`（零拷贝安装像素）、`CreateFromColors`、`SaveAsync`、`Bounds`/`Size`/`SizeInPixels`/`Format`/`Dpi`、`GetPixelBytes`/`GetPixelColors` |
+| `CanvasRenderTarget.cs` | 离屏表面 + `CreateDrawingSession()`（`SKSurface` 直接画进同一块像素） |
+| `CanvasDrawingSession.cs` | `Clear`、`DrawImage`（含源/目标矩形、透明度、插值）、`FillRectangle`、`DrawRectangle`、`DrawLine`、`FillGeometry`/`DrawGeometry`、`DrawTextLayout` |
+| `CanvasGeometry.cs` | 矩形 / 圆角矩形 / 圆 / 包装任意 `SKPath` |
+| `CanvasTextLayout.cs` | `CanvasTextFormat` 常用属性 + `CanvasTextLayout`（测量与绘制；SkiaSharp 3 的文本 API 在 `SKFont` 上，不在 `SKPaint`） |
+| `CanvasEnums.cs` | `CanvasAlphaMode` / `CanvasBufferPrecision` / `CanvasImageInterpolation` / `CanvasBitmapFileFormat` / `CanvasUnits` |
+
+两点实测：`DirectXPixelFormat` **不要在兼容层里自己定义**——Uno 自带 `Windows.Graphics.DirectX.DirectXPixelFormat`，重复定义会 `CS0104` 二义；`SKFilterQuality` 在 SkiaSharp 3 已删除，改用 `SKSamplingOptions`。
+
+尚未覆盖（下一批）：`CanvasEffectGraph` 与像素着色器（`HDR10GammaEffect` / `SrgbGammaEffect` / `UhdrGainmapEffect`，20 行错误）、`CanvasSwapChain` + `CanvasSwapChainPanel`（XAML 控件，`GenshinHDRLuminanceSettingDialog` 用）、`Starward.Codec`（60 行，需整包重写）。
 
 ## 3. 例外表（临时实现）
 
