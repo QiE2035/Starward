@@ -164,6 +164,15 @@ Tray/TrayService.cs
 
 ---
 
+## 2026-12-07（WebResourceResponseReceived：让页面自己的响应回到宿主）
+
+- 缺口：`CoreWebView2.WebResourceResponseReceived` 在 Uno 上不存在，`CoreWebView2WebResourceResponseView`/`EventArgs` 只有空壳；米哈游登录要把 `POST /account/login` 的响应体（stoken）读回来做本机登录，没有这条通道就只能让用户手贴 Cookie。
+- 平台事实（WebKitGTK）：`webkit_web_resource_get_data` 是裸异步 API、没有托管封装，`WebKitWebResource` 只暴露 URI 与响应头；`WebKitURISchemeRequest` 只对自定义 scheme 生效；`send-request` 信号在 WebKit2（GTK3）就移除了。**结论：嵌入侧读不到响应体，这条路必须从页面内部走。**
+- 做法（Uno 侧，P10）：新增 `ISupportsWebResourceResponseReceived` 能力接口 + `WebResourceResponseInfo` record；`CoreWebView2WebResourceResponseReceivedEventArgs`/`CoreWebView2WebResourceResponseView` 手写实现（`GetContentAsync` 返回 `InMemoryRandomAccessStream`），`CoreWebView2.WebResourceResponseReceived` 首个订阅者调用 `SetWebResourceResponseCapture(true)`。
+- 做法（provider 侧）：文档起始注入脚本包装 `window.fetch` 与 `XMLHttpRequest.prototype.open/send`，`loadend`/`then` 时把 `{kind:'__uno_response', url, method, status, headers, body}`（body base64、上限 512KB）发到 `unoWebView`；provider 解析后触发事件，并且**不再把这条消息转发给应用的 `WebMessageReceived`**。`status === 0`（页面取消或无 CORS 的请求）一律丢弃，避免噪音。
+- 真机证据：`STARWARD_PROBE=webview STARWARD_WEBRES_LOG=http://127.0.0.1:8731/index.html` 下日志 `[webres] raising 200 GET /api.json (25 bytes)` 与 `… /api.json?xhr=1 (25 bytes)`，两条分别来自 fetch 与 XHR 包装；HYP 登录页运行时 `webres response …` 正常刷出。
+- 坑：`dotnet build` 会把 `~/.nuget/packages/uno.winui*` 里的 dll 复制进输出目录，**刷新补丁必须 `tools/build-uno-fork.sh --package`**，否则只有 `bin/` 里那份是新的、下一次构建又被旧包覆盖（这次排查绕了很久）。诊断期间加过 `UNO_WEBRES_DEBUG=1` 开关，打印 `raising <status> <method> <uri> (<n> bytes)`，保留。
+
 ## 9. 变更日志
 
 ### 2026-12-07（WebView2 消息面：补 Uno，不绕路）

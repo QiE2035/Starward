@@ -64,6 +64,7 @@ public sealed partial class HypLoginPage : Page
             core.Settings.IsWebMessageEnabled = true;
             core.WebMessageReceived += OnWebMessageReceived;
             core.WebResourceRequested += OnWebResourceRequested;
+            core.WebResourceResponseReceived += OnWebResourceResponseReceived;
             core.AddWebResourceRequestedFilter($"{Host}/*", CoreWebView2WebResourceContext.All);
 
             // The bundle only knows how to talk through HYPClient/CefViewQuery, which exist on the
@@ -131,6 +132,46 @@ public sealed partial class HypLoginPage : Page
     /// Answers the calls the bundle makes through <c>CefViewQuery</c>: it asks for the language, asks
     /// the host to open links, and reports when the user closes the dialog.
     /// </summary>
+    /// <summary>
+    /// Logs what came back from the network, and dumps the body when a probe names a URL fragment to
+    /// watch. Reading the body is how the login ticket the page posts is observed at all.
+    /// </summary>
+    private void OnWebResourceResponseReceived(CoreWebView2 sender, CoreWebView2WebResourceResponseReceivedEventArgs args)
+    {
+        string uri = args.Request.Uri;
+        string method = args.Request.Method;
+        int status = args.Response.StatusCode;
+        string? dumpFor = Environment.GetEnvironmentVariable("STARWARD_PROBE_DUMP_RESPONSE");
+
+        _ = Task.Run(async () =>
+        {
+            byte[] body = [];
+            try
+            {
+                using var content = await args.Response.GetContentAsync();
+                if (content is { Size: > 0 })
+                {
+                    body = new byte[content.Size];
+                    var reader = new Windows.Storage.Streams.DataReader(content);
+                    await reader.LoadAsync((uint)content.Size);
+                    reader.ReadBytes(body);
+                }
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException or ArgumentException)
+            {
+                Log.Warn($"webres couldn't read the body of {uri}: {ex.Message}");
+            }
+
+            Log.Info($"webres response {status} {method} {uri} ({body.Length} bytes)");
+            if (!string.IsNullOrEmpty(dumpFor) && uri.Contains(dumpFor, StringComparison.Ordinal))
+            {
+                string path = Environment.GetEnvironmentVariable("STARWARD_PROBE_DUMP_FILE") ?? "/tmp/webres-body.txt";
+                File.WriteAllBytes(path, body);
+                Log.Info($"webres dumped {uri} to {path}");
+            }
+        });
+    }
+
     private void OnWebMessageReceived(CoreWebView2 sender, CoreWebView2WebMessageReceivedEventArgs args)
     {
         string body = args.TryGetWebMessageAsString();

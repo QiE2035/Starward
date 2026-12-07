@@ -48,6 +48,18 @@ public sealed partial class WebViewProbePage : Page
             return;
         }
 
+        // STARWARD_WEBRES_LOG proves WebResourceResponseReceived: every response the page's own
+        // fetch/XHR calls receive is raised back to the host with its status and body.
+        var responseUrl = Environment.GetEnvironmentVariable("STARWARD_WEBRES_LOG");
+        if (!string.IsNullOrEmpty(responseUrl))
+        {
+            ContentHost.Visibility = Microsoft.UI.Xaml.Visibility.Visible;
+            ErrorText.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
+            AddressText.Text = $"内容源：{responseUrl}（响应捕获探针）";
+            _ = AttachResponseProbeAsync(responseUrl);
+            return;
+        }
+
         // A remote URL bypasses the loopback host: the gate proved local rendering, this proves the
         // network stack (TLS, redirects, script) that the real login and record pages need.
         var url = Environment.GetEnvironmentVariable("STARWARD_WEBVIEW_URL");
@@ -154,4 +166,40 @@ public sealed partial class WebViewProbePage : Page
         _host?.Dispose();
         _host = null;
     }
+
+    private async System.Threading.Tasks.Task AttachResponseProbeAsync(string url)
+    {
+        try
+        {
+            await ContentHost.EnsureCoreWebView2Async();
+            CoreWebView2 core = ContentHost.CoreWebView2;
+            core.Settings.IsWebMessageEnabled = true;
+            core.WebResourceResponseReceived += (sender, args) => _ = System.Threading.Tasks.Task.Run(async () =>
+            {
+                byte[] body = [];
+                try
+                {
+                    using var content = await args.Response.GetContentAsync();
+                    if (content is { Size: > 0 })
+                    {
+                        body = new byte[content.Size];
+                        var reader = new Windows.Storage.Streams.DataReader(content);
+                        await reader.LoadAsync((uint)content.Size);
+                        reader.ReadBytes(body);
+                    }
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException)
+                {
+                    Log.Warn($"webres body read failed: {ex.Message}");
+                }
+                Log.Info($"webres response {args.Response.StatusCode} {args.Request.Method} {args.Request.Uri} ({body.Length} bytes) {System.Text.Encoding.UTF8.GetString(body)}");
+            });
+            core.Navigate(url);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+        {
+            Log.Warn($"webres probe failed: {ex.Message}");
+        }
+    }
+
 }
