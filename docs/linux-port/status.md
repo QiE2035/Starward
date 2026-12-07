@@ -4,7 +4,7 @@
 > **不负责**：需求口径（见 `requirements.md`）、覆盖率（见 `porting-ledger.md`）、功能可用性（见 `acceptance-table.md`）、历史（见 `archive/`）。
 > 更新时机：每次实质推进、每次阻塞或解阻之后。只写“现在”，历史进 `archive/changelog.md`。
 
-最后更新：2026-12-07。
+最后更新：2026-12-08。
 
 ---
 
@@ -22,6 +22,7 @@
 
 | 能力 | 证据 |
 |---|---|
+| 上游 `GameSettingPage` 在 Uno head 里渲染 | `STARWARD_PROBE=upstream-page`：日志 `navigate returned True, content=Starward.Features.GameSetting.GameSettingPage`；截图 `screenshots/upstream-gamesetting.png`（页脚「应用」与提示行来自上游 XAML） |
 | dwproton 真实拉起原神并通过反作弊 | 进程链 `proton → steam.exe → YuanShen.exe → BLPlatform64/game_security_protection.exe`，无 1114/643；`screenshots/m1-genshin-agreement.png` |
 | 运行时端到端单测（`STARWARD_E2E=1`） | `ProtonLaunchIntegrationTests`，首建 prefix 328 MB，冷启动 4–8 s |
 | 安装栈（上游 `Starward.GameInstall` 原样引用） | 真机跑通下载阶段：`2974 chunk files, network 146,431,312,377 bytes`，35 s 落盘 331 MB |

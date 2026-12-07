@@ -33,7 +33,7 @@
 | GamepadControl | 2 | 1 | 1430 | 已纳入编译 | — |
 | GameRecord | 31 | 16 | 15675 | 已纳入编译 | — |
 | GameSelector | 15 | 7 | 4770 | 已纳入编译 | — |
-| GameSetting | 5 | 2 | 1650 | 已纳入编译 | — |
+| GameSetting | 5 | 2 | 1650 | 能运行 | `STARWARD_PROBE=upstream-page` 在真机把 `GameSettingPage` 导航并渲染出来（`screenshots/upstream-gamesetting.png`）；读写注册表仍缺平台缝隙（上游 `GameSettingService` 走 `Microsoft.Win32.Registry`，Linux 抛 `PlatformNotSupportedException`） |
 | Overlay | 3 | 1 | 359 | 已纳入编译 | — |
 | Passport | 5 | 1 | 1600 | 已纳入编译 | — |
 | PlayTime | 12 | 2 | 2484 | 已纳入编译 | — |
