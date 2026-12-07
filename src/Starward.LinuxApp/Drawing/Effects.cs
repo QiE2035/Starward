@@ -8,7 +8,9 @@
 
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 using Microsoft.Graphics.Canvas;
+using Windows.Foundation;
 using Starward.Linux.Drawing;
 using SkiaSharp;
 using Windows.Graphics.Effects;
@@ -164,4 +166,86 @@ public enum HistogramEffectChannelSelector
     Blue = 2,
     Alpha = 3,
     Rgb = 4,
+}
+
+/// <summary>Win2D <c>CropEffect</c>: keeps one rectangle of the source.</summary>
+public sealed class CropEffect : SingleSourceEffect
+{
+    public Rect SourceRectangle { get; set; }
+
+    public CanvasImageInterpolation InterpolationMode { get; set; } = CanvasImageInterpolation.Linear;
+
+    protected override void DrawInput(SKCanvas canvas, SKImage input, float width, float height)
+    {
+        var source = new SKRect((float)SourceRectangle.Left, (float)SourceRectangle.Top,
+            (float)SourceRectangle.Right, (float)SourceRectangle.Bottom);
+        canvas.DrawImage(input, source, new SKRect(0, 0, width, height), new SKSamplingOptions(SKFilterMode.Linear),
+            paint: null);
+    }
+}
+
+/// <summary>Win2D <c>ScaleEffect</c>: resamples the source by <see cref="Scale"/>.</summary>
+public sealed class ScaleEffect : SingleSourceEffect
+{
+    public Vector2 Scale { get; set; } = Vector2.One;
+
+    public Vector2 CenterPoint { get; set; } = Vector2.Zero;
+
+    public CanvasImageInterpolation InterpolationMode { get; set; } = CanvasImageInterpolation.Linear;
+
+    protected override void DrawInput(SKCanvas canvas, SKImage input, float width, float height)
+    {
+        float scaleX = Scale.X <= 0 ? 1 : Scale.X;
+        float scaleY = Scale.Y <= 0 ? 1 : Scale.Y;
+        canvas.Scale(scaleX, scaleY);
+        canvas.DrawImage(input, 0, 0, new SKSamplingOptions(SKFilterMode.Linear), paint: null);
+    }
+}
+
+/// <summary>Win2D <c>GammaTransferEffect</c>: per-channel gamma on the source colour.</summary>
+public sealed class GammaTransferEffect : SingleSourceEffect
+{
+    public float RedAmplitude { get; set; } = 1;
+    public float RedExponent { get; set; } = 1;
+    public float RedOffset { get; set; }
+
+    public float GreenAmplitude { get; set; } = 1;
+    public float GreenExponent { get; set; } = 1;
+    public float GreenOffset { get; set; }
+
+    public float BlueAmplitude { get; set; } = 1;
+    public float BlueExponent { get; set; } = 1;
+    public float BlueOffset { get; set; }
+
+    public float AlphaAmplitude { get; set; } = 1;
+    public float AlphaExponent { get; set; } = 1;
+    public float AlphaOffset { get; set; }
+
+    protected override void DrawInput(SKCanvas canvas, SKImage input, float width, float height)
+    {
+        // 8-bit table per channel: amplitude * source^exponent + offset, exactly what the HLSL shader does.
+        byte[] Table(float amplitude, float exponent, float offset)
+        {
+            var table = new byte[256];
+            for (int i = 0; i < 256; i++)
+            {
+                float normalized = i / 255f;
+                if (normalized <= 0f || exponent == 0f)
+                {
+                    table[i] = (byte)Math.Clamp(offset * 255f, 0f, 255f);
+                    continue;
+                }
+                float value = (amplitude * MathF.Pow(normalized, exponent)) + offset;
+                table[i] = (byte)Math.Clamp(value * 255f, 0f, 255f);
+            }
+            return table;
+        }
+
+        using var paint = new SKPaint
+        {
+            ColorFilter = SKColorFilter.CreateTable(null, Table(RedAmplitude, RedExponent, RedOffset),
+                Table(GreenAmplitude, GreenExponent, GreenOffset), Table(BlueAmplitude, BlueExponent, BlueOffset)),
+        };
+        canvas.DrawImage(input, 0, 0, new SKSamplingOptions(SKFilterMode.Linear), paint);
+    }
 }

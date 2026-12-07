@@ -26,6 +26,8 @@
 	<ItemGroup>
     <!-- The WinRT COM cast helper lives in this namespace; upstream files call As<T>() unqualified. -->
     <Using Include="WinRT" />
+    <!-- The ComputeSharp package injects this global using through its build props; the shim must match. -->
+    <Using Include="ComputeSharp" />
   </ItemGroup>
 
   <Import Project="UpstreamSpike.props" />

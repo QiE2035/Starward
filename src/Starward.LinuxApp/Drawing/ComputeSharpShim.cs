@@ -182,6 +182,14 @@ namespace ComputeSharp
         public static float3 Pow(float3 value, float power) => new(MathF.Pow(value.X, power), MathF.Pow(value.Y, power), MathF.Pow(value.Z, power));
 
         public static float Log(float value) => MathF.Log(value);
+        public static float Log2(float value) => MathF.Log2(value);
+        public static float3 Log2(float3 value) => new(MathF.Log2(value.X), MathF.Log2(value.Y), MathF.Log2(value.Z));
+        public static float4 Log2(float4 value) => new(MathF.Log2(value.X), MathF.Log2(value.Y), MathF.Log2(value.Z), MathF.Log2(value.W));
+        public static float Exp(float value) => MathF.Exp(value);
+        public static float3 Exp(float3 value) => new(MathF.Exp(value.X), MathF.Exp(value.Y), MathF.Exp(value.Z));
+        public static float Exp2(float value) => MathF.Pow(2, value);
+        public static float3 Exp2(float3 value) => new(MathF.Pow(2, value.X), MathF.Pow(2, value.Y), MathF.Pow(2, value.Z));
+
         public static float3 Log(float3 value) => new(MathF.Log(value.X), MathF.Log(value.Y), MathF.Log(value.Z));
 
         public static float Saturate(float value) => Math.Clamp(value, 0f, 1f);
