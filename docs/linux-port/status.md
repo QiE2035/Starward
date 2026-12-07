@@ -41,6 +41,12 @@
 | B4 | 上游应用层未纳入编译 | 所有功能目前由手写页面支撑，按路线 A 口径**都不算移植完成** | 本轮纠偏后的第一条主线 |
 | B5 | `hyg_cn`（官服星布谷地）从未在 dwproton 下拉起过 | 四款验收底线之一，未验证即无法结案 | 本机有 `~/Games/hyg_cn` 1.0.0（官方形状 `config.ini`），上游 `GameId.hyg_cn = ERYDdvf0w8`、数据库表映射齐全，只差真机跑一次 |
 
+## 3.1 2026-12-08 实测：全量纳入编译的缺口
+
+`UpstreamSpike.props` 把上游 274 个 `.cs` + 88 个 `.xaml` 链进 Uno head 编译，得到 **846 行错误 / 423 个去重错误**；明细与分类见 `porting-ledger.md` §2.2。最大两块是 Win2D（约 220 行）与上游 XAML 用的 CommunityToolkit/Interactivity 控件（约 110 行）。
+
+由此调整 M2 顺序：**先补 SkiaSharp 绘制层与 `Starward.Codec`，再全量纳入编译**。原计划的「单功能打样」在实测里不成立——`AppConfig.ServiceProvider.cs` 是组合根，注册全部 23 个功能，单独接一个页面会连带 39 个「命名空间不存在」错误。
+
 ## 4. 下一步（按顺序）
 
 1. **上游应用层进 Uno head**：先挑一个单页面、无 Win2D、依赖少的功能（建议 `GameSetting`），把它连同 `PageBase` 一起纳入编译并真机跑通，测出 Uno 吃上游 XAML 的真实坑位。

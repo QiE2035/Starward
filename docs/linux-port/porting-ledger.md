@@ -87,6 +87,30 @@
 | ViewHost | 托盘 SNI + DBusMenu；多窗口 `SecondaryWindow` |
 | Widget | 全 SkiaSharp 重画卡片 |
 
+## 2.2 全量纳入编译的实测缺口（2026-12-08）
+
+做法：`src/Starward.LinuxApp/UpstreamSpike.props` 把 `src/Starward/**` 的 274 个 `.cs` 与 88 个 `.xaml` 以 `Compile`/`Page` 链接进 Uno head，默认关闭，用
+`dotnet build src/Starward.LinuxApp/Starward.LinuxApp.csproj -p:EnableUpstreamSpike=true` 复现。
+
+第一版结果：**846 行错误 / 423 个去重错误**，按类型归并如下（行数）：
+
+| 类别 | 行数 | 说明 |
+|---|---|---|
+| `CanvasBitmap` / `CanvasDrawingSession` / `CanvasDevice` / `CanvasSwapChainPanel` / `CanvasEffectGraph` | 176 + 8 处 XAML | Win2D，按设计改为 SkiaSharp；是最大一块 |
+| `Starward.Codec` 命名空间缺失 | 60 | `Starward.Codec` 是 `net10.0-windows7.0`，需按 R11 重写成 SkiaSharp 版本 |
+| `ComputeSharp` / `ID2D1PixelShader` / `float4` / `float3` / `D2DShaderProfile` | 48 | 像素着色器，随 Win2D 一起走 SkiaSharp `RuntimeEffect` |
+| `User32`（`Vanara.PInvoke`） | 30 | 已定方案：libc / XDG / portal |
+| `ColorPrimaries`（`Microsoft.Graphics.Display`） | 24 | HDR 相关，平台缝隙：Linux 无对应 API，功能降级（R2.2） |
+| `GameInputGamepadButtons` / `VirtualKeyCode`（`H.InputSimulator`） | 30 | 已定方案：Silk.NET.SDL / uinput |
+| XAML：`CommunityToolkit.WinUI.Controls`（`WrapPanel` / `Segmented`）、`CommunityToolkit.WinUI.UIElementExtensions.ClipToBounds`、`Microsoft.Xaml.Interactivity.Interaction` | 50 | 上游 XAML 里的控件与行为库在 Uno 下不可用，需要逐处替换或条件编译 |
+| 其余 `UXAML0001: Processing failed for an unknown reason` / `Invalid identifier character` | 60 | XAML 编译器在中文资源字符与 `x:Bind` 组合上报错，需逐个定位 |
+
+结论（写进 `status.md` 阻塞表）：
+
+1. **打样不能只挑一个功能**——`AppConfig.ServiceProvider.cs` 是 DI 组合根，注册全部 23 个功能的服务，只接 `GameSetting` 会连带 39 个错误全是"命名空间不存在"（GameLauncher / Gacha / Database / Helpers …）。
+2. 真正的规模在 **Win2D → SkiaSharp**（约 220 行）与 **XAML 控件替换**（约 110 行），两者都已有既定方案，不是未知风险。
+3. 因此 M2 的顺序调整为：先做 SkiaSharp 绘制层与 `Starward.Codec` 重写（解除最大一块），再全量纳入编译；而不是反过来先纳入再救火。
+
 ## 3. 例外表（临时实现）
 
 | 上游位置 | 做不动的具体原因 | 临时实现 | 回退条件 | 状态 |

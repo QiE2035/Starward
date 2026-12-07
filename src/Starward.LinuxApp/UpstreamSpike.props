@@ -1,0 +1,25 @@
+<Project>
+	<!--
+	  Route A probe: compile the upstream application layer as source inside the Uno head.
+
+	  Off by default so a normal build stays green; enable with
+	    dotnet build src/Starward.LinuxApp/Starward.LinuxApp.csproj -p:EnableUpstreamSpike=true
+	  and the build reports how far upstream is from compiling on Linux. This file carries no
+	  behaviour of its own — it only measures the gap until the removal list is empty.
+
+	  Not responsible for: shipping code (this is measurement only) or the platform seams.
+	  Update when: an upstream file starts or stops compiling on Linux.
+	-->
+	<PropertyGroup>
+		<EnableUpstreamSpike Condition="'$(EnableUpstreamSpike)' == ''">false</EnableUpstreamSpike>
+	</PropertyGroup>
+
+	<ItemGroup Condition="'$(EnableUpstreamSpike)' == 'true'">
+		<Compile Include="$(MSBuildThisFileDirectory)..\Starward\**\*.cs"
+		         Exclude="$(MSBuildThisFileDirectory)..\Starward\obj\**;$(MSBuildThisFileDirectory)..\Starward\bin\**"
+		         Link="Upstream\%(RecursiveDir)%(Filename)%(Extension)" />
+		<Page Include="$(MSBuildThisFileDirectory)..\Starward\**\*.xaml"
+		      Exclude="$(MSBuildThisFileDirectory)..\Starward\obj\**;$(MSBuildThisFileDirectory)..\Starward\bin\**"
+		      Link="Upstream\%(RecursiveDir)%(Filename)%(Extension)" />
+	</ItemGroup>
+</Project>
