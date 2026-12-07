@@ -6,6 +6,7 @@
 // Update when: an upstream file sets a format property that is missing here.
 
 using System;
+using System.Numerics;
 using System.Collections.Generic;
 using SkiaSharp;
 using Windows.Foundation;
@@ -21,7 +22,8 @@ public sealed class CanvasTextFormat : IDisposable
     public float FontSize { get; set; } = 14;
 
     /// <summary>Win2D font weights are multiples of 100; Skia takes a 1–1000 scale as well.</summary>
-    public int FontWeight { get; set; } = 400;
+    /// <summary>Win2D's font weight (100–950); widget painting passes the enum directly.</summary>
+    public global::Windows.UI.Text.FontWeight FontWeight { get; set; } = new() { Weight = 400 };
 
     /// <summary>Win2D's wrapping mode; <c>Wrap</c> keeps every glyph inside the layout width.</summary>
     public CanvasWordWrapping WordWrapping { get; set; } = CanvasWordWrapping.Wrap;
@@ -89,6 +91,7 @@ public sealed class CanvasTextLayout : IDisposable
     private readonly CanvasTextFormat _format;
     private readonly SKFont _font;
     private readonly SKPaint _paint;
+    private readonly string _text;
     private readonly string[] _lines;
     private readonly float _lineHeight;
 
@@ -96,7 +99,7 @@ public sealed class CanvasTextLayout : IDisposable
     {
         _format = format ?? new CanvasTextFormat();
         // SkiaSharp 3 moved typeface and size off SKPaint and onto SKFont.
-        SKTypeface typeface = SKTypeface.FromFamilyName(_format.FontFamily, (SKFontStyleWeight)_format.FontWeight, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright);
+        SKTypeface typeface = SKTypeface.FromFamilyName(_format.FontFamily, (SKFontStyleWeight)_format.FontWeight.Weight, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright);
         _font = new SKFont(typeface, _format.FontSize);
         _paint = new SKPaint { IsAntialias = true };
 
@@ -104,7 +107,8 @@ public sealed class CanvasTextLayout : IDisposable
         _lineHeight = _format.LineSpacing > 0
             ? _format.LineSpacing
             : MathF.Max(1f, -metrics.Ascent + metrics.Descent);
-        _lines = BreakLines(text ?? string.Empty, requestedWidth);
+        _text = text ?? string.Empty;
+        _lines = BreakLines(_text, requestedWidth);
 
         float width = requestedWidth > 0 ? requestedWidth : DrawBoundsWidth;
         float height = requestedHeight > 0 ? requestedHeight : _lines.Length * _lineHeight;
@@ -189,6 +193,14 @@ public sealed class CanvasTextLayout : IDisposable
         }
 
         return lines.Count == 0 ? new[] { string.Empty } : lines.ToArray();
+    }
+
+    /// <summary>Win2D's caret position; upstream measures the advance to the end of the text.</summary>
+    public Vector2 GetCaretPosition(int characterIndex, bool trailingSideOfCharacter)
+    {
+        string prefix = _text[..Math.Clamp(characterIndex, 0, _text.Length)];
+        float width = _font.MeasureText(prefix, _paint);
+        return new Vector2(width, 0);
     }
 
     internal void Draw(SKCanvas canvas, float x, float y, SKColor color, bool antialias)

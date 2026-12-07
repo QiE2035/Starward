@@ -58,6 +58,13 @@ public sealed class CanvasDrawingSession : IDisposable
         _canvas.DrawImage(image, offset.X, offset.Y, new SKSamplingOptions(SKFilterMode.Linear));
     }
 
+    /// <summary>Win2D <c>CreateLayer</c>: the layer's opacity applies until it is disposed.</summary>
+    public CanvasActiveLayer CreateLayer(float opacity, ICanvasImage? clip = null)
+    {
+        var saveCount = _canvas.SaveLayer(new SKPaint { Color = SKColors.White.WithAlpha((byte)Math.Clamp(opacity * 255f, 0, 255)) });
+        return new CanvasActiveLayer(_canvas, saveCount);
+    }
+
     public void DrawImage(ICanvasImage image)
     {
         var size = image.Size;
@@ -126,6 +133,9 @@ public sealed class CanvasDrawingSession : IDisposable
         _canvas.DrawPath(geometry.ToSkPath(), paint);
     }
 
+    public void DrawTextLayout(CanvasTextLayout textLayout, Vector2 point, Color color) =>
+        DrawTextLayout(textLayout, point.X, point.Y, color);
+
     public void DrawTextLayout(CanvasTextLayout textLayout, float x, float y, Color color)
     {
         ArgumentNullException.ThrowIfNull(textLayout);
@@ -161,4 +171,19 @@ public enum CanvasBlend
     SourceCopy = 1,
     Min = 2,
     Add = 3,
+}
+
+/// <summary>Handle for <see cref="CanvasDrawingSession.CreateLayer"/>; disposing ends the layer.</summary>
+public sealed class CanvasActiveLayer : IDisposable
+{
+    private readonly SKCanvas _canvas;
+    private readonly int _saveCount;
+
+    internal CanvasActiveLayer(SKCanvas canvas, int saveCount)
+    {
+        _canvas = canvas;
+        _saveCount = saveCount;
+    }
+
+    public void Dispose() => _canvas.RestoreToCount(_saveCount);
 }

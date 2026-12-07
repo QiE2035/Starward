@@ -56,6 +56,11 @@ namespace ComputeSharp
         {
         }
 
+        /// <summary>HLSL colour aliases; shaders read <c>.r/.g/.b</c> instead of <c>.x/.y/.z</c>.</summary>
+        public float R { readonly get => X; set => X = value; }
+        public float G { readonly get => Y; set => Y = value; }
+        public float B { readonly get => Z; set => Z = value; }
+
         public static float3 operator *(float3 value, float scalar) => new(value.X * scalar, value.Y * scalar, value.Z * scalar);
         public static float3 operator *(float scalar, float3 value) => value * scalar;
         public static float3 operator *(float3 left, float3 right) => new(left.X * right.X, left.Y * right.Y, left.Z * right.Z);
@@ -95,6 +100,11 @@ namespace ComputeSharp
         public float4(float value) : this(value, value, value, value)
         {
         }
+
+        /// <summary>HLSL colour aliases.</summary>
+        public float R { readonly get => X; set => X = value; }
+        public float G { readonly get => Y; set => Y = value; }
+        public float B { readonly get => Z; set => Z = value; }
 
         public float3 RGB
         {
