@@ -22,6 +22,7 @@
 
 | 能力 | 证据 |
 |---|---|
+| 上游外壳 `MainWindow`/`MainView` 真机渲染（spike 构建默认入口） | 日志 `upstream main: constructed, windowId=1`、`t=7 root=Grid actual=819.2x512`；横幅轮播 + 游戏切换栏 + miHoYo/HoYoverse 切换可见，`screenshots/upstream-shell.png`；已知输入缺陷见 §3.5 |
 | 上游 `GameSettingPage` 在 Uno head 里渲染并读写设置 | `STARWARD_PROBE=upstream-page`：日志 `navigate returned True`，页面回填 `1920 × 1080` 全屏，`ApplySettingCommand` 写回 `1600 × 900` 窗口化并由 `GameSettingService` 回读一致；截图 `screenshots/upstream-game-setting.png` |
 | 上游 `GameSettingService` 读写前缀注册表 | `STARWARD_PROBE=upstream-registry`：读 `1920x1080 fullscreen=True`、写 `2560x1440 fullscreen=False` 并回读一致（`registry seam ok`） |
 | dwproton 真实拉起原神并通过反作弊 | 进程链 `proton → steam.exe → YuanShen.exe → BLPlatform64/game_security_protection.exe`，无 1114/643；`screenshots/m1-genshin-agreement.png` |
@@ -85,12 +86,36 @@ NuGet 的 `Starward.Codec 0.5.2` 只有 `net10.0-windows7.0`（libavif/libjxl/li
 投放注意：`Uno.WinRT.dll` 的运行时资产在 `~/.nuget/packages/uno.winrt/7.0.65/uno-runtime/net11.0/generic/`，
 只改 `lib/net11.0/` 不进 bin；`tools/build-uno-fork.sh --package` 两处都覆盖并保留 `.upstream`。
 
+## 3.5 upstream shell 已顶上来（2026-12-08）
+
+spike 构建里**默认入口已是上游外壳**：`App.OnLaunched` → 上游 `MainWindow` → `MainView`（横幅轮播、游戏切换栏、
+miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SHELL=port` 才回到移植侧的临时窗。
+真机日志：`upstream main: constructed, windowId=1` / `activated, content=Microsoft.UI.Xaml.Controls.Grid` /
+`t=0..7 root=Grid actual=819.2000122070312x512`（1024×640 窗口，scale 1.25）；截图 `screenshots/upstream-shell.png`。
+上游 `GameEntryService.GetInstalledEntries()` 在探针里读到 seed 的条目（`installed entries=1`、
+`hk4e_cn install path=<data>/userdata/probe-game/hk4e_cn`），说明数据链是通的。
+缝清单见 [`porting-ledger.md`](porting-ledger.md) §2.8。
+
+**同时暴露的四个缺陷（都未修）**：
+
+| 缺陷 | 现象 | 影响 |
+|---|---|---|
+| 指针事件偶发丢失 | 同一坐标连点十几次才有一次 `PointerPressed`；日志里 `pointer moved` 长时间断档 | 教学提示条（`LauncherConfigView_FindInstalledGamesOrAddChannelServers`）关不掉、按钮时灵时不灵；这是可用性硬伤，优先于继续铺页面 |
+| 指针坐标有固定偏移 | `xdotool mousemove --window <id> x y` 与 `GetCurrentPoint(null)` 的关系恒为 `XAML = 窗口 + (89.6, 42.4)`，三个采样点一致 | 命中测试与视觉位置错位，点哪儿都不准——上手即坏 |
+| 两套数据库 | 上游 `DatabaseService.SetDatabase(userDataFolder)` 用 `<data>/userdata/StarwardDatabase.db`，移植侧 `Starward.Linux.Data.StarwardDatabase` 用 `<data>/Starward/StarwardDatabase.db` | 两个真相；“装了游戏却显示未安装”这类偏差的来源。上游库必须成为唯一库，移植侧的临时库随页面退役一起删 |
+| 会话锁屏信号缺失 | `WTSRegisterSessionNotification` 跳过，`sessionLocked` 恒 false | 锁屏后计时类逻辑不暂停；需接 `org.freedesktop.login1` 的 `Lock`/`Unlock` |
+
+取证注意（本机）：`import -window <id>` 常拿到旧帧，改窗口尺寸强制重绘后再抓才准；本机没有 `xwd`，
+`import -window root` 报 `missing an image filename`。点击前必须 `xdotool windowactivate <id>`，
+`windowfocus` 经常不生效（`getwindowfocus` 会返别的窗口 id）。
+
 ## 4. 下一步（按顺序）
 
-1. **把 `GameSetting` 记成「能运行」并推广到下一个目录**：`GameSetting` 已在真机读写（§3.4），下一个按依赖顺序取 `GameLauncher`/`GameInstall`（它们共用 `GameEntry`/`GameLauncherService`，探针里已验证路径）。
-2. 页面宿主逐步换成上游 `MainView` / `MainWindow`，退役 `src/Starward.LinuxApp/Pages/*` 的临时壳。
-3. 每推进一个目录，同步更新 `porting-ledger.md` 的状态列；运行期缺什么按 `patches.md` 口径补依赖或登记平台缺失。
-4. 登录类维持冻结；非登录部分继续。
+1. **先修指针输入**（§3.5 前两条）：坐标偏移 + 事件丢失是“上手即坏”，优先级高于铺新页面；修完再用点击验证教学提示条、切换栏、搜索框。
+2. **收掉双数据库**（§3.5 第三条）：让上游 `DatabaseService` 成为唯一库，移植侧 `Pages/*` 退役时一并删掉 `Starward.Linux.Data.StarwardDatabase` 的写入路径。
+3. 外壳已顶上来（§3.5），下一个目录按依赖顺序取 `GameLauncher`/`GameInstall`（共用 `GameEntry`/`GameLauncherService`，探针已验证路径）。
+4. 每推进一个目录，同步更新 `porting-ledger.md` 的状态列；运行期缺什么按 `patches.md` 口径补依赖或登记平台缺失。
+5. 登录类维持冻结；非登录部分继续。
 
 ## 5. 现行实测事实索引
 

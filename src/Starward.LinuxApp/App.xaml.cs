@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
@@ -93,14 +94,29 @@ public partial class App : Application
             ShowMainWindow();
         });
 
-        MainWindow = new MainWindow();
-        MainWindow.Activate();
+        // Routing: the upstream shell is the destination; the port's own window stays as the fallback until the
+        // upstream one covers every entry point. In a spike build the upstream shell is the default, and
+        // STARWARD_SHELL=port keeps the transitional one around for A/B comparison.
+        bool upstreamShell = false;
+#if UPSTREAM_SPIKE
+        upstreamShell = Environment.GetEnvironmentVariable("STARWARD_SHELL") != "port";
+#endif
+        if (!upstreamShell)
+        {
+            MainWindow = new MainWindow();
+            MainWindow.Activate();
+        }
         _ = StartTrayAsync();
 
 #if UPSTREAM_SPIKE
-        if (Environment.GetEnvironmentVariable("STARWARD_PROBE") == "upstream-page")
+        string? probe = Environment.GetEnvironmentVariable("STARWARD_PROBE");
+        if (probe == "upstream-page")
         {
             _ = ShowUpstreamProbePageAsync();
+        }
+        else if (probe == "upstream-main" || upstreamShell)
+        {
+            _ = ShowUpstreamMainWindowAsync();
         }
 #endif
     }
@@ -172,6 +188,78 @@ public partial class App : Application
     }
 
 #if UPSTREAM_SPIKE
+    /// <summary>
+    /// Spike only: host the upstream <see cref="Starward.Features.ViewHost.MainWindow"/> (its XAML, MainView,
+    /// navigation host and every service it pulls in) instead of the port's own shell.
+    /// </summary>
+    /// <remarks>This is the direction of travel: the shell should eventually <em>be</em> the upstream window.</remarks>
+    private async Task ShowUpstreamMainWindowAsync()
+    {
+        try
+        {
+            Starward.Linux.Platform.AppDataLayout.EnsureSeeded();
+            Starward.AppConfig.CheckEnviroment();
+            Logger.Info($"upstream main: cache={Starward.AppConfig.CacheFolder} data={Starward.AppConfig.UserDataFolder}");
+
+            Starward.Linux.Platform.AppLifecycle.ExitRequested += () =>
+                Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread()?.TryEnqueue(() =>
+                {
+                    Logger.Info("upstream main: exit requested by upstream window");
+                    Exit();
+                });
+
+            UnhandledException += (_, e) => Logger.Error(e.Exception, $"upstream main: unhandled ({e.Message})");
+
+            // Seed one installed game so the shell's own selector/launcher path is exercised, not just its empty state.
+            SeedProbeGame(Starward.Core.HoYoPlay.GameId.FromGameBiz(Starward.Core.GameBiz.hk4e_cn));
+
+            Logger.Info("upstream main: constructing upstream MainWindow");
+            var window = new Starward.Features.ViewHost.MainWindow();
+            Logger.Info($"upstream main: constructed, windowId={window.AppWindow?.Id.Value}");
+            window.Activate();
+            Logger.Info($"upstream main: activated, content={window.Content?.GetType().FullName ?? "null"}");
+
+            if (window.Content is Microsoft.UI.Xaml.UIElement probes)
+            {
+                probes.AddHandler(Microsoft.UI.Xaml.UIElement.PointerMovedEvent,
+                    new Microsoft.UI.Xaml.Input.PointerEventHandler((s2, e) =>
+                        Logger.Info($"upstream main: pointer moved {e.GetCurrentPoint(null).Position}")), true);
+                probes.AddHandler(Microsoft.UI.Xaml.UIElement.PointerPressedEvent,
+                    new Microsoft.UI.Xaml.Input.PointerEventHandler((s2, e) =>
+                        Logger.Info($"upstream main: pointer pressed {e.GetCurrentPoint(null).Position}")), true);
+            }
+
+            for (int i = 0; i < 8; i++)
+            {
+                await Task.Delay(2000);
+                if (window.Content is Microsoft.UI.Xaml.FrameworkElement root)
+                {
+                    Logger.Info($"upstream main: t={i} root={root.GetType().Name} actual={root.ActualWidth}x{root.ActualHeight}");
+                }
+                if (i == 1)
+                {
+                    try
+                    {
+                        var installed = Starward.Features.GameSelector.GameEntryService.GetInstalledEntries();
+                        Logger.Info($"upstream main: installed entries={installed.Count} [{string.Join(", ", installed.Select(x => $"{x.GameId}/{x.LauncherId} -> {x.InstallPath}"))}]");
+                        var path = Starward.Features.GameLauncher.GameLauncherService.GetGameInstallPath(Starward.Core.HoYoPlay.GameId.FromGameBiz(Starward.Core.GameBiz.hk4e_cn));
+                        Logger.Info($"upstream main: hk4e_cn install path={path ?? "null"}");
+                    }
+                    catch (Exception entryEx)
+                    {
+                        Logger.Error(entryEx, "upstream main: entry probe failed");
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Error(ex, "upstream main: failed");
+            Console.Error.WriteLine(ex);
+        }
+    }
+
+
     /// <summary>
     /// Spike only: host one upstream page in a bare window so its constructor, XAML and service
     /// dependencies are exercised without the port's own shell in the way.

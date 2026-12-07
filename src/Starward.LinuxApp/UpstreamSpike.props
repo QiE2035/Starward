@@ -66,8 +66,11 @@
 		<Compile Include="$(UpstreamRoot)**\*.cs"
 		         Exclude="$(UpstreamRoot)obj\**;$(UpstreamRoot)bin\**;$(UpstreamRoot)Features\Screenshot\ScrollViewerExtensions.cs;$(UpstreamRoot)Features\Widget\WidgetComServer.cs"
 		         Link="Upstream\%(RecursiveDir)%(Filename)%(Extension)" />
+		<!-- Link must mirror the upstream-relative path (no extra prefix): a ResourceDictionary's
+		     Source="/Features/GameSelector/NoAnimationImageExStyle.xaml" is resolved through the embedded
+		     resource name, so an "Upstream/" folder would make every such dictionary unfindable at runtime. -->
 		<Page Include="$(UpstreamRoot)**\*.xaml"
 		      Exclude="$(UpstreamRoot)obj\**;$(UpstreamRoot)bin\**"
-		      Link="Upstream\%(RecursiveDir)%(Filename)%(Extension)" />
+		      Link="%(RecursiveDir)%(Filename)%(Extension)" />
 	</ItemGroup>
 </Project>

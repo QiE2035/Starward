@@ -43,7 +43,7 @@
 | Setting | 14 | 11 | 4019 | 已纳入编译 | — |
 | Update | 8 | 1 | 2376 | 已纳入编译 | — |
 | UrlProtocol | 2 | 1 | 213 | 已纳入编译 | — |
-| ViewHost | 12 | 6 | 2172 | 已纳入编译 | — |
+| ViewHost | 12 | 6 | 2172 | 能运行 | 上游 `MainWindow`（+`MainView`、`GameSwitcher`、`ContentDialog` 宿主）在真机渲染整套外壳：横幅轮播、游戏切换栏、miHoYo/HoYoverse 切换、搜索与「…」、教学提示条，截图 `screenshots/upstream-shell.png`；spike 构建里已是**默认入口**。平台缝见 §2.8 |
 | Widget | 20 | 1 | 5381 | 已纳入编译 | — |
 
 ## 2.1 每个目录的 Windows 依赖与 Linux 方案
@@ -269,6 +269,29 @@ REG_SZ→`string`，其余类型抛 `NotSupportedException`。`GetValueNames`/`G
 投放：`tools/build-uno-fork.sh --package` 负责把 `Uno.WinRT.dll` 写回
 `~/.nuget/packages/uno.winrt/7.0.65/{lib/net11.0,uno-runtime/net11.0/generic}/`（原件留 `.upstream`）并覆盖 app 的 `bin/`。
 **只改 `lib/net11.0` 不会进 bin**：运行时读的是 `uno-runtime/net11.0/generic` 那份。
+
+## 2.8 上游外壳（`MainWindow`/`MainView`）的 Linux 缝（2026-12-08）
+
+目标：上游 `App.OnLaunched` → `MainWindow` 这一整条链在 Skia 后端上原样跑，端口壳退位。
+`STARWARD_SHELL` 在 spike 构建里默认取上游外壳，只有显式 `STARWARD_SHELL=port` 才回到移植侧的临时窗。
+
+| 文件 | 上游原本怎么做 | Linux 缝（`#if STARWARD_LINUX`） |
+|---|---|---|
+| `Features/WindowBase.cs` | `FindWindowEx` 找 `Microsoft.UI.Content.DesktopChildSiteBridge` 的 `InputSiteWindowClass`，`SetWindowSubclass` 装两个子类过程；`UIScale` 取 `GetDpiForWindow`；`Show` 用 `ShowWindow`+`SetForegroundWindow`；`Minimize` 用 `SW_MINIMIZE`；`SetIcon` 用 `LoadIcon(hInstance,"#32512")`；`ShouldAppsUseDarkMode`/`ShouldSystemUseDarkMode` 读 `uxtheme.dll` 的 `#132`/`#138` 序号 | ctor 只保留 `WindowHandle=(IntPtr)AppWindow.Id.Value` 与两个 delegate 赋值；`UIScale => Content?.XamlRoot?.RasterizationScale ?? 1d`；`Show()` → `AppWindow.Show(true); Activate();`；`Minimize()` → `AppWindow.SetPresenter(Overlapped)`（窗口状态归合成器）；`SetIcon()` 只在显式给路径时 `AppWindow.SetIcon(path)`；`ShouldAppsUseDarkMode() => true`、`ShouldSystemUseDarkMode() => Starward.Linux.Platform.DesktopTheme.PrefersDark`（portal `org.freedesktop.appearance color-scheme`） |
+| `Features/ViewHost/MainWindow.xaml.cs` | ctor 里 `App.Current.EnsureSystemTray()`；关闭选项 `Exit` 时调 `App.Current.Exit()`；`InitializeMainWindow()` 设 `ExtendsContentIntoTitleBar`/`IconShowOptions`/`PreferredHeightOption`，`WTSRegisterSessionNotification` 订阅会话锁屏，`OverlappedPresenter.IsMaximizable/IsResizable` | 跳过 `EnsureSystemTray()`（托盘归 `src/Starward.Linux/Tray`）；退出走 `Starward.Linux.Platform.AppLifecycle.RequestExit()`（`App.OnLaunched` 订阅后调 `Exit()`）；跳过标题栏三行（装饰归合成器）与 `WTSRegisterSessionNotification`（无会话锁屏事件，`sessionLocked` 恒 false 的代价见下）；`OverlappedPresenter.IsMaximizable/IsResizable` 一并跳过（Skia 后端不提供禁止最大化/缩放） |
+| `AppConfig.Common.cs` 静态构造 | `Registry.GetValue` 读 BIOS `SystemBiosVersion` 与 `MachineGuid` | `Starward.Linux.Platform.MachineIdentity`（`/sys/class/dmi/id/bios_version`、`/etc/machine-id`） |
+| `AppConfig.Configuration.cs` | 无注册表时的提示走 `User32.MessageBox`；`ConfigPath` 由注册表指向用户数据目录 | `PlatformDialog.Error`（stderr）；`ConfigPath ??= AppDataLayout.ConfigPath`（portable `config.ini`） |
+
+新增移植侧文件：`src/Starward.Linux/Platform/{MachineIdentity,PlatformDialog,AppDataLayout,DesktopTheme,AppLifecycle}.cs`。
+
+**一处资源名坑（已修）**：`src/Starward.LinuxApp/UpstreamSpike.props` 的 `<Page>` 原来带
+`Link="Upstream\%(RecursiveDir)…"`，把嵌入资源名变成 `Upstream/Features/...`，而 XAML 里
+`<ResourceDictionary Source="/Features/GameSelector/NoAnimationImageExStyle.xaml">` 按**嵌入名**查找，
+运行时抛 `Cannot locate resource from 'ms-resource:///Files/...'`（栈首是 `GameSwitcher.InitializeComponent`）。
+改成 `Link="%(RecursiveDir)%(Filename)%(Extension)"` 后正常——链接前缀会改资源名，不能随便加。
+
+**已知代价**：`sessionLocked` 在这条缝下恒 false，锁屏后计时类逻辑不会暂停；需要在 Linux 侧接
+`org.freedesktop.login1` 的 `Lock`/`Unlock` 信号才能恢复（未开工，记在 `status.md` §3.5 缺陷表）。
 
 ## 3. 例外表（临时实现）
 

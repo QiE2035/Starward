@@ -30,7 +30,12 @@ public sealed partial class MainWindow : WindowBase
         MainWindowId = AppWindow.Id;
         this.InitializeComponent();
         InitializeMainWindow();
+#if STARWARD_LINUX
+        // The tray item belongs to the port's own StatusNotifierItem host (src/Starward.Linux/Tray), started with the
+        // application; the Win32 Shell_NotifyIcon window has no counterpart here.
+#else
         App.Current.EnsureSystemTray();
+#endif
         WeakReferenceMessenger.Default.Register<AccentColorChangedMessage>(this, OnAccentColorChanged);
         WeakReferenceMessenger.Default.Register<GameStartedMessage>(this, OnGameStarted);
     }
@@ -40,21 +45,31 @@ public sealed partial class MainWindow : WindowBase
     private void InitializeMainWindow()
     {
         Title = "Starward";
+#if STARWARD_LINUX
+        // Decorations belong to the compositor here: there is no client-drawn caption with system buttons to
+        // extend into, and no per-window icon/menu choices. The header inside MainView is the whole title area.
+#else
         AppWindow.TitleBar.ExtendsContentIntoTitleBar = true;
         AppWindow.TitleBar.IconShowOptions = IconShowOptions.ShowIconAndSystemMenu;
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+#endif
         AppWindow.Closing += AppWindow_Closing;
         Content.KeyDown += Content_KeyDown;
         CenterInScreen(1200, 676);
         AdaptTitleBarButtonColorToActuallTheme();
         SetDragRectangles(new RectInt32(0, 0, 100000, (int)(48 * UIScale)));
         SetIcon();
+#if STARWARD_LINUX
+        // WTSRegisterSessionNotification is a Win32 session broadcast; the focus/lock signals here come from
+        // the compositor, so there is nothing to register.
+#else
         WTSRegisterSessionNotification(WindowHandle, 0);
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
             presenter.IsMaximizable = false;
             presenter.IsResizable = false;
         }
+#endif
     }
 
 
@@ -125,7 +140,11 @@ public sealed partial class MainWindow : WindowBase
             }
             if (option is MainWindowCloseOption.Exit)
             {
+#if STARWARD_LINUX
+                Starward.Linux.Platform.AppLifecycle.RequestExit();
+#else
                 App.Current.Exit();
+#endif
             }
         }
         catch { }
