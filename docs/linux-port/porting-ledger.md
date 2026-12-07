@@ -33,7 +33,7 @@
 | GamepadControl | 2 | 1 | 1430 | 已纳入编译 | — |
 | GameRecord | 31 | 16 | 15675 | 已纳入编译 | — |
 | GameSelector | 15 | 7 | 4770 | 已纳入编译 | — |
-| GameSetting | 5 | 2 | 1650 | 能运行 | `STARWARD_PROBE=upstream-page` 在真机把 `GameSettingPage` 导航并渲染出来（`screenshots/upstream-gamesetting.png`）；读写注册表仍缺平台缝隙（上游 `GameSettingService` 走 `Microsoft.Win32.Registry`，Linux 抛 `PlatformNotSupportedException`） |
+| GameSetting | 5 | 2 | 1650 | 能运行 | 页面：`STARWARD_PROBE=upstream-page` 真机渲染（`screenshots/upstream-gamesetting.png`）；读写：`STARWARD_PROBE=upstream-registry` 走上游 `GameSettingService` 读出 `1920x1080 fullscreen=True`、写入 `2560x1440 fullscreen=False` 并回读一致。页面正文仍为空，卡在 `GameEntry.InstallPath`（数据库无游戏条目），不是注册表 |
 | Overlay | 3 | 1 | 359 | 已纳入编译 | — |
 | Passport | 5 | 1 | 1600 | 已纳入编译 | — |
 | PlayTime | 12 | 2 | 2484 | 已纳入编译 | — |
@@ -58,6 +58,7 @@
 | `DispatcherQueue` | ~30 处 | 多个页面 | Uno 有同名 API，改名即可 |
 | `Microsoft.UI.Windowing` | 22 文件 | 多窗口、标题栏 | Uno `AppWindow` 等价物 |
 | `Windows.Storage` | 22 文件 | 路径、文件句柄 | `LinuxPathService` + `System.IO` |
+| `Microsoft.Win32.Registry` | 11 文件、约 60 处调用 | 游戏与应用的键值读写 | `src/Starward.Linux/Registry/LinuxRegistry*.cs`（游戏键 → prefix 的 `user.reg`，其余 HKCU 键 → 应用 `user.reg`；上游调用点不改，靠全局 `using` 别名把 `Registry` 绑到 Linux 实现） |
 
 逐目录要点（完整表在归档文件里）：
 
@@ -214,6 +215,46 @@
 - `ilspycmd` 反编译该包得到 **161 个 `.cs`**，其中大部分是 P/Invoke 声明与枚举表（`JxlDecoderNativeMethod.cs` 100 KB、`avifNativeMethod.cs` 41 KB）。
 
 路线：把这套反编译出来的包装代码作为 `src/Starward.Linux/Codec` 项目（`net11.0`）编译，`.so` 名字按 Linux 的 `libavif.so` / `libjxl.so` / `lcms2.so` 绑定；`libultrahdr` 缺失时做能力探测降级（上游 `ImageInfo` 已经把 HDR 标记与色彩基色分开处理，亮度曲线缺失只影响 HDR 预览）。这是**代码级移植而不是重写 API**：上游 `Features/Codec/*.cs` 调用点仍然一行不改。
+
+## 2.6 注册表缝隙（`src/Starward.Linux/Registry/`）
+
+上游 11 个文件、约 60 处调用 `Microsoft.Win32.Registry`，Windows 之外一律
+`PlatformNotSupportedException`。做法是**给平台实现起与上游同名的类型**，用 MSBuild 全局 using 别名把它顶到
+上游的类型名上，上游一行不改：
+
+```xml
+<Using Include="Starward.Linux.Registry.LinuxRegistry" Alias="Registry" />
+```
+
+别名优先于 `using Microsoft.Win32;` 引入的类型名，`Registry.CurrentUser.CreateSubKey(...)` 因此直接解析到
+Linux 实现。需要命名类型的位置（`RegistryKey key = ...`）在 4 个上游文件里加
+`using RegistryKey = Starward.Linux.Registry.LinuxRegistryKey;`，都在 `#if STARWARD_LINUX` 内：
+`AppConfig.Configuration.cs`、`GameSelector/FindGamesDialog.xaml.cs`、`Setting/AdvancedSetting.xaml.cs`、
+`Helpers/GPUInfoHelper.cs`。
+
+存储分两个 domain（与 wine 的做法一致）：
+
+| 键 | 落盘 | 例子 |
+|---|---|---|
+| `Software\miHoYo\<游戏名>` 及其子树 | `<data>/prefixes/<folder>/pfx/user.reg` | `GraphicsSetting.KeyPath(biz)` |
+| 其它 `HKEY_CURRENT_USER` 键 | `<data>/user.reg`（应用自己的键） | `Software\Starward`、`Software\Classes\Starward` |
+
+`HKEY_LOCAL_MACHINE` 在 Linux 没有对应物：读返回默认值，写抛 `NotSupportedException`；
+`GPUInfoHelper` 因此走自己的平台路径而不是 `LocalMachine`。值映射 DWORD→`int`、REG_BINARY→`byte[]`、
+REG_SZ→`string`，其余类型抛 `NotSupportedException`。`GetValueNames`/`GetSubKeyNames` 返回 `string[]`
+而不是 `IReadOnlyList<string>`，因为上游写着 `string[] names = packages.GetSubKeyNames();`。
+
+顺带修掉 `WineRegistryFile` 两个既有 bug（写这轮测试才暴露，与本次缝隙无直接关系但会让写入静默失真）：
+
+1. `WineRegistryText.FormatValue` 的 DWORD 分支取 `value.DWordValue`（惰性字段，未触发解析恒为 0），
+   导致**每次重写都把已有 DWORD 抹成 0**；改为 `FormatDWord(value.GetDWord() ?? 0)`。
+2. `RemoveSectionTree` 对 `key` 和 `section.Key` 又各做一次 `UnescapeKey`，`\C`/`\S` 被当转义吃掉，
+   `Software\Classes\Starward\shell` 变成 `SoftwareClassesStarwardshell`，前缀匹配永不成立；改为直接比较
+   解析后的 `section.Key`（解析器已反转义）。
+
+真机证据（2026-12-08）：`STARWARD_PROBE=upstream-registry` 走上游 `GameSettingService`，输出
+`registry read: 1920x1080 fullscreen=True` / `registry write: 2560x1440 fullscreen=False; file says 2560x1440`
+/ `registry seam ok`；`tests/Starward.Tests/Registry/LinuxRegistryTests.cs` 6 例覆盖读写、hive 路由、子树删除。
 
 ## 3. 例外表（临时实现）
 

@@ -227,7 +227,7 @@ internal static class WineRegistryText
         return value.Kind switch
         {
             WineRegistryValueKind.String => name + "=\"" + EscapeString(value.StringValue ?? value.GetString() ?? string.Empty) + "\"",
-            WineRegistryValueKind.DWord => name + "=" + FormatDWord(value.DWordValue),
+            WineRegistryValueKind.DWord => name + "=" + FormatDWord(value.GetDWord() ?? 0),
             WineRegistryValueKind.Binary => name + "=" + FormatHex(value.BinaryValue ?? value.GetBinary() ?? Array.Empty<byte>()),
             WineRegistryValueKind.Deleted => name + "=-",
             _ => throw new InvalidOperationException($"Unknown registry value kind: {value.Kind}"),

@@ -193,6 +193,53 @@ public sealed class WineRegistryFile
         // Never write a file that we cannot read back.
         _ = Parse(text);
 
+        WriteAtomic(path, text);
+    }
+
+    /// <summary>
+    /// Removes a key and every key below it, then writes the file back. Returns false when nothing matched,
+    /// so callers can honour <c>throwOnMissingSubKey: false</c>.
+    /// </summary>
+    public bool RemoveSectionTree(string key, string path)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(key);
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        // Section keys are already unescaped by the parser; the caller passes a plain name as well.
+        // Unescaping either side again would eat the separators (\C, \S, ...) and match nothing.
+        string childPrefix = key + @"\";
+        var doomed = _sections
+            .Where(section => section.Key.Equals(key, StringComparison.OrdinalIgnoreCase)
+                              || section.Key.StartsWith(childPrefix, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (doomed.Count == 0)
+        {
+            return false;
+        }
+
+        // Cut the matched spans out of the original text: everything else stays byte for byte.
+        var builder = new StringBuilder(_source.Length);
+        var cursor = 0;
+        foreach (var section in doomed)
+        {
+            if (section.Start > cursor)
+            {
+                builder.Append(_source, cursor, section.Start - cursor);
+            }
+            cursor = Math.Max(cursor, section.End);
+        }
+        if (cursor < _source.Length)
+        {
+            builder.Append(_source, cursor, _source.Length - cursor);
+        }
+
+        string text = builder.ToString();
+        _ = Parse(text);
+        WriteAtomic(path, text);
+        return true;
+    }
+
+    private static void WriteAtomic(string path, string text)
+    {
         var directory = Path.GetDirectoryName(Path.GetFullPath(path));
         if (!string.IsNullOrEmpty(directory))
         {

@@ -4,6 +4,9 @@ using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
 using Microsoft.Win32;
+#if STARWARD_LINUX
+using RegistryKey = Starward.Linux.Registry.LinuxRegistryKey;
+#endif
 using Starward.Core.HoYoPlay;
 using Starward.GameInstall;
 using Starward.GameInstall.Model;

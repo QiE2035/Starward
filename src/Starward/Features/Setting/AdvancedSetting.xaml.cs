@@ -2,6 +2,9 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Win32;
+#if STARWARD_LINUX
+using RegistryKey = Starward.Linux.Registry.LinuxRegistryKey;
+#endif
 using Starward.Features.Database;
 using Starward.GameInstall;
 using Starward.Helpers;

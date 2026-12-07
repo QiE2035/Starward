@@ -21,6 +21,12 @@
 	</PropertyGroup>
 
 	<ItemGroup Condition="'$(EnableUpstreamSpike)' == 'true'">
+		<!-- One seam for every upstream registry call site: the alias shadows Microsoft.Win32.Registry,
+		     so the call sites stay as written and the storage moves to the prefix's user.reg. -->
+		<Using Include="Starward.Linux.Registry.LinuxRegistry" Alias="Registry" />
+	</ItemGroup>
+
+	<ItemGroup Condition="'$(EnableUpstreamSpike)' == 'true'">
 		<!-- The toolkit packages upstream names; same versions, so the XAML types resolve identically. -->
 		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
 		<PackageReference Include="CommunityToolkit.HighPerformance" Version="8.4.2" />

@@ -23,6 +23,7 @@
 | 能力 | 证据 |
 |---|---|
 | 上游 `GameSettingPage` 在 Uno head 里渲染 | `STARWARD_PROBE=upstream-page`：日志 `navigate returned True, content=Starward.Features.GameSetting.GameSettingPage`；截图 `screenshots/upstream-gamesetting.png`（页脚「应用」与提示行来自上游 XAML） |
+| 上游 `GameSettingService` 读写前缀注册表 | `STARWARD_PROBE=upstream-registry`：读 `1920x1080 fullscreen=True`、写 `2560x1440 fullscreen=False` 并回读一致（`registry seam ok`） |
 | dwproton 真实拉起原神并通过反作弊 | 进程链 `proton → steam.exe → YuanShen.exe → BLPlatform64/game_security_protection.exe`，无 1114/643；`screenshots/m1-genshin-agreement.png` |
 | 运行时端到端单测（`STARWARD_E2E=1`） | `ProtonLaunchIntegrationTests`，首建 prefix 328 MB，冷启动 4–8 s |
 | 安装栈（上游 `Starward.GameInstall` 原样引用） | 真机跑通下载阶段：`2974 chunk files, network 146,431,312,377 bytes`，35 s 落盘 331 MB |
@@ -39,7 +40,7 @@
 | B1 | **WebKitGTK 无法在“不改 URL”的前提下替换响应** | 米哈游登录页只能本地供给，origin 变成回环 → 跨源调 API 失败（`Network Error`）；公告页这类整站反代不受影响 | 已定性为平台能力缺口；上游 issue 草稿在 [`issues/webkitgtk-resource-replacement.md`](issues/webkitgtk-resource-replacement.md)，待提交。登录类功能全部冻结 |
 | B2 | 登录/战绩/抽卡刷新需要真账号 | 8 类功能只能验到“请求链路通、错误映射对” | 冻结，等用户提供账号或明确替代路径 |
 | B3 | Skia 重写未开始 | 上游 5 个功能、约 200 处 Win2D/Canvas 调用 | 排在运行时之后 |
-| B4 | 上游应用层未纳入编译 | 所有功能目前由手写页面支撑，按路线 A 口径**都不算移植完成** | 本轮纠偏后的第一条主线 |
+| B4 | 上游应用层已全部纳入编译，但只有 `GameSetting` 一个目录真机跑起来 | 其余 22 个目录按路线 A 口径**都还不算移植完成** | 编译 0 错误（§3.1）；按 §4 顺序逐目录推进 |
 | B5 | `hyg_cn`（官服星布谷地）从未在 dwproton 下拉起过 | 四款验收底线之一，未验证即无法结案 | 本机有 `~/Games/hyg_cn` 1.0.0（官方形状 `config.ini`），上游 `GameId.hyg_cn = ERYDdvf0w8`、数据库表映射齐全，只差真机跑一次 |
 
 ## 3.1 2026-12-08 实测：全量纳入编译已通过
@@ -52,9 +53,21 @@
 
 NuGet 的 `Starward.Codec 0.5.2` 只有 `net10.0-windows7.0`（libavif/libjxl/libultrahdr/lcms2/libvpx 的 P/Invoke 包装），Windows 的 DLL 名字在 Linux 上不存在。做法是取源码重建为 `src/Starward.Linux.Codec/`：同一批反编译源码、soname 改成 `${ORIGIN}` 相对查找，并排除 Media Foundation 解码器；真机 `avifVersion()` 返回 `1.4.2`。本机 `libultrahdr` 缺库，UltraHDR 走能力探测降级。
 
+## 3.3 注册表已接上 prefix（2026-12-08）
+
+上游 11 个文件约 60 处调 `Microsoft.Win32.Registry`。现在用全局 using 别名把 `Registry` 绑到
+`src/Starward.Linux/Registry/LinuxRegistry.cs`：游戏键读写 `<data>/prefixes/<folder>/pfx/user.reg`，
+其余 HKCU 键读写应用自己的 `<data>/user.reg`，上游调用点一行未改。详情与两个顺带修掉的
+`WineRegistryFile` 写入 bug 见 [`porting-ledger.md`](porting-ledger.md) §2.6。
+
+`GameSettingPage` 正文仍为空，原因不是注册表：`InitializeGameSettingAsync()` 先问
+`GameLauncherService.GetLocalGameVersionAsync()`，后者读 `GameEntry.InstallPath`（数据库），探针环境里没有游戏
+条目 → 版本为 null → 走「未安装」分支。要让页面出现真实数值，下一步是 seed `GameEntry` + 假安装目录（含
+`config.ini` 的 `game_version`）。
+
 ## 4. 下一步（按顺序）
 
-1. **把上游页面真机跑起来**（`spike-run`）：先 `GameSettingPage`——它只依赖注册表读写与 `GameInstall` 查询，是 23 个目录里依赖面最小的；跑通后把该行从「已纳入编译」推到「能运行」。
+1. **把 `GameSettingPage` 的正文填上**：注册表缝隙已通，剩下「有没有游戏」这一环——给数据库塞 `GameEntry` 与假安装目录，让页面显示真实分辨率/画质并能在 UI 上改一次值。
 2. 页面宿主逐步换成上游 `MainView` / `MainWindow`，退役 `src/Starward.LinuxApp/Pages/*` 的临时壳。
 3. 每推进一个目录，同步更新 `porting-ledger.md` 的状态列；运行期缺什么按 `patches.md` 口径补依赖或登记平台缺失。
 4. 登录类维持冻结；非登录部分继续。
@@ -75,4 +88,6 @@ NuGet 的 `Starward.Codec 0.5.2` 只有 `net10.0-windows7.0`（libavif/libjxl/li
 | F5/F6 | `user.reg` 98 节 / 148,955 字节，读入再序列化字节级一致 |
 | F36 | 画面设置：原神三个 DWORD 键、星铁/绝区零共用宽高键 + 全屏键语义不同（1 全屏 / 3 窗口），星铁帧率要同时把画质预设置 0 |
 | F30 | 抽卡链接可从 `<install>/<Game>_Data/webCaches/*/Cache/Cache_Data/data_2` 读出，不依赖 WebView |
+| F37 | 上游 `Grpc.AspNetCore` 需要 `Microsoft.AspNetCore.App` 共享框架；本机只有 `Microsoft.NETCore.App`，探针用 `/tmp/dotnet11` 叠加速运行时（`DOTNET_ROOT` 指向它，且 muxer 必须是复制件而非软链），发布侧需声明该依赖或自包含发布 |
+| F38 | wine 的 `user.reg` 写回必须走「解析 → 改内存 → 原子重写」，`dword:` 值重写前要真解析（惰性字段不触发解析会写成 0）；键名比较只用解析后的反转义结果，别二次反转义 |
 | F27/F28 | Tmds `MessageWriter` 是带偏移的 ref struct，传参即丢正文；`av` 节点必须先写 variant 签名 |
