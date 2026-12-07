@@ -1,5 +1,24 @@
 using Mono.Cecil;
 
+static void AddDependencySearchDirectories(DefaultAssemblyResolver resolver, string assemblyPath)
+{
+    resolver.AddSearchDirectory(Path.GetDirectoryName(Path.GetFullPath(assemblyPath))!);
+    // Patched WinUI/Uno assemblies reference Uno.UI* by name; those live in the NuGet cache, not
+    // next to the toolkit assembly, so Cecil needs the package folders on its search path.
+    var packages = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".nuget", "packages");
+    foreach (var folder in Directory.EnumerateDirectories(packages, "uno.*", SearchOption.TopDirectoryOnly))
+    {
+        foreach (var lib in Directory.EnumerateDirectories(folder, "net*", SearchOption.AllDirectories))
+        {
+            if (Directory.EnumerateFiles(lib, "Uno.UI.dll").Any())
+            {
+                resolver.AddSearchDirectory(lib);
+            }
+        }
+    }
+}
+
+
 
 if (args[0] == "--rebase-behaviors")
 {
@@ -48,6 +67,62 @@ if (args[0] == "--rebase-behaviors")
     }
     rebaseAsm.Write();
     Console.WriteLine($"rebased {rebased} behaviour types onto DependencyObject in {rebasePath}");
+    return 0;
+}
+
+if (args[0] == "--rebase-type")
+{
+    // Windows' WinUI builds derive these from DependencyObject; Uno's rebuild of the same library
+    // derives them from System.Object, so the XAML generator cannot place them in a
+    // DependencyObjectCollection. Rebase the named types and repoint their constructors.
+    var rebaseTypePath = args[1];
+    var rebaseTypeResolver = new DefaultAssemblyResolver();
+    AddDependencySearchDirectories(rebaseTypeResolver, rebaseTypePath);
+    if (args.Length > 3)
+    {
+        foreach (var extra in args[3].Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            rebaseTypeResolver.AddSearchDirectory(extra);
+        }
+    }
+    using var rebaseTypeAsm = AssemblyDefinition.ReadAssembly(rebaseTypePath, new ReaderParameters { ReadWrite = true, AssemblyResolver = rebaseTypeResolver });
+    var wanted = args[2].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    var rebaseTypeCount = 0;
+    foreach (var module in rebaseTypeAsm.Modules)
+    {
+        var unoUI = module.AssemblyReferences.FirstOrDefault(r => r.Name == "Uno.UI")
+            ?? new AssemblyNameReference("Uno.UI", new Version(255, 255, 255, 255));
+        var dependencyObject = new TypeReference("Microsoft.UI.Xaml", "DependencyObject", module, unoUI);
+        foreach (var type in module.Types)
+        {
+            if (type.IsInterface || !type.IsClass || !wanted.Contains(type.FullName))
+            {
+                continue;
+            }
+            if (type.BaseType.FullName != "System.Object")
+            {
+                continue;
+            }
+            type.BaseType = dependencyObject;
+            foreach (var method in type.Methods.Where(m => m.IsConstructor && !m.IsStatic))
+            {
+                foreach (var instruction in method.Body.Instructions)
+                {
+                    if (instruction.OpCode.Code == Mono.Cecil.Cil.Code.Call
+                        && instruction.Operand is MethodReference called
+                        && called.Name == ".ctor"
+                        && called.DeclaringType.FullName == "System.Object")
+                    {
+                        instruction.Operand = new MethodReference(".ctor", module.TypeSystem.Void, dependencyObject) { HasThis = true };
+                    }
+                }
+            }
+            rebaseTypeCount++;
+            Console.WriteLine($"rebased {type.FullName} onto DependencyObject");
+        }
+    }
+    rebaseTypeAsm.Write();
+    Console.WriteLine($"rebased {rebaseTypeCount} type(s) in {rebaseTypePath}");
     return 0;
 }
 

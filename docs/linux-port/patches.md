@@ -70,6 +70,8 @@ cp src/SourceGenerators/Uno.UI.SourceGenerators/bin/Release/netstandard2.0/Uno.U
 | P15 | Uno.Microsoft.Xaml.Behaviors.Interactivity.WinUI | `Behavior`/`TriggerAction` 基类是 `System.Object`，与 Uno 自己的 XAML 生成器（写入 `DependencyObjectCollection<DependencyObject>`）不自洽 | `tools/patch-interactivity.sh`：IL 重挂基类到 `Microsoft.UI.Xaml.DependencyObject` | 已接入 |
 | P16 | Uno.UI XAML 生成器 | 在 `Features/Widget/PointsPanel.xaml` 上抛 `Sequence contains more than one matching element` | 待定位（生成器源码 `XamlFileGenerator.cs:1041`） | 待补 |
 
+| P17 | CommunityToolkit.WinUI.Extensions | `AttachedShadowBase` 基类是 `System.Object`（WinUI 里是 `DependencyObject`），XAML 生成器拒绝 `AttachedDropShadow` | `tools/patch-toolkit-shadow.sh` + `ilpatch --rebase-type` | 已接入 |
+
 ## 变更日志
 
 - 2026-12-07 建立台账：核实 P1–P7 的证据行号，登记四条勘误。

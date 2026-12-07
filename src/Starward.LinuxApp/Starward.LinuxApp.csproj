@@ -23,7 +23,12 @@
 		<ApplicationManifest>app.manifest</ApplicationManifest>
 	</PropertyGroup>
 
-	<Import Project="UpstreamSpike.props" />
+	<ItemGroup>
+    <!-- The WinRT COM cast helper lives in this namespace; upstream files call As<T>() unqualified. -->
+    <Using Include="WinRT" />
+  </ItemGroup>
+
+  <Import Project="UpstreamSpike.props" />
 
 	<ItemGroup>
 		<ProjectReference Include="..\Starward.Compat\Starward.Compat.csproj" />

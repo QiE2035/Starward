@@ -252,7 +252,7 @@
 | `CanvasTextLayout.LineMetrics` + `CanvasLineMetrics` | 控件文本绘制按行取基线 |
 | `CanvasGradientStop`（`Microsoft.Graphics.Canvas.Brushes` 命名空间）| 卡面渐变色标 |
 
-**剩余 196 行的主簇**：`ControlStoryboardAction` → `DependencyObject` 60（生成器解析到 HotDesign 的设计时 `Microsoft.Xaml.Interactivity`，与 Uno 的 `DependencyObject` 不同族）、`double → uint` 20、`CanvasDevice → IDirect3DDevice` 10、`CreateDrawingSession` 单参 8。
+**剩余 178 行的主簇**：`ControlStoryboardAction` → `DependencyObject` 60（生成器解析到 HotDesign 的设计时 `Microsoft.Xaml.Interactivity`，与 Uno 的 `DependencyObject` 不同族）、`double → uint` 20、`CanvasDevice → IDirect3DDevice` 10、`CreateDrawingSession` 单参 8。
 
 **`ControlStoryboardAction` 一族（60 行）的定性**（2026-12-08 03:16，本机实测）：
 
@@ -276,3 +276,9 @@
 - `CanvasDevice` 实现 `Windows.Graphics.DirectX.Direct3D11.IDirect3DDevice`（Win2D 的 `CanvasDevice` 在 Windows 上就是这个接口的实现者，`Trim()` 在 Skia 侧是空实现）。截图链路里 16 行“参数无法从 CanvasDevice 转 IDirect3DDevice”由此消失——**编译通了不等于能截屏**，运行期仍走 portal（P6）。
 - `UpstreamSpike.props` 的 `<Page>` 真正去掉了 `Features\Widget\**` 排除项（上一轮改的字符串没匹配上，排除项还在；本轮用计数确认 `removed 1` 后才生效），Widget 的 XAML 由此参与编译。
 - 结论仍成立：编译面在收敛，但 `Screenshot` 一族（约 42 行）即便编译通过也需要运行期的 portal 替代，属 P6 口径。
+
+**第 13 轮（2026-12-08 03:38，本机实测：196 → 178）**
+
+- WinRT 的 `As<T>()` COM 投射在 Linux 没有实现：新增 `src/Starward.LinuxApp/Compat/WinRtCastExtensions.cs`（命名空间 `WinRT`，csproj 里 `<Using Include="WinRT" />`），能转就转、转不了抛 `NotSupportedException` 并说明 Linux 走 SkiaSharp 读像素。**这是平台缝隙，不是替代实现**：上游的 `IMemoryBufferByteAccess` 路径在 Linux 上根本没有 COM 后端，验收时按“平台缺失”登记，替代路径是 SkiaSharp 位图直读。
+- **P17**：`CommunityToolkit.WinUI.Extensions` 的 `AttachedShadowBase` 同样从 `System.Object` 起家（WinUI 里是 `DependencyObject`），导致 `AttachedDropShadow` 进不了 XAML 生成器的 `DependencyObject` 位置。`tools/ilpatch --rebase-type <dll> <types> <extraSearchDir>` 新增通用重挂模式（并按 NuGet 缓存与构建输出补搜索路径，否则 Cecil 写不出去：`Failed to resolve assembly: 'Uno.UI.Dispatching'`），`tools/patch-toolkit-shadow.sh` 原地打补丁并留 `.upstream`。
+- 教训：Cecil 改写需要能解析被引用程序集；`Uno.UI.Dispatching.dll` 不在 `uno.winui` 包里，只在构建输出目录与 hotdesign 工具目录里，所以重挂脚本必须把 `src/Starward.LinuxApp/bin/Debug/net11.0-desktop` 传给解析器。
