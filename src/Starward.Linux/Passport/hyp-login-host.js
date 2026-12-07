@@ -119,3 +119,40 @@
 
     attach();
 })();
+
+// Surface page errors to the host: the bundle swallows them behind a generic "碰到问题" card, and
+// without this the only symptom is a blank card. Sent as an invoke so the existing host handler
+// logs it alongside the other page callbacks.
+(function () {
+    function send(payload) {
+        try {
+            window.chrome.webview.postMessage(JSON.stringify(payload));
+        } catch (e) { }
+    }
+
+    window.addEventListener('error', function (event) {
+        var error = event.error || {};
+        send({
+            kind: 'invoke',
+            name: 'pageError',
+            args: {
+                message: String(event.message || ''),
+                source: String(event.filename || ''),
+                line: event.lineno || 0,
+                stack: String(error && error.stack || '')
+            }
+        });
+    }, true);
+
+    window.addEventListener('unhandledrejection', function (event) {
+        var reason = event.reason || {};
+        send({
+            kind: 'invoke',
+            name: 'pageRejection',
+            args: {
+                message: String(reason && reason.message || reason || ''),
+                stack: String(reason && reason.stack || '')
+            }
+        });
+    });
+})();

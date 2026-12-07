@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
 using Microsoft.Web.WebView2.Core;
+using Windows.Storage.Streams;
 using Starward.Linux.Passport;
 using Windows.System;
 using Log = Starward.Linux.Logger;
@@ -63,17 +64,28 @@ public sealed partial class HypLoginPage : Page
             CoreWebView2 core = LoginView.CoreWebView2;
             core.Settings.IsWebMessageEnabled = true;
             core.WebMessageReceived += OnWebMessageReceived;
-            core.WebResourceRequested += OnWebResourceRequested;
-            core.WebResourceResponseReceived += OnWebResourceResponseReceived;
-            core.AddWebResourceRequestedFilter($"{Host}/*", CoreWebView2WebResourceContext.All);
+            bool live = Environment.GetEnvironmentVariable("STARWARD_HYP_LIVE") is { Length: > 0 };
+            if (!live)
+            {
+                core.WebResourceRequested += OnWebResourceRequested;
+                core.AddWebResourceRequestedFilter($"{Host}/*", CoreWebView2WebResourceContext.All);
+            }
 
+            if (Environment.GetEnvironmentVariable("STARWARD_WEBRES_CAPTURE") is { Length: > 0 })
+            {
+                // Off by default: wrapping the page's fetch/XHR is invasive, and the login flow gets
+                // what it needs from the callback URL, so capture is only on when a probe asks.
+                core.WebResourceResponseReceived += OnWebResourceResponseReceived;
+            }
             // The bundle only knows how to talk through HYPClient/CefViewQuery, which exist on the
             // Windows host; the script installs them on top of chrome.webview before the page runs.
             await core.AddScriptToExecuteOnDocumentCreatedAsync(HypHostScript.Text);
 
             string url = $"{Host}/index.html{BuildQuery()}";
             core.Navigate(url);
-            StatusText.Text = $"内容源：{Host}（{BundleFolder} 由本地供给，其余请求直达网络）";
+            StatusText.Text = live
+                ? $"内容源：{Host}（页面与资源全部走网络）"
+                : $"内容源：{Host}（{BundleFolder} 由本地供给，其余请求直达网络）";
         }
         catch (Exception ex) when (ex is IOException or DirectoryNotFoundException or UnauthorizedAccessException or InvalidOperationException)
         {
@@ -124,7 +136,7 @@ public sealed partial class HypLoginPage : Page
         };
 
         Stream stream = File.OpenRead(local);
-        args.Response = sender.Environment.CreateWebResourceResponse(
+args.Response = sender.Environment.CreateWebResourceResponse(
             stream.AsRandomAccessStream(), 200, "OK", $"Content-Type: {mime}");
     }
 
@@ -166,7 +178,8 @@ public sealed partial class HypLoginPage : Page
             if (!string.IsNullOrEmpty(dumpFor) && uri.Contains(dumpFor, StringComparison.Ordinal))
             {
                 string path = Environment.GetEnvironmentVariable("STARWARD_PROBE_DUMP_FILE") ?? "/tmp/webres-body.txt";
-                File.WriteAllBytes(path, body);
+                File.AppendAllText(path, $"\n=== {DateTime.Now:HH:mm:ss} {method} {uri} -> {status} ({body.Length} bytes) ===\n");
+                File.AppendAllText(path, System.Text.Encoding.UTF8.GetString(body));
                 Log.Info($"webres dumped {uri} to {path}");
             }
         });
@@ -214,6 +227,23 @@ public sealed partial class HypLoginPage : Page
     }
 
     private void HandleHostInvoke(CoreWebView2 sender, JsonNode message)
+    {
+        string? name = message["name"]?.GetValue<string>();
+        if (name is "pageError" or "pageRejection")
+        {
+            JsonNode? args = message["args"];
+            Log.Warn($"hyp login {name}: {args?["message"]} at {args?["source"]}:{args?["line"]}");
+            if (args?["stack"] is { } stack)
+            {
+                Log.Warn($"hyp login stack: {stack}");
+            }
+            return;
+        }
+
+        HandleHostInvokeCore(sender, message);
+    }
+
+    private void HandleHostInvokeCore(CoreWebView2 sender, JsonNode message)
     {
         string? method = message["name"]?.GetValue<string>();
         JsonNode? argument = message["arg"];
