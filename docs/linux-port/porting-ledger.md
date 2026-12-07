@@ -168,6 +168,8 @@
 1. **x:Bind 实参字面量不转义**（已补，见 `uno-patches/xbind-literal-escaping.patch`，fork `df3e7962`）：`DailyNoteButton.xaml:483` 的 `ToString('HH\:mm', x:Null)` 被原样写进生成代码，产出 `var arg0 = "HH\:mm";` → `CS1009 无法识别的转义序列`。生成失败后 XAML 那一遍整体作废，才有 `Uno` facade、`DrawImage` 重载、`ControlStoryboardAction` 等一连串下游错误。修法：`XBindExpressionParser.EscapeLiteral` 在拼进生成代码前把 `\` 与 `"` 转义。
 2. **`ShiyuDefensePage.xaml` 仍报 `UXAML0001: Invalid identifier character -`**（`BuildExtendedProperties@6744`），未修，暂按构建排除处理（见 §2.2 排除表）。同一文件里有 `{x:Bind BeginTime.LocalDateTime.ToString('yyyy-MM-dd', x:Null)}`。
 
+**2026-12-08 02:45 的新证据**：fork 里 `Matrix5x4` 源文本本来就是 `public`（`src/Uno.UI.Composition/Win2D/Microsoft/Graphics/Canvas/Effects/Matrix5x4.cs:6`），但发布的 `Uno.UI.Composition.dll` 里 `ColorMatrixEffect` 是 `internal`、整族类型都被压过可见性；把 fork 单件编译出的 dll 换进包目录后 spike 从 3 涨到 311（`Window.As`、`CanvasDrawingSession.TextAntialiasing`、`ShadowEffect`、`DrawImage` 单参重载等全丢），说明**只换 `Uno.UI.Composition.dll` 会让编译器改用另一套 Win2D 投影**，必须整包重建。另试 `using Matrix5x4 = Starward.Linux.Drawing.EffectColorMatrix;`（`#if STARWARD_LINUX` 包裹）＋定义 `STARWARD_LINUX`：`CS0122` 消失，但冒出 42 处 `CoreDispatcher`/`Color` 的 `Uno` facade 错误与 40 处 `ControlStoryboardAction` 转换错误——即同一批投影级联。结论：`Matrix5x4` 只是引信，正解是**整包重建 Uno（本地 NuGet feed 覆盖 7.0.65）**，而不是单件替换或类型别名。
+
 **因此 `Matrix5x4` 的可访问性问题仍然存在**：只要给它一个可见的公开定义（应用内或兄弟程序集），编译就退回投影类型并报上百个 `Uno` facade 错误；`internal` + `InternalsVisibleTo` 可行但会撞 `CS0053`。下一步要么把 Uno 的投影改正（`Uno.UI.Composition` 整块重建而不是换单个 dll），要么按上游允许的方式绕开这三处使用点。
 
 ## 2.5 `Starward.Codec` 的 Linux 版（待办）
