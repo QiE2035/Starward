@@ -51,4 +51,12 @@
 			<HintPath>facade\Uno.dll</HintPath>
 		</Reference>
 	</ItemGroup>
+
+  <ItemGroup>
+    <!-- The WinRT tray window (Features/ViewHost/SystemTrayWindow.xaml.cs) loads an HICON through
+         System.Drawing; the type has to resolve so the file compiles. The Linux tray is the
+         StatusNotifierItem implementation in src/Starward.Linux/Tray — see patches.md P6. -->
+    <PackageReference Include="System.Drawing.Common" Version="9.0.0" />
+  </ItemGroup>
+
 </Project>

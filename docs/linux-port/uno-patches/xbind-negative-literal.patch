@@ -1,0 +1,27 @@
+commit 372818698aea3059320451037fe67010a90fa0e0
+Author: 企鹅2035 <qie2035@qq.com>
+Date:   2026-12-08 04:26:29 +0800
+
+    starward(linux): accept negative numeric literals in x:Bind arguments
+
+diff --git a/src/SourceGenerators/Uno.UI.SourceGenerators/XamlGenerator/Utils/XBindExpressionParser.CoreParser.cs b/src/SourceGenerators/Uno.UI.SourceGenerators/XamlGenerator/Utils/XBindExpressionParser.CoreParser.cs
+index 2af912df..0eaec3fa 100644
+--- a/src/SourceGenerators/Uno.UI.SourceGenerators/XamlGenerator/Utils/XBindExpressionParser.CoreParser.cs
++++ b/src/SourceGenerators/Uno.UI.SourceGenerators/XamlGenerator/Utils/XBindExpressionParser.CoreParser.cs
+@@ -107,10 +107,14 @@ internal partial class XBindExpressionParser
+ 				var literal = _xBind.Substring(oldPosition, ++_position - oldPosition);
+ 				return new XBindLiteralArgument() { LiteralArgument = literal };
+ 			}
+-			else if (char.IsDigit(Current))
++			else if (char.IsDigit(Current) || (Current == '-' && char.IsDigit(LookAhead)))
+ 			{
+-				// literal numeric argument
++				// literal numeric argument, including the negative form WinUI accepts
+ 				var oldPosition = _position;
++				if (Current == '-')
++				{
++					_position++;
++				}
+ 				while (char.IsDigit(Current))
+ 				{
+ 					_position++;

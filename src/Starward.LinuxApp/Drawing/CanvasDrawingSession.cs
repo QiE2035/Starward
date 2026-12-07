@@ -37,6 +37,12 @@ public sealed class CanvasDrawingSession : IDisposable
     public CanvasBlend Blend { get; set; } = CanvasBlend.SourceOver;
 
     /// <summary>Fills the whole surface with one colour, ignoring the current transform.</summary>
+    /// <summary>Win2D accepts a Vector4 in the HDR path; channel values are 0..1.</summary>
+    public void Clear(System.Numerics.Vector4 color) => Clear(Color.FromArgb(
+        ToByte(color.W), ToByte(color.X), ToByte(color.Y), ToByte(color.Z)));
+
+    private static byte ToByte(float value) => (byte)Math.Clamp((int)MathF.Round(value * 255f), 0, 255);
+
     public void Clear(Color color)
     {
         _canvas.Clear(ToSk(color));

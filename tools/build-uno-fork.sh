@@ -19,11 +19,16 @@ dotnet build "$FORK/src/Uno.UI/Uno.UI.csproj" -f net11.0 -c Debug -v q --nologo
 dotnet build "$FORK/src/Uno.WinRT/Uno.WinRT.Generic.csproj" -f net11.0 -c Debug -v q --nologo
 dotnet build "$FORK/src/AddIns/Uno.UI.WebView.X11/Uno.UI.WebView.X11.csproj" -f net11.0 -c Debug -v q --nologo
 dotnet build "$FORK/src/Uno.UI.Composition/Uno.UI.Composition.csproj" -f net11.0 -c Debug -v q --nologo
+# The XAML generator ships as an analyzer inside the uno.winui package, so it is not part of Uno.UI.dll
+# and has to be built and installed separately.
+dotnet build "$FORK/src/SourceGenerators/Uno.UI.SourceGenerators/Uno.UI.SourceGenerators.csproj" -f netstandard2.0 -c Debug -v q --nologo
 
 UNO_DLL=$FORK/src/Uno.UI/bin/Uno.UI/Debug/net11.0/Uno.UI.dll
 WEBVIEW_DLL=$FORK/src/AddIns/Uno.UI.WebView.X11/bin/Uno.UI.WebView.X11/Debug/net11.0/Uno.UI.WebView.X11.dll
 WINRT_DLL=$FORK/src/Uno.WinRT/bin/Uno.WinRT.Generic/Debug/net11.0/Uno.WinRT.dll
 COMPOSITION_DLL=$FORK/src/Uno.UI.Composition/bin/Uno.UI.Composition/Debug/net11.0/Uno.UI.Composition.dll
+GENERATOR_DLL=$FORK/src/SourceGenerators/Uno.UI.SourceGenerators/bin/Debug/netstandard2.0/Uno.UI.SourceGenerators.dll
+GENERATOR_PKG=$HOME/.nuget/packages/uno.winui/7.0.65/analyzers/dotnet/cs
 
 cp "$UNO_DLL" "$APP/"
 cp "$WINRT_DLL" "$APP/"
@@ -38,6 +43,8 @@ if [[ ${1:-} == --package ]]; then
   cp "$WINRT_DLL" "$WINRT_PKG/Uno.WinRT.dll"
   cp "$WEBVIEW_DLL" "$WEBVIEW_PKG/Uno.UI.WebView.X11.dll"
   cp "$COMPOSITION_DLL" "$UNO_PKG/Uno.UI.Composition.dll"
+  [[ -f $GENERATOR_PKG/Uno.UI.SourceGenerators.dll.upstream ]] || cp "$GENERATOR_PKG/Uno.UI.SourceGenerators.dll" "$GENERATOR_PKG/Uno.UI.SourceGenerators.dll.upstream"
+  cp "$GENERATOR_DLL" "$GENERATOR_PKG/Uno.UI.SourceGenerators.dll"
   echo "refreshed the nuget package copies (originals kept as *.upstream)"
 fi
 

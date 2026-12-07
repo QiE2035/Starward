@@ -50,6 +50,9 @@ public sealed class WidgetDeletedArgs
 public sealed class WidgetInfo
 {
     public WidgetContext WidgetContext { get; init; } = new();
+
+    /// <summary>Opaque state the provider stored for this widget instance.</summary>
+    public string? CustomState { get; init; }
 }
 
 public sealed class WidgetUpdateRequestOptions
@@ -63,6 +66,9 @@ public sealed class WidgetUpdateRequestOptions
     public string? Data { get; set; }
 
     public string? CustomState { get; set; }
+
+    /// <summary>Marks the update as placeholder content while the real card is being prepared.</summary>
+    public bool IsPlaceholderContent { get; set; }
 }
 
 public interface IWidgetProvider
@@ -87,7 +93,10 @@ public sealed class WidgetManager
 
     public static WidgetManager GetDefault() => Instance;
 
-    public IReadOnlyList<WidgetInfo> GetWidgetInfos() => Array.Empty<WidgetInfo>();
+    /// <summary>
+    /// Windows returns a materialised array; upstream calls <c>.Length</c> on it, so the shape has to match.
+    /// </summary>
+    public WidgetInfo[] GetWidgetInfos() => [];
 
     public void UpdateWidget(WidgetUpdateRequestOptions options) { }
 

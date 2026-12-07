@@ -54,6 +54,13 @@ public sealed class CanvasSwapChain : IDisposable
     /// <summary>Win2D's DPI-aware resize; the Skia backbuffer simply takes the new size.</summary>
     public void ResizeBuffers(int width, int height, float dpi) => ResizeBuffers(width, height);
 
+    /// <summary>
+    /// Win2D also passes the buffer format and buffer count. A Skia surface is one RGBA buffer, so those two
+    /// arguments cannot be honoured; the size and DPI are, which is what the caller is actually changing.
+    /// </summary>
+    public void ResizeBuffers(float width, float height, float dpi, DirectXPixelFormat format, int numberOfBuffers)
+        => ResizeBuffers((int)width, (int)height);
+
     public CanvasDrawingSession CreateDrawingSession() => new(_surface.Canvas, _surface);
 
     /// <summary>Clears to the given colour first, as Win2D's swap chain does.</summary>

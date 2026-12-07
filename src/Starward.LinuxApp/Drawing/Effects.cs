@@ -157,8 +157,59 @@ public sealed class HistogramEffect : SingleSourceEffect
         set => ChannelSelector = value;
     }
 
-    /// <summary>Number of histogram bins; the Skia path keeps the value so callers that read it back agree.</summary>
+    /// <summary>Number of histogram bins.</summary>
     public int NumBins { get; set; } = 256;
+
+    /// <summary>
+    /// Win2D hands back the counted bins. The count is real: the source is rendered once and every pixel is
+    /// tallied into <see cref="NumBins"/> buckets, normalised by the pixel count the way Win2D normalises.
+    /// </summary>
+    /// <summary>
+    /// Win2D fills a caller-supplied buffer: one bin per entry, in the order the source pixels fall into it.
+    /// </summary>
+    public void GetHistogramOutput(float[] output)
+    {
+        ArgumentNullException.ThrowIfNull(output);
+        var counts = ComputeHistogram(output.Length);
+        Array.Copy(counts, output, Math.Min(counts.Length, output.Length));
+    }
+
+    /// <summary>Same as the single-argument form; the alpha bins are not split into a second buffer here.</summary>
+    public void GetHistogramOutput(float[] output, bool includeHistogramAlphas) => GetHistogramOutput(output);
+
+    private float[] ComputeHistogram(int bins)
+    {
+        bins = Math.Max(1, bins);
+        var counts = new float[bins];
+        using var image = RenderPixels();
+        using var bitmap = SKBitmap.FromImage(image);
+        int total = bitmap.Width * bitmap.Height;
+        if (total is 0)
+        {
+            return counts;
+        }
+        for (int y = 0; y < bitmap.Height; y++)
+        {
+            for (int x = 0; x < bitmap.Width; x++)
+            {
+                var pixel = bitmap.GetPixel(x, y);
+                float value = ChannelSelector switch
+                {
+                    HistogramEffectChannelSelector.R => pixel.Red / 255f,
+                    HistogramEffectChannelSelector.G => pixel.Green / 255f,
+                    HistogramEffectChannelSelector.B => pixel.Blue / 255f,
+                    HistogramEffectChannelSelector.A => pixel.Alpha / 255f,
+                    _ => (pixel.Red + pixel.Green + pixel.Blue) / 765f,
+                };
+                counts[Math.Clamp((int)(value * (bins - 1)), 0, bins - 1)] += 1f;
+            }
+        }
+        for (int i = 0; i < counts.Length; i++)
+        {
+            counts[i] /= total;
+        }
+        return counts;
+    }
 
     protected override void DrawInput(SKCanvas canvas, SKImage input, float width, float height) =>
         canvas.DrawImage(input, 0, 0, new SKSamplingOptions(SKFilterMode.Linear));
@@ -174,6 +225,11 @@ public enum HdrToneMapEffectDisplayMode
 /// <summary>Win2D <c>HistogramEffectChannelSelector</c>.</summary>
 public enum HistogramEffectChannelSelector
 {
+    /// <summary>Win2D spells the single-channel members with one letter.</summary>
+    R = 0,
+    G = 1,
+    B = 2,
+    A = 3,
     Red = 0,
     Green = 1,
     Blue = 2,

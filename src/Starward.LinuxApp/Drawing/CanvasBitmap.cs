@@ -49,6 +49,13 @@ public class CanvasBitmap : ICanvasImage, global::Windows.Graphics.Effects.IGrap
         _bitmap = new SKBitmap(new SKImageInfo(width, height, CanvasDevice.ToColorType(format), SKAlphaType.Premul));
     }
 
+    private CanvasBitmap(SKBitmap bitmap, DirectXPixelFormat format, float dpi)
+    {
+        _bitmap = bitmap;
+        _dpi = dpi;
+        Format = format;
+    }
+
     private CanvasBitmap(byte[] pixels, int width, int height, float dpi, DirectXPixelFormat format, bool copy)
     {
         _dpi = dpi <= 0 ? 96 : dpi;
@@ -93,6 +100,28 @@ public class CanvasBitmap : ICanvasImage, global::Windows.Graphics.Effects.IGrap
 
     /// <summary>Backing Skia bitmap; the seam's escape hatch for drawing code.</summary>
     public SKBitmap SkiaBitmap => _bitmap;
+
+    /// <summary>
+    /// Win2D wraps a D3D surface in a bitmap. Here the only surfaces that exist are our own bitmaps, so the
+    /// pixels are copied into a fresh bitmap rather than aliased.
+    /// </summary>
+    public static CanvasBitmap CreateFromDirect3D11Surface(CanvasDevice device, global::Windows.Graphics.DirectX.Direct3D11.IDirect3DSurface surface)
+        => CreateFromDirect3D11Surface(device, surface, 96f);
+
+    public static CanvasBitmap CreateFromDirect3D11Surface(CanvasDevice device, global::Windows.Graphics.DirectX.Direct3D11.IDirect3DSurface surface, float dpi)
+    {
+        ArgumentNullException.ThrowIfNull(device);
+        if (surface is not CanvasBitmap source)
+        {
+            throw new NotSupportedException($"{surface?.GetType().Name ?? "null"} is not a bitmap this backend can wrap.");
+        }
+        var copy = new SKBitmap(source._bitmap.Info);
+        using (var canvas = new SKCanvas(copy))
+        {
+            canvas.DrawBitmap(source._bitmap, 0, 0);
+        }
+        return new CanvasBitmap(copy, source.Format, dpi);
+    }
 
     public SKImage ToSkImage() => SKImage.FromBitmap(_bitmap);
 

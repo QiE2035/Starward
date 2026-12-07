@@ -2,7 +2,7 @@
 //
 // Responsible for: carrying a Skia path and the factory methods upstream calls (rectangle, rounded
 //                  rectangle, circle, from a path), so FillGeometry/DrawGeometry have something to draw.
-// Not responsible for: boolean path operations (CombineWith) — they arrive only if upstream needs them.
+// Not responsible for: rendering a geometry on its own.
 // Update when: an upstream file calls a geometry factory that is missing here.
 
 using System;
@@ -13,7 +13,7 @@ using Windows.Foundation;
 namespace Microsoft.Graphics.Canvas.Geometry;
 
 /// <summary>Win2D <c>CanvasGeometry</c> over <see cref="SKPath"/>.</summary>
-public sealed class CanvasGeometry : ICanvasImage, IDisposable
+public sealed class CanvasGeometry : ICanvasImage, global::Windows.Graphics.IGeometrySource2D, IDisposable
 {
     private readonly SKPath _path;
 
@@ -49,6 +49,49 @@ public sealed class CanvasGeometry : ICanvasImage, IDisposable
 
     public static CanvasGeometry CreateCircle(CanvasDevice device, float x, float y, float radius)
         => CreateCircle(x, y, radius);
+
+    public static CanvasGeometry CreateCircle(CanvasDevice device, System.Numerics.Vector2 center, float radius)
+        => CreateCircle(center.X, center.Y, radius);
+
+    /// <summary>
+    /// Win2D's boolean op; Skia's <c>SKPath.Op</c> is the same operation with the same semantics.
+    /// </summary>
+    public CanvasGeometry CombineWith(CanvasGeometry other, System.Numerics.Matrix3x2 transform, CanvasGeometryCombine combine)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        using var a = new SKPath(_path);
+        using var b = new SKPath(other._path);
+        if (transform != System.Numerics.Matrix3x2.Identity)
+        {
+            a.Transform(ToSKMatrix(transform));
+        }
+        var result = new SKPath();
+        if (!a.Op(b, combine switch
+        {
+            CanvasGeometryCombine.Union => SKPathOp.Union,
+            CanvasGeometryCombine.Intersect => SKPathOp.Intersect,
+            CanvasGeometryCombine.Xor => SKPathOp.Xor,
+            CanvasGeometryCombine.Exclude => SKPathOp.Difference,
+            _ => SKPathOp.Union,
+        }, result))
+        {
+            throw new InvalidOperationException($"Skia rejected the {combine} operation.");
+        }
+        return new CanvasGeometry(result);
+    }
+
+    private static SKMatrix ToSKMatrix(System.Numerics.Matrix3x2 m) => new SKMatrix
+    {
+        ScaleX = m.M11,
+        SkewY = m.M12,
+        SkewX = m.M21,
+        ScaleY = m.M22,
+        TransX = m.M31,
+        TransY = m.M32,
+        Persp0 = 0,
+        Persp1 = 0,
+        Persp2 = 1,
+    };
 
     public static CanvasGeometry CreateRoundedRectangle(float x, float y, float width, float height, float radiusX, float radiusY)
     {
