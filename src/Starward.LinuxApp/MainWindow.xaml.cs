@@ -143,6 +143,10 @@ public sealed partial class MainWindow : Window
                 {
                     page.ProbeImport(Environment.GetEnvironmentVariable("STARWARD_PROBE_UIGF") ?? string.Empty);
                     await System.Threading.Tasks.Task.Delay(800);
+                    if (Environment.GetEnvironmentVariable("STARWARD_PROBE_TREND") is { Length: > 0 })
+                    {
+                        page.ProbeTrend();
+                    }
                     if (Environment.GetEnvironmentVariable("STARWARD_PROBE_PITY") is { Length: > 0 })
                     {
                         page.ProbePity();

@@ -150,6 +150,17 @@ public sealed partial class GachaPage : PageBase
     }
 
 
+    /// <summary>Renders the trend of the first account, for headless captures.</summary>
+    public async void ProbeTrend()
+    {
+        if (AccountList.ItemsSource is IEnumerable<AccountRow> rows
+            && rows.FirstOrDefault() is { Game: { } game } first)
+        {
+            await TrendAsync(first, game);
+        }
+    }
+
+
     /// <summary>Scrolls the page to the end, for headless captures of sections below the fold.</summary>
     public Task ScrollToBottomAsync()
     {
@@ -295,6 +306,53 @@ public sealed partial class GachaPage : PageBase
             });
 
             ImportStatus.Text = $"统计图已写入 {file}";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            ImportStatus.Text = ex.Message;
+        }
+    }
+
+
+    private async void OnTrendClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: AccountRow { Game: { } game } row })
+        {
+            return;
+        }
+
+        await TrendAsync(row, game);
+    }
+
+
+    /// <summary>
+    /// Writes the pull-history trend of one account next to the summary chart.
+    /// </summary>
+    /// <remarks>
+    /// The window is a fixed 30 days so the picture is comparable between accounts; the renderer draws the
+    /// date range into the caption, so the choice is visible rather than implied.
+    /// </remarks>
+    private async Task TrendAsync(AccountRow row, string game)
+    {
+        try
+        {
+            var biz = GameIdFrom(game);
+            string folder = Path.Combine(Paths.DataDirectory, "gacha-charts");
+            Directory.CreateDirectory(folder);
+            string file = Path.Combine(folder, $"{game}-{row.Uid}-trend.png");
+
+            var trend = await Task.Run(() => GachaTrendBuilder.Collect(biz, row.Uid));
+            using var bitmap = GachaTrendRenderer.Render(trend, row.Uid, biz);
+            await Task.Run(() =>
+            {
+                using var data = bitmap.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+                using var stream = File.Create(file);
+                data.SaveTo(stream);
+            });
+
+            ImportStatus.Text = trend.Total == 0
+                ? $"近 {trend.Days} 天没有抽卡记录，趋势图仍写入 {file}"
+                : $"趋势图已写入 {file}（近 {trend.Days} 天共 {trend.Total} 抽）";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {

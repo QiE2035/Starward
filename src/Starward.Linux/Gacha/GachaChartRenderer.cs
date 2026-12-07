@@ -67,11 +67,11 @@ public static class GachaChartRenderer
     private const int HeaderHeight = 96;
     private const int FooterHeight = 48;
 
-    private static readonly SKColor Background = new(28, 32, 40);
-    private static readonly SKColor BarColor = new(92, 140, 214);
-    private static readonly SKColor FiveStarColor = new(226, 184, 96);
-    private static readonly SKColor TextColor = new(232, 236, 244);
-    private static readonly SKColor MutedColor = new(158, 168, 184);
+    internal static readonly SKColor Background = new(28, 32, 40);
+    internal static readonly SKColor BarColor = new(92, 140, 214);
+    internal static readonly SKColor FiveStarColor = new(226, 184, 96);
+    internal static readonly SKColor TextColor = new(232, 236, 244);
+    internal static readonly SKColor MutedColor = new(158, 168, 184);
 
     /// <param name="summary">Counters to draw; only buckets of <paramref name="uid"/> are used.</param>
     /// <param name="uid">Account shown in the image.</param>
@@ -146,7 +146,7 @@ public static class GachaChartRenderer
         return bitmap;
     }
 
-    private sealed class ChartFonts : IDisposable
+    internal sealed class ChartFonts : IDisposable
     {
         private const string DefaultFamily = "Noto Sans CJK SC";
 

@@ -166,6 +166,13 @@ Tray/TrayService.cs
 
 ## 9. 变更日志
 
+### 2026-12-07 · 抽卡趋势折线图（功能 5 收尾项之一）
+
+- `src/Starward.Linux/Gacha/GachaTrend.cs`：`GachaTrendSeries(int GachaType, IReadOnlyList<int> Days)`（`Total`/`Peak`）、`GachaTrend(DateOnly FirstDay, int Days, IReadOnlyList<GachaTrendSeries> Series)`、`GachaTrendBuilder.Collect(biz, uid, days = 30, today = null)`；SQL 用 `substr(Time, 1, 10)` 分天（`Time` 是 `yyyy-MM-dd HH:mm:ss` 文本，截断即日期），窗口默认 30 天、上限 366 天。**窗口长度必须存在 `GachaTrend.Days` 上**：没有记录时 `Series` 为空，原实现的 `Days => Series[0].Days.Count` 会塌成 0（测试当场抓到）。
+- `src/Starward.Linux/Gacha/GachaTrendRenderer.cs`：720×360，一条线一个卡池（6 色轮转）、零点画点、峰值网格线标数、图例带总抽数、页脚注明数据来源；`ChartFonts` 由 `private` 改 `internal` 复用。第一版图例压在横轴上，`FooterHeight` 56→76 后分开。
+- 账号卡加「趋势图」按钮（`OnTrendClick` → `TrendAsync`），写 `<data>/gacha-charts/<游戏>-<uid>-trend.png`，状态栏回显天数与总数；探针 `STARWARD_PROBE_TREND=1`。
+- 测试 `tests/Starward.Tests/Gacha/GachaTrendTests.cs` 5 例（分天×分池、窗口外/别人的账号被忽略、无记录、上限 366 天、渲染像素对照）；`STARWARD_CHART_PREVIEW=1` 出 `docs/linux-port/gacha-trend.png`。真机（13 条 fixture，301/200 两池）出 `gacha-trend-live.png`。
+
 ### 2026-12-07 · 星穹铁道卡池 id 导入保真（功能 5 的一项）
 
 - 旧实现把 hkrpg 的 archive 反序列化成基类 `GachaLogItem`，`item is StarRailGachaItem` 恒为 false，`GachaId` 永远写 0（UIGF 4 里这个字段就是 `gacha_id`，上游 `UIGF4` 导入时缺了会直接抛错）。

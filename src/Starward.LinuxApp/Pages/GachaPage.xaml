@@ -66,6 +66,7 @@
                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                         <Button Content="统计图" Tag="{Binding}" Click="OnChartClick" />
                                         <Button Content="五星记录" Tag="{Binding}" Click="OnPityClick" />
+                                        <Button Content="趋势图" Tag="{Binding}" Click="OnTrendClick" />
                                     </StackPanel>
                                 </StackPanel>
                             </Border>
