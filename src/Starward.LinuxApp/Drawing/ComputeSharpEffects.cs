@@ -76,11 +76,11 @@ public sealed class SkiaEffectGraph
 }
 
 /// <summary>A pixel shader pass; the shader body is mirrored in <see cref="ShaderKernels"/>.</summary>
-public class PixelShaderEffect<T> : SkiaEffect where T : unmanaged
+public abstract class SkiaPixelShaderEffect<T> : SkiaEffect where T : unmanaged
 {
     private readonly List<IGraphicsEffectSource?> _sources = new();
 
-    public PixelShaderEffect()
+    protected SkiaPixelShaderEffect()
     {
         for (int i = 0; i < ShaderKernels.InputCount(typeof(T)); i++)
         {

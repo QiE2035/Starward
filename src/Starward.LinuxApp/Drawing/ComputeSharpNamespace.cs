@@ -42,8 +42,12 @@ public abstract class CanvasEffect : SkiaEffect
     }
 }
 
-/// <summary>A pixel shader pass, mirrored in ShaderKernels.</summary>
-public sealed class PixelShaderEffect<T> : Microsoft.Graphics.Canvas.Effects.PixelShaderEffect<T>
+/// <summary>
+/// ComputeSharp's generic pixel shader pass. Win2D's own <c>Microsoft.Graphics.Canvas.Effects.PixelShaderEffect</c>
+/// is not generic, so this is the only generic candidate for files that import both namespaces — the same
+/// shape the Windows build has.
+/// </summary>
+public class PixelShaderEffect<T> : Microsoft.Graphics.Canvas.Effects.SkiaPixelShaderEffect<T>
     where T : unmanaged
 {
 }

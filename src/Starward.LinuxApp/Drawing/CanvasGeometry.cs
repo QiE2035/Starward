@@ -6,14 +6,25 @@
 // Update when: an upstream file calls a geometry factory that is missing here.
 
 using System;
+using Microsoft.Graphics.Canvas;
 using SkiaSharp;
+using Windows.Foundation;
 
 namespace Microsoft.Graphics.Canvas.Geometry;
 
 /// <summary>Win2D <c>CanvasGeometry</c> over <see cref="SKPath"/>.</summary>
-public sealed class CanvasGeometry : IDisposable
+public sealed class CanvasGeometry : ICanvasImage, IDisposable
 {
     private readonly SKPath _path;
+
+    /// <summary>Geometry carries no raster; the seam reports an empty surface for layer clipping.</summary>
+    public Rect Bounds => Rect.Empty;
+
+    public Size Size => Size.Empty;
+
+    public BitmapSize SizeInPixels => new(0, 0);
+
+    public SKImage ToSkImage() => SKImage.Create(new SKImageInfo(1, 1));
 
     private CanvasGeometry(SKPath path)
     {

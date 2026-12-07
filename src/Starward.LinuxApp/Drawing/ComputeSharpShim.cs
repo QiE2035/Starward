@@ -56,6 +56,22 @@ namespace ComputeSharp
         {
         }
 
+        /// <summary>HLSL vectors are indexable; upstream reads <c>float3[0]</c> when unpacking metadata.</summary>
+        public float this[int index]
+        {
+            readonly get => index switch { 0 => X, 1 => Y, 2 => Z, _ => throw new IndexOutOfRangeException() };
+            set
+            {
+                switch (index)
+                {
+                    case 0: X = value; break;
+                    case 1: Y = value; break;
+                    case 2: Z = value; break;
+                    default: throw new IndexOutOfRangeException();
+                }
+            }
+        }
+
         /// <summary>HLSL colour aliases; shaders read <c>.r/.g/.b</c> instead of <c>.x/.y/.z</c>.</summary>
         public float R { readonly get => X; set => X = value; }
         public float G { readonly get => Y; set => Y = value; }
@@ -144,6 +160,18 @@ namespace ComputeSharp
         public static float Abs(float value) => MathF.Abs(value);
         public static float3 Abs(float3 value) => new(MathF.Abs(value.X), MathF.Abs(value.Y), MathF.Abs(value.Z));
         public static float4 Abs(float4 value) => new(MathF.Abs(value.X), MathF.Abs(value.Y), MathF.Abs(value.Z), MathF.Abs(value.W));
+
+        public static float Lerp(float from, float to, float amount) => from + ((to - from) * amount);
+        public static float3 Lerp(float3 from, float3 to, float3 amount) => new(
+            from.X + ((to.X - from.X) * amount.X),
+            from.Y + ((to.Y - from.Y) * amount.Y),
+            from.Z + ((to.Z - from.Z) * amount.Z));
+        public static float3 Lerp(float3 from, float3 to, float amount) => Lerp(from, to, new float3(amount));
+        public static float4 Lerp(float4 from, float4 to, float4 amount) => new(
+            from.X + ((to.X - from.X) * amount.X),
+            from.Y + ((to.Y - from.Y) * amount.Y),
+            from.Z + ((to.Z - from.Z) * amount.Z),
+            from.W + ((to.W - from.W) * amount.W));
 
         public static float Max(float left, float right) => MathF.Max(left, right);
         public static float3 Max(float3 left, float3 right) => new(MathF.Max(left.X, right.X), MathF.Max(left.Y, right.Y), MathF.Max(left.Z, right.Z));

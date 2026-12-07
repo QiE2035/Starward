@@ -51,6 +51,9 @@ public sealed class CanvasSwapChain : IDisposable
         return SKSurface.Create(info) ?? throw new InvalidOperationException($"Skia could not allocate a {width}x{height} surface.");
     }
 
+    /// <summary>Win2D's DPI-aware resize; the Skia backbuffer simply takes the new size.</summary>
+    public void ResizeBuffers(int width, int height, float dpi) => ResizeBuffers(width, height);
+
     public CanvasDrawingSession CreateDrawingSession() => new(_surface.Canvas, _surface);
 
     /// <summary>Clears to the given colour first, as Win2D's swap chain does.</summary>
@@ -67,6 +70,9 @@ public sealed class CanvasSwapChain : IDisposable
     }
 
     public void ResizeBuffers(float width, float height) => ResizeBuffers((int)width, (int)height);
+
+    /// <summary>Win2D lets callers pass floats and a DPI; the DPI is honoured by <see cref="Dpi"/>.</summary>
+    public void ResizeBuffers(float width, float height, float dpi) => ResizeBuffers((int)width, (int)height);
 
     public void ResizeBuffers(int width, int height)
     {

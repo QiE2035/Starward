@@ -15,7 +15,13 @@ namespace WinRT;
 /// </summary>
 public static class CastExtensions
 {
-    public static T As<T>(this object value) where T : class
+    /// <summary>WinRT projects <c>As&lt;T&gt;()</c> on its classes; this overload keeps that call shape.</summary>
+    public static T As<T>(this global::Windows.Graphics.Capture.GraphicsCaptureItem value) where T : class
+        => Cast<T>(value);
+
+    public static T As<T>(this object value) where T : class => Cast<T>(value);
+
+    private static T Cast<T>(object value) where T : class
     {
         if (value is T typed)
         {

@@ -65,6 +65,13 @@ public sealed class CanvasDrawingSession : IDisposable
         return new CanvasActiveLayer(_canvas, saveCount);
     }
 
+/// <summary>Fills a rectangle with a Win2D brush; the paint carries the gradient.</summary>
+    public void FillRectangle(float x, float y, float w, float h, global::Microsoft.Graphics.Canvas.Brushes.CanvasLinearGradientBrush brush)
+    {
+        using SKPaint paint = brush.CreatePaint(new Vector2(x, y), new Vector2(w, h));
+        _canvas.DrawRect(x, y, w, h, paint);
+    }
+
     public void DrawImage(ICanvasImage image)
     {
         var size = image.Size;
