@@ -290,6 +290,15 @@ REG_SZ→`string`，其余类型抛 `NotSupportedException`。`GetValueNames`/`G
 运行时抛 `Cannot locate resource from 'ms-resource:///Files/...'`（栈首是 `GameSwitcher.InitializeComponent`）。
 改成 `Link="%(RecursiveDir)%(Filename)%(Extension)"` 后正常——链接前缀会改资源名，不能随便加。
 
+**第二个依赖约束（`AppBackground`）**：上游页面普遍假设外壳已经创建过 `Features/Background/AppBackground`——
+`BackgroundSwitcher..ctor()`（`src/Starward/Features/Background/BackgroundSwitcher.xaml.cs:30`）直接访问 `AppBackground.Current.PropertyChanged`，
+而 `AppBackground.Current` 只在它自己的 ctor 里赋值。裸 `Frame` 探针会抛 `NullReferenceException`；
+探针现在把窗口内容改成 `Grid{ AppBackground, Frame }`，与真实 `MainView` 的结构一致。
+
+**第三个依赖约束（文字阴影，例外 E1）**：`GameLauncherPage` / `PreDownloadButton` 的 `cu:Effects.Shadow` 会触发
+`CommunityToolkit.WinUI.Effects` 的静态构造，而 `AttachedShadowBase` 在 Uno 7 上无法加载（见例外表 E1）。
+这两处 XAML 已去掉阴影（4 个属性 + 2 个资源 + 1 个目标 `Border`），阴影属装饰，不影响布局与命令。
+
 **已知代价**：`sessionLocked` 在这条缝下恒 false，锁屏后计时类逻辑不会暂停；需要在 Linux 侧接
 `org.freedesktop.login1` 的 `Lock`/`Unlock` 信号才能恢复（未开工，记在 `status.md` §3.5 缺陷表）。
 
@@ -306,6 +315,7 @@ REG_SZ→`string`，其余类型抛 `NotSupportedException`。`GetValueNames`/`G
 | `Features/Screenshot/ScrollViewerExtensions.cs` | 直接读 WinRT 私有接口（`7cc9bcb8-…`）的原始 vtable，WinRT 之外不存在 | `src/Starward.LinuxApp/Screenshot/ScrollViewerExtensions.cs`（恒 false、设置空转） | 出现受支持的“缩放时忽略滚轮”手段 | 临时 |
 | `Starward.Codec.VP9Decoder`（Media Foundation 变换注册） | MF 变换只在 Windows 存在 | `src/Starward.Linux.Codec/VP9Decoder/VP9Decoder.cs`（四个入口返回 `E_NOTIMPL`，VP9/视频背景不可用） | 有 libvpx/Skia 版解码器 | 平台缺失 |
 | `Microsoft.Windows.Storage.Pickers`（WinAppSDK 1.7 文件选择器） | WinAppSDK 专属命名空间，Uno 未提供 | `src/Starward.LinuxApp/Storage/Pickers.cs`（转发到 Uno 的 `Windows.Storage.Pickers`，经 portal 弹窗；忽略 `WindowId`，不做所属窗口模态） | Uno 提供原生实现 | 临时 |
+| `Features/GameLauncher/GameLauncherPage.xaml`、`Features/GameInstall/PreDownloadButton.xaml`（文字阴影） | `cu:AttachedDropShadow` 在 Uno 7 上**运行时不可加载**：`CommunityToolkit.WinUI.Extensions` 8.2/8.3 的 `net9.0` 构建引用 `Microsoft.UI.Xaml.IDependencyObjectStoreProvider` 与 `DependencyObjectStore`，这两个类型在 Uno 7 已被删除（`ilspycmd -l i` 为空）；8.2 与 8.3 都一样，升版本不解决 | 删掉 4 处 `cu:Effects.Shadow` 与两处 `AttachedDropShadow` 资源（含 `Border_TextShadowTarget`），装饰性文字阴影暂缺 | CommunityToolkit 发布面向 Uno 7 的构建，或上游改用 Uno Toolkit 的 `ShadowContainer`/`ThemeShadow` | 临时（例外 E1） |
 | `Microsoft.Graphics.Canvas.Brushes` | Win2D 命名空间，Uno 无同名空间 | `src/Starward.LinuxApp/Drawing/CanvasBrushes.cs`（只声明空命名空间，上游只用 XAML 画刷） | 上游用到具体 Win2D 画刷类型 | 临时 |
 
 ## 4. 现有临时页面清单（路线 B 产物，只用于验证平台层）

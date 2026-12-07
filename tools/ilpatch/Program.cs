@@ -104,6 +104,16 @@ if (args[0] == "--rebase-type")
                 continue;
             }
             type.BaseType = dependencyObject;
+            // Uno's net9.0 build lists DependencyObject in the interface table (its projection models the WinUI base
+            // that way). Once it becomes the real base it must leave that table, or the runtime refuses the type
+            // with "attempts to implement a class as an interface".
+            for (int i = type.Interfaces.Count - 1; i >= 0; i--)
+            {
+                if (type.Interfaces[i].InterfaceType.FullName == "Microsoft.UI.Xaml.DependencyObject")
+                {
+                    type.Interfaces.RemoveAt(i);
+                }
+            }
             foreach (var method in type.Methods.Where(m => m.IsConstructor && !m.IsStatic))
             {
                 foreach (var instruction in method.Body.Instructions)

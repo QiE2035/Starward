@@ -273,7 +273,12 @@ public partial class App : Application
             Logger.Info($"upstream probe: cache={Starward.AppConfig.CacheFolder} data={Starward.AppConfig.UserDataFolder}");
 
             var frame = new Microsoft.UI.Xaml.Controls.Frame();
-            var window = new Window { Title = "Starward upstream probe", Content = frame };
+            // Upstream pages reach for AppBackground.Current (BackgroundSwitcher, page headers). In the real shell the
+            // MainView XAML instantiates it; a bare probe window has to provide one or the first page throws.
+            var host = new Microsoft.UI.Xaml.Controls.Grid();
+            host.Children.Add(new Starward.Features.Background.AppBackground());
+            host.Children.Add(frame);
+            var window = new Window { Title = "Starward upstream probe", Content = host };
             window.Activate();
 
             frame.Navigated += (_, e) =>
@@ -293,8 +298,13 @@ public partial class App : Application
 
             var gameId = Starward.Core.HoYoPlay.GameId.FromGameBiz(Starward.Core.GameBiz.hk4e_cn);
             SeedProbeGame(gameId);
-            Logger.Info($"upstream probe: navigating to GameSettingPage with {gameId}");
-            bool ok = frame.Navigate(typeof(Starward.Features.GameSetting.GameSettingPage), gameId);
+            // STARWARD_PROBE_PAGE picks which upstream page the probe hosts; setting is the default because it
+            // is the one that writes through to the prefix registry.
+            bool launcherPage = Environment.GetEnvironmentVariable("STARWARD_PROBE_PAGE") == "launcher";
+            Logger.Info($"upstream probe: navigating to {(launcherPage ? "GameLauncherPage" : "GameSettingPage")} with {gameId}");
+            bool ok = launcherPage
+                ? frame.Navigate(typeof(Starward.Features.GameLauncher.GameLauncherPage), gameId)
+                : frame.Navigate(typeof(Starward.Features.GameSetting.GameSettingPage), gameId);
             Logger.Info($"upstream probe: navigate returned {ok}, content={frame.Content?.GetType().FullName ?? "null"}");
             for (int i = 0; i < 6; i++)
             {

@@ -88,15 +88,8 @@
           CornerRadius="16"
           PointerEntered="Grid_Root_PointerEntered"
           PointerExited="Grid_Root_PointerExited">
-        <Grid.Resources>
-            <cu:AttachedDropShadow x:Key="TextShadow"
-                                   BlurRadius="6"
-                                   CastTo="{x:Bind Border_TextShadowTarget}"
-                                   Offset="0,2"
-                                   Color="#80000000" />
-        </Grid.Resources>
-
-        <Border x:Name="Border_TextShadowTarget" />
+        <!--  Linux seam (docs/linux-port/porting-ledger.md 例外表 E1): CommunityToolkit's AttachedDropShadow cannot load
+              on Uno 7, so the decorative text shadow is dropped here. Restore together with the toolkit.  -->
 
 
         <Button Name="Button_PreDownloadGame"
@@ -116,7 +109,6 @@
                 </Grid.ColumnDefinitions>
                 <!--  Icon: Download / Play / Pause  -->
                 <TextBlock Margin="0,2,0,0"
-                           cu:Effects.Shadow="{StaticResource TextShadow}"
                            FontFamily="{ThemeResource SegoeFluentIcons}"
                            FontSize="22"
                            FontWeight="Bold"
@@ -125,7 +117,6 @@
                 <TextBlock Grid.Column="1"
                            HorizontalAlignment="Center"
                            VerticalAlignment="Center"
-                           cu:Effects.Shadow="{StaticResource TextShadow}"
                            FontSize="16"
                            FontWeight="Bold"
                            Text="{x:Bind ButtonText}" />
