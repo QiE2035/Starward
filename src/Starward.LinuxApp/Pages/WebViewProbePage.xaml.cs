@@ -75,12 +75,13 @@ public sealed partial class WebViewProbePage : Page
             core.WebResourceRequested += (_, e) =>
             {
                 var requestUri = e.Request.Uri;
-                Log.Info($"webres requested: {requestUri} [{e.ResourceContext}] ends-with={requestUri.EndsWith("/s.js", StringComparison.Ordinal)}");
+                Log.Info($"webres requested: {requestUri} [{e.ResourceContext}]");
                 if (requestUri.EndsWith("/s.js", StringComparison.Ordinal))
                 {
+                    // Answering a real subresource proves the whole chain: WebKit asks, the provider raises,
+                    // the factory builds a response, and the page renders what we handed over instead.
                     try
                     {
-                        Log.Info("webres branch entered");
                         var script = "document.title='webres-ok';"
                             + "document.body.insertAdjacentHTML('afterbegin',"
                             + "'<p id=\"sw-marker\">WebResourceRequested 合成响应已生效</p>');";
@@ -88,19 +89,16 @@ public sealed partial class WebViewProbePage : Page
                         var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
                         var dataWriter = new Windows.Storage.Streams.DataWriter(stream);
                         dataWriter.WriteBytes(bytes);
-                        var stored = dataWriter.StoreAsync().AsTask().GetAwaiter().GetResult();
+                        dataWriter.StoreAsync().AsTask().GetAwaiter().GetResult();
                         stream.Seek(0);
-                        Log.Info($"webres stream ready bytes={bytes.Length} stored={stored} size={stream.Size}");
-                        var response = core.Environment.CreateWebResourceResponse(
+                        e.Response = core.Environment.CreateWebResourceResponse(
                             stream, 200, "OK",
                             "Content-Type: application/javascript\r\nX-Starward: intercepted");
-                        Log.Info($"webres response created: {response is null}");
-                        e.Response = response;
-                        Log.Info($"webres assigned, readback={e.Response?.StatusCode} size={e.Response?.Content?.Size}");
+                        Log.Info($"webres answered {requestUri}: status={e.Response?.StatusCode} size={e.Response?.Content?.Size}");
                     }
                     catch (Exception ex)
                     {
-                        Log.Warn($"webres branch threw: {ex.GetType().Name}: {ex.Message}");
+                        Log.Warn($"webres answer failed for {requestUri}: {ex.GetType().Name}: {ex.Message}");
                     }
                 }
             };
