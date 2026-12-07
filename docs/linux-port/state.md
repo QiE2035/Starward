@@ -188,6 +188,28 @@ Tray/TrayService.cs
 
 **P1 边界**：只适用于不跨源调 API 的页面（整站反代如公告页 ok）；不能当 `SetVirtualHostNameToFolderMapping` 的等价物。已写入 `patches.md`。
 
+## 2026-12-07 · 路线纠偏（重要）：从"重写启动器"回到"移植上游应用层"
+
+**发生了什么**：本轮把原本约定的「路线 A：把上游 `src/Starward/**` 纳入编译」执行成了「路线 B：用 `Starward.Core` 手写一个 Linux 启动器」。量化事实：
+
+| 层 | 规模 | 是否纳入 |
+|---|---|---|
+| `Starward.Core` / `GameInstall` / `Compat` / `Assets` | 上游 | ✅ 原样引用 |
+| `src/Starward/Features/**`（23 目录 + 4 基类 + 88 XAML） | 约 54,800 行 | ❌ **0 文件纳入编译** |
+| `src/Starward.Linux`（平台层） | 12,103 行 | 新写（这部分是需要的） |
+| `src/Starward.LinuxApp`（界面层） | 4,947 行 | 新写（这部分是偏离） |
+
+**纠偏措施（已落文档）**：
+
+- `docs/linux-port/porting-policy.md`：路线 A 为唯一路线，路线 B 明令禁止；只允许平台缝隙改动；例外必须登记并带回退条件；验收改为以**上游文件**为单位的覆盖率。
+- `docs/linux-port/porting-ledger.md`：23 个功能目录 + 4 个基类的台账（当前全部 `未纳入编译`），外加例外表与临时页面清单。
+- `AGENTS.md` 新增「移植路线（硬性）」一节，置于「目标与验收」之前。
+- `acceptance-table.md` 顶部加声明：本表只回答功能可用性，完成度看台账；现有 ✅/🟡 由手写页面支撑，不等于移植完成。
+
+**可行性事实（决定 A 能否做）**：上游 XAML **没有 Win2D 画布控件**（0 处），Win2D 全在 25 个 code-behind 文件里；88 个 XAML 中 75 个用 `x:Bind`（Uno 支持，需验证边界）；Windows 专属依赖分布 `Vanara` 34 / `Canvas` 25 / `Microsoft.UI.Windowing` 22 / `Windows.Storage` 22 / `AppLifecycle` 5 / `ComputeSharp` 3。
+
+**下一步**：先做一个功能的上游页面在 Uno head 里端到端跑通（建议 `GameSetting`，单页面、无 Win2D、依赖少），用它测出 Uno 吃上游 XAML 的真实坑位，再决定 head 的规模化接入方式。
+
 ## 9. 变更日志
 
 ### 2026-12-07（WebView2 消息面：补 Uno，不绕路）
