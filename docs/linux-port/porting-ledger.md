@@ -152,6 +152,8 @@
 | 着色器内核（sRGB、PQ、增益图） | `Drawing/ShaderKernels.cs` | 与上游 HLSL 等价 |
 | 图 → 像素 | `Drawing/EffectRender.cs` | 扁平化求值 |
 
+**全量纳入编译的当前状态（2026-12-08 02:40）**：默认构建 0 错误；`EnableUpstreamSpike=true` 时 **3 个错误**，全部是 `Matrix5x4` 的 `CS0122`（`HDR10GammaEffect.cs` 两处、`ImageViewWindow2.xaml.cs` 一处）。
+
 **`Matrix5x4` 是当前唯一编译阻塞**（spike 剩余 23 个错误全是它，8 处使用点）。四组实测：
 
 1. 在应用内声明 `public struct Matrix5x4` → 618 错误级联。
@@ -160,6 +162,13 @@
 4. 兄弟程序集只放 `public struct Matrix5x4`、Uno 保持原包 → 330 级联。
 
 级联的共同形态：`CoreDispatcher`/`Color`「在未引用的程序集 `Uno` 中定义」、`DrawImage` 少重载、`CanvasBitmap → IGraphicsEffectSource` 转换失败、XAML 生成物 `CS1009`。判定为 **iOS/WinRT 投影对同名类型的再声明过敏**，与成员内容无关（改名 `CanvasEffectGraphShim` 即消失）。
+
+**上面那段级联的真相（2026-12-08 实测）**：两个 XAML/绑定生成器缺陷叠加成的假象，不是投影对同名类型过敏。
+
+1. **x:Bind 实参字面量不转义**（已补，见 `uno-patches/xbind-literal-escaping.patch`，fork `df3e7962`）：`DailyNoteButton.xaml:483` 的 `ToString('HH\:mm', x:Null)` 被原样写进生成代码，产出 `var arg0 = "HH\:mm";` → `CS1009 无法识别的转义序列`。生成失败后 XAML 那一遍整体作废，才有 `Uno` facade、`DrawImage` 重载、`ControlStoryboardAction` 等一连串下游错误。修法：`XBindExpressionParser.EscapeLiteral` 在拼进生成代码前把 `\` 与 `"` 转义。
+2. **`ShiyuDefensePage.xaml` 仍报 `UXAML0001: Invalid identifier character -`**（`BuildExtendedProperties@6744`），未修，暂按构建排除处理（见 §2.2 排除表）。同一文件里有 `{x:Bind BeginTime.LocalDateTime.ToString('yyyy-MM-dd', x:Null)}`。
+
+**因此 `Matrix5x4` 的可访问性问题仍然存在**：只要给它一个可见的公开定义（应用内或兄弟程序集），编译就退回投影类型并报上百个 `Uno` facade 错误；`internal` + `InternalsVisibleTo` 可行但会撞 `CS0053`。下一步要么把 Uno 的投影改正（`Uno.UI.Composition` 整块重建而不是换单个 dll），要么按上游允许的方式绕开这三处使用点。
 
 ## 2.5 `Starward.Codec` 的 Linux 版（待办）
 

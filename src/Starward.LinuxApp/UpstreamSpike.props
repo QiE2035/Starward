@@ -53,10 +53,10 @@
 		     interop helper. Each removal is registered in docs/linux-port/porting-ledger.md next to
 		     its Linux replacement. -->
 		<Compile Include="$(UpstreamRoot)**\*.cs"
-		         Exclude="$(UpstreamRoot)obj\**;$(UpstreamRoot)bin\**;$(UpstreamRoot)Features\Screenshot\ScrollViewerExtensions.cs;$(UpstreamRoot)Features\Widget\WidgetComServer.cs"
+		         Exclude="$(UpstreamRoot)obj\**;$(UpstreamRoot)bin\**;$(UpstreamRoot)Features\Screenshot\ScrollViewerExtensions.cs;$(UpstreamRoot)Features\Widget\WidgetComServer.cs;$(UpstreamRoot)Features\GameRecord\ZZZ\ShiyuDefensePage.xaml.cs"
 		         Link="Upstream\%(RecursiveDir)%(Filename)%(Extension)" />
 		<Page Include="$(UpstreamRoot)**\*.xaml"
-		      Exclude="$(UpstreamRoot)obj\**;$(UpstreamRoot)bin\**;$(UpstreamRoot)Features\Widget\**"
+		      Exclude="$(UpstreamRoot)obj\**;$(UpstreamRoot)bin\**;$(UpstreamRoot)Features\Widget\**;$(UpstreamRoot)Features\GameRecord\ZZZ\ShiyuDefensePage.xaml"
 		      Link="Upstream\%(RecursiveDir)%(Filename)%(Extension)" />
 	</ItemGroup>
 </Project>
