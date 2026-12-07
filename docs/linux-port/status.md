@@ -47,6 +47,12 @@
 
 由此调整 M2 顺序：**先补 SkiaSharp 绘制层与 `Starward.Codec`，再全量纳入编译**。原计划的「单功能打样」在实测里不成立——`AppConfig.ServiceProvider.cs` 是组合根，注册全部 23 个功能，单独接一个页面会连带 39 个「命名空间不存在」错误。
 
+## 3.2 2026-12-08：`Starward.Codec` 是 Next 大件（60 行错误）
+
+`Starward.Codec` 是 NuGet 包 `0.5.2`，**只有 `net10.0-windows7.0` 一个 TFM**，内容是 libavif / libjxl / libultrahdr / lcms2 / libvpx 的 P/Invoke 包装。上游 6 个 `Features/Codec/*.cs` 全靠它，缺它就有 60 行「命名空间 `Starward.Codec` 不存在」。
+
+本机已装 `libavif 1.4.2`、`libjxl 0.13`、`lcms2 2.20`，**没有 `libultrahdr`**。因此可行路线是：取上游 `large-resource` 分支的 Codec 源码（nuspec 里写了 `github.com/Scighost/Starward/tree/large-resource`），用同一套源码对 Linux 的 `.so` 编译；UltraHDR 缺库部分做能力探测降级。这需要一次源码获取，属待办而不是已决。
+
 ## 4. 下一步（按顺序）
 
 1. **上游应用层进 Uno head**：先挑一个单页面、无 Win2D、依赖少的功能（建议 `GameSetting`），把它连同 `PageBase` 一起纳入编译并真机跑通，测出 Uno 吃上游 XAML 的真实坑位。
