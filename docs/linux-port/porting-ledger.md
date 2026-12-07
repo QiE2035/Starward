@@ -243,3 +243,13 @@
 | `Pages/HypLoginPage.xaml(.cs)` | `Features/Passport` | 例外表第 1 行，登录搁置期间冻结 |
 | `Pages/WebViewProbePage.xaml(.cs)` | 无（探针） | 保留为诊断工具 |
 | `Pages/EnvironmentPage.xaml(.cs)` | `Features/Setting`（运行环境区） | 待上游页面替换 |
+
+**2026-12-08 03:12 第 10 轮：380 行**。新增：
+
+| 改动 | 作用 |
+|---|---|
+| `tools/mkfacade` + `tools/make-uno-facade.sh` + `src/Starward.LinuxApp/facade/Uno.dll` | 生成 `Uno` 类型转发门面，`CS0012 CoreDispatcher/Color` 一类 60 个错误清零（CommunityToolkit 的 `net9.0` 口味按 Uno 6 的门面名编译） |
+| `CanvasTextLayout.LineMetrics` + `CanvasLineMetrics` | 控件文本绘制按行取基线 |
+| `CanvasGradientStop` | 卡面渐变色标 |
+
+**剩余 380 行的主簇**：`ControlStoryboardAction` → `DependencyObject` 60（生成器解析到 HotDesign 的设计时 `Microsoft.Xaml.Interactivity`，与 Uno 的 `DependencyObject` 不同族）、`double → uint` 20、`CanvasDevice → IDirect3DDevice` 10、`CanvasGradientStop` 10（`CanvasBrush.cs` 里已加，需确认命名空间）、`CreateDrawingSession` 单参 8。

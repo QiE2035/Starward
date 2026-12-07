@@ -33,4 +33,12 @@
 		     bytes the Windows build serves, not a reimplementation of miHoYo's login form. -->
 		<PackageReference Include="Starward.Assets" Version="0.7.1" />
 	</ItemGroup>
+
+	<ItemGroup>
+		<!-- The CommunityToolkit 8.2 net9.0 flavour and the Behaviors package were built against Uno's
+		     old facade assembly name; tools/make-uno-facade.sh regenerates it as type forwarders. -->
+		<Reference Include="Uno">
+			<HintPath>facade\Uno.dll</HintPath>
+		</Reference>
+	</ItemGroup>
 </Project>

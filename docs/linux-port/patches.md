@@ -113,3 +113,4 @@ Uno 的补丁不是靠文档描述、而是靠一份可构建的源码树支撑�
 
 - **P3/P4 收尾（2026-12-07）**：拦截实现里不再往 stderr 打每请求一行（改为 `LogLevel.Trace`，并只在启用时才格式化字符串）；`webview-resource-requested.patch` 已按最新 fork 重新导出（1051 行）。
   - 应用侧验证：`HypLoginPage` 导航真实源，`index.html`（923 B）/`vendors…js`（3.5 MB）/`main…js` 全部由 `WebResourceRequested` 从 `Assets/Web/hyp_cn` 供给，图片与登录 API 落到网络；`NoticesPage` 直接导航 `sdk.mihoyo.com` 亦完整渲染（`screenshots/hyp-login.png`、`screenshots/notices-page.png`）。
+| P14 | Uno 7 不再发布名为 `Uno` 的门面程序集，而 CommunityToolkit 8.2 的 `net9.0` 口味与 Behaviors 仍是按它编译的 | `tools/mkfacade` 生成类型转发门面 `src/Starward.LinuxApp/facade/Uno.dll`（7004 个 `ExportedType` 转发到 `Uno.UI`/`Uno.WinRT`/`Uno.UI.Dispatching`/`Uno.Xaml`/`Uno.UI.Composition*`），`tools/make-uno-facade.sh` 可重建 | 已接入 |

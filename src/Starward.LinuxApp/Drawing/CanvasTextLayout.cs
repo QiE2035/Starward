@@ -108,6 +108,23 @@ public sealed class CanvasTextLayout : IDisposable
 
     public SizeInPixelsResult SizeInPixels => new(DrawBoundsWidth, (float)(_font.Metrics.Descent - _font.Metrics.Ascent));
 
+    /// <summary>Per-line metrics; the painters read the first line's baseline and height.</summary>
+    public CanvasLineMetrics[] LineMetrics
+    {
+        get
+        {
+            var metrics = _font.Metrics;
+            float height = MathF.Max(1, -metrics.Ascent + metrics.Descent);
+            int lines = Math.Max(1, (int)MathF.Round((float)LayoutBounds.Height / height));
+            var result = new CanvasLineMetrics[lines];
+            for (int i = 0; i < lines; i++)
+            {
+                result[i] = new CanvasLineMetrics { Height = height, Baseline = -metrics.Ascent + (i * height) };
+            }
+            return result;
+        }
+    }
+
     internal void Draw(SKCanvas canvas, float x, float y, SKColor color, bool antialias)
     {
         _paint.IsAntialias = antialias;
@@ -131,3 +148,14 @@ public sealed class CanvasTextLayout : IDisposable
 
 /// <summary>Win2D <c>SizeInPixels</c> style result pair.</summary>
 public readonly record struct SizeInPixelsResult(float Width, float Height);
+
+/// <summary>One line of laid-out text, as Win2D reports it.</summary>
+public struct CanvasLineMetrics
+{
+    public float Height;
+    public float Baseline;
+    public float CharacterCountLowerBound;
+    public float CharacterCountUpperBound;
+    public float NewlineLength;
+    public bool IsTrimmed;
+}
