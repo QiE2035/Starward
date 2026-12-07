@@ -40,6 +40,16 @@ public sealed class CanvasGeometry : ICanvasImage, IDisposable
         return new CanvasGeometry(path);
     }
 
+    // Win2D's factories take the resource creator first; the device is unused here but keeps call sites unchanged.
+    public static CanvasGeometry CreateRectangle(CanvasDevice device, float x, float y, float width, float height)
+        => CreateRectangle(x, y, width, height);
+
+    public static CanvasGeometry CreateRoundedRectangle(CanvasDevice device, float x, float y, float width, float height, float radiusX, float radiusY)
+        => CreateRoundedRectangle(x, y, width, height, radiusX, radiusY);
+
+    public static CanvasGeometry CreateCircle(CanvasDevice device, float x, float y, float radius)
+        => CreateCircle(x, y, radius);
+
     public static CanvasGeometry CreateRoundedRectangle(float x, float y, float width, float height, float radiusX, float radiusY)
     {
         var path = new SKPath();

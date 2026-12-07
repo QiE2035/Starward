@@ -18,11 +18,17 @@ public sealed class CanvasDevice : IDisposable, global::Windows.Graphics.DirectX
 {
     private static readonly CanvasDevice _shared = new();
 
+    /// <summary>
+    /// A Skia device is never lost, so the reason is always <c>None</c>; upstream reads it to decide whether
+    /// to rebuild its swap chain, and "never lost" is the truthful answer on this backend.
+    /// </summary>
+    public CanvasDeviceLostReason GetDeviceLostReason() => CanvasDeviceLostReason.None;
+
     /// <summary>Win2D's device is also an <c>IDirect3DDevice</c>; the DirectX trim hook has no Skia counterpart.</summary>
     public void Trim() { }
 
 
-    private CanvasDevice(bool forceSoftwareRenderer)
+    public CanvasDevice(bool forceSoftwareRenderer)
     {
         ForceSoftwareRenderer = forceSoftwareRenderer;
     }

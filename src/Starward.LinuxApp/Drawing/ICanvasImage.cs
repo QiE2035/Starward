@@ -12,7 +12,7 @@ using Windows.Foundation;
 namespace Microsoft.Graphics.Canvas;
 
 /// <summary>Win2D <c>ICanvasImage</c> surface that upstream call sites rely on.</summary>
-public interface ICanvasImage
+public interface ICanvasImage : global::Windows.Graphics.Effects.IGraphicsEffectSource
 {
     /// <summary>Bounds in device independent pixels.</summary>
     Rect Bounds { get; }

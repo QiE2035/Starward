@@ -288,3 +288,14 @@
 - HLSL 向量语义补齐（`src/Starward.LinuxApp/Drawing/ComputeSharpShim.cs`）：`float2`/`float3`/`float4` 现在支持标量在左、在右的 `+ - * /`，向量间 `+ - * /`，以及一元取负 —— 上游着色器的算式原来是按 HLSL 写的，C# 侧只给了乘法。
 - `CanvasTextFormat` 的 `FontStretch` 改成 `Windows.UI.Text.FontStretch`、`WordWrapping` 改成 `CanvasWordWrapping`（原来我图省事用了 `int`/`bool`，与 Win2D 的类型不符，上游赋值处直接 CS0266/CS0029）。
 - `CanvasTextLayout` **真正实现了换行**：按宽度贪心断行（拉丁文优先在空格后断，CJK 无空格时按字符断），`DrawBoundsWidth` 取最长行、`ayoutBoundsIncludingTrailingWhitespace` 与 `LineMetrics` 都按实际行数给出，`Draw` 逐行按 `LineSpacing`/`LineSpacingBaseline` 落基线。此前它只测单行——编译能过但渲染是错的，这类“表面完整、行为缺失”的垫片要单独登记。
+
+**第 15–16 轮（2026-12-08 04:17，本机实测：148 → 32）**
+
+- `PixelShaderEffect<T>` 的形状纠正：Win2D 的 `PixelShaderEffect` **不带泛型**，泛型的那个只在 `ComputeSharp.D2D1.WinUI`。原来我在两个命名空间都放了泛型版，上游文件同时 `using` 两者就 CS0104。实现改为 `Microsoft.Graphics.Canvas.Effects.SkiaPixelShaderEffect<T>`（抽象基类），ComputeSharp 侧继承。
+- `CanvasGeometry : ICanvasImage`（Win2D 里几何体能当图层裁剪源），工厂方法补上 `device` 首参重载；`ICanvasImage` 现在继承 `IGraphicsEffectSource`（Win2D 的形状）。
+- 文本枚举从 `Microsoft.Graphics.Canvas` 挪到 `Microsoft.Graphics.Canvas.Text`（`CanvasWordWrapping`、`CanvasLineSpacingMode`、`CanvasDrawTextOptions`），`CanvasLineSpacingMode.FontSize` 更正为 Win2D 的 `Uniform`。
+- 新增 Win2D 效果：`CropEffect`、`ScaleEffect`、`GammaTransferEffect`（含 `RedDisable`/`GreenDisable`/`BlueDisable`/`AlphaDisable`），`HistogramEffect` 补 `NumBins`/`ChannelSelect`，`ColorMatrixEffect` 补 `ClampOutput`。
+- `CanvasBitmap`/`CanvasRenderTarget` 实现 `IDirect3DSurface`（Win2D 的位图就是 surface），`CanvasImageSource` 继承 `Microsoft.UI.Xaml.Media.ImageSource`。
+- 依赖缺口补丁（fork `~/projects/github/uno`）：`GraphicsCaptureItem` 补 `As<T>()` 两种形态与 `TryCreateFromWindowId(Windows.UI.WindowId)` 重载（全部 `[Uno.NotImplemented]` 桩），`Windows.Graphics.DisplayId` 补 `(ulong)` 构造。**这些是编译面形状，运行期截图仍走 portal（P6）**。
+- `WinRT.MarshalInspectable<T>` 垫片：`FromManaged` 在 Linux 抛 `NotSupportedException`（没有 widget host 可交付 inspectable），不返回伪造句柄。
+- 教训：`GlobalUsings` 里 `<Using Include="ComputeSharp" />` 是上游 Windows 构建由包 props 提供的，shim 必须同样注入；`float3` 之类在 `ImageSaver` 里无 `using` 也能编译就是这个原因。

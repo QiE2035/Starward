@@ -57,6 +57,9 @@ public sealed class ColorMatrixEffect : SingleSourceEffect
 {
     public EffectColorMatrix ColorMatrix { get; set; } = default;
 
+    /// <summary>Win2D clamps the result to 0..1 unless the caller opts out.</summary>
+    public bool ClampOutput { get; set; } = true;
+
     protected override void DrawInput(SKCanvas canvas, SKImage input, float width, float height)
     {
         using var paint = new SKPaint { ColorFilter = SKColorFilter.CreateColorMatrix(ColorMatrix.ToColorMatrix()) };
@@ -147,6 +150,16 @@ public sealed class HistogramEffect : SingleSourceEffect
 {
     public HistogramEffectChannelSelector ChannelSelector { get; set; } = HistogramEffectChannelSelector.Rgb;
 
+    /// <summary>Alias of <see cref="ChannelSelector"/>; upstream uses Win2D's newer name.</summary>
+    public HistogramEffectChannelSelector ChannelSelect
+    {
+        get => ChannelSelector;
+        set => ChannelSelector = value;
+    }
+
+    /// <summary>Number of histogram bins; the Skia path keeps the value so callers that read it back agree.</summary>
+    public int NumBins { get; set; } = 256;
+
     protected override void DrawInput(SKCanvas canvas, SKImage input, float width, float height) =>
         canvas.DrawImage(input, 0, 0, new SKSamplingOptions(SKFilterMode.Linear));
 }
@@ -216,6 +229,12 @@ public sealed class GammaTransferEffect : SingleSourceEffect
     public float BlueAmplitude { get; set; } = 1;
     public float BlueExponent { get; set; } = 1;
     public float BlueOffset { get; set; }
+
+    // Win2D's per-channel "disable" leaves that channel untouched; true means identity for it.
+    public bool RedDisable { get; set; }
+    public bool GreenDisable { get; set; }
+    public bool BlueDisable { get; set; }
+    public bool AlphaDisable { get; set; }
 
     public float AlphaAmplitude { get; set; } = 1;
     public float AlphaExponent { get; set; } = 1;

@@ -18,8 +18,21 @@ using Windows.UI;
 namespace Microsoft.Graphics.Canvas;
 
 /// <summary>Win2D <c>CanvasBitmap</c> backed by an <see cref="SKBitmap"/>.</summary>
-public class CanvasBitmap : ICanvasImage, global::Windows.Graphics.Effects.IGraphicsEffectSource, IDisposable
+public class CanvasBitmap : ICanvasImage, global::Windows.Graphics.Effects.IGraphicsEffectSource,
+    global::Windows.Graphics.DirectX.Direct3D11.IDirect3DSurface, IDisposable
 {
+
+    /// <summary>
+    /// The Direct3D surface description Win2D reports. Skia pixels are described by their own info, so the
+    /// numbers are derived from it rather than from a GPU resource.
+    /// </summary>
+    public global::Windows.Graphics.DirectX.Direct3D11.Direct3DSurfaceDescription Description => new()
+    {
+        Width = (int)SizeInPixels.Width,
+        Height = (int)SizeInPixels.Height,
+        Format = Format,
+        MultisampleDescription = default,
+    };
     /// <summary>Pixels, in the colour type the Win2D format maps to.</summary>
     protected SKBitmap _bitmap;
 

@@ -82,7 +82,7 @@ namespace Microsoft.Graphics.Canvas.Text
     public enum CanvasLineSpacingMode
     {
         Default = 0,
-        FontSize = 1,
+        Uniform = 1,
         Proportional = 2,
     }
 
@@ -92,5 +92,18 @@ namespace Microsoft.Graphics.Canvas.Text
         NoPixelSnapping = 1,
         Clip = 2,
         EnableColorFont = 4,
+    }
+}
+
+namespace Microsoft.Graphics.Canvas
+{
+    /// <summary>Win2D <c>CanvasDeviceLostReason</c>; a Skia device has no loss events.</summary>
+    public enum CanvasDeviceLostReason
+    {
+        None = 0,
+        Unknown = 1,
+        DeviceRemoved = 2,
+        DeviceReset = 3,
+        DriverInternalError = 4,
     }
 }
