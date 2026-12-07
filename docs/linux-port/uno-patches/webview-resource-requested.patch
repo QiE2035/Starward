@@ -1,0 +1,46 @@
+diff --git a/src/AddIns/Uno.UI.WebView.X11/X11NativeWebView.cs b/src/AddIns/Uno.UI.WebView.X11/X11NativeWebView.cs
+index 5a3517f7..9de6a04f 100644
+--- a/src/AddIns/Uno.UI.WebView.X11/X11NativeWebView.cs
++++ b/src/AddIns/Uno.UI.WebView.X11/X11NativeWebView.cs
+@@ -40,7 +40,7 @@ public class X11NativeWebViewProvider(CoreWebView2 coreWebView2) : INativeWebVie
+ 	INativeWebView INativeWebViewProvider.CreateNativeWebView(ContentPresenter contentPresenter) => new X11NativeWebView(coreWebView2, contentPresenter);
+ }
+ 
+-public class X11NativeWebView : INativeWebView
++public partial class X11NativeWebView : INativeWebView
+ {
+ 	[ThreadStatic] private static bool _isGtkThread;
+ 	private static readonly Exception? _initException;
+@@ -287,7 +287,13 @@ public class X11NativeWebView : INativeWebView
+ 
+ 	public void ProcessNavigation(Uri uri)
+ 	{
+-		if (_coreWebView.HostToFolderMap.TryGetValue(uri.Host.ToLowerInvariant(), out var folderName))
++		if (TryRewriteForInterception(uri, out var interceptedUri))
++		{
++			// A registered resource filter covers this document: load it through the loopback endpoint so
++			// the app gets WebResourceRequested for the document and everything it pulls in.
++			ProcessNavigation(new HttpRequestMessage(HttpMethod.Get, interceptedUri));
++		}
++		else if (_coreWebView.HostToFolderMap.TryGetValue(uri.Host.ToLowerInvariant(), out var folderName))
+ 		{
+ 			var relativePath = uri.PathAndQuery;
+ 			var baseUrl = Package.Current.InstalledPath;
+diff --git a/src/Uno.UI/Generated/3.0.0.0/Microsoft.Web.WebView2.Core/CoreWebView2Environment.cs b/src/Uno.UI/Generated/3.0.0.0/Microsoft.Web.WebView2.Core/CoreWebView2Environment.cs
+index 4ee477c1..fae3ffdb 100644
+--- a/src/Uno.UI/Generated/3.0.0.0/Microsoft.Web.WebView2.Core/CoreWebView2Environment.cs
++++ b/src/Uno.UI/Generated/3.0.0.0/Microsoft.Web.WebView2.Core/CoreWebView2Environment.cs
+@@ -138,10 +138,11 @@ public partial class CoreWebView2Environment
+ 	}
+ #endif
+ #if __SKIA__
+-	[global::Uno.NotImplemented("__SKIA__")]
+ 	public global::Microsoft.Web.WebView2.Core.CoreWebView2WebResourceResponse CreateWebResourceResponse(global::Windows.Storage.Streams.IRandomAccessStream Content, int StatusCode, string ReasonPhrase, string Headers)
+ 	{
+-		throw global::Windows.Foundation.Metadata.ApiInformation.CreateNotImplementedException("Microsoft.Web.WebView2.Core.CoreWebView2Environment", "CreateWebResourceResponse(IRandomAccessStream Content, int StatusCode, string ReasonPhrase, string Headers)");
++		var native = new global::Microsoft.Web.WebView2.Core.NativeWebResourceResponse(Content, StatusCode, ReasonPhrase);
++		native.AppendHeaderBlock(Headers);
++		return new global::Microsoft.Web.WebView2.Core.CoreWebView2WebResourceResponse(native);
+ 	}
+ #endif
+ 	// Forced skipping of method Microsoft.Web.WebView2.Core.CoreWebView2Environment.NewBrowserVersionAvailable.add
