@@ -83,3 +83,6 @@ Uno 的补丁不是靠文档描述、而是靠一份可构建的源码树支撑�
   - 真机：同一 `XDG_RUNTIME_DIR` 下先起 A，再起 B —— B 日志 `forwarded the activation to the running instance and exited` 且进程退出，A 日志 `activation received: Launch`，`$XDG_RUNTIME_DIR/uno-appinstance/Starward.Linux.sock` 存在。
   - 应用侧随之删除自建的 `src/Starward.Linux/Interop/SingleInstanceService.cs`（183 行 socket）与其 4 个单测，改回上游写法：`AppInstance.FindOrRegisterForKey("Starward.Linux")` → `!IsCurrent` 则 `RedirectActivationToAsync(...)` 后退出。
   - 投放注意：`AppInstance` 在 **`Uno.WinRT.dll`**（包 `uno.winrt`）里，不在 `Uno.UI.dll`；本地构建要用 **`Uno.WinRT.Generic.csproj`** 这个 flavor（`Reference` flavor 不含 `.skia.cs` 部分，缺 `CoreDispatcher.DispatchOverride` → 运行期 `MissingMethodException`）。`tools/build-uno-fork.sh` 已改成构建并投放 Generic。
+
+- **P3/P4 收尾（2026-12-07）**：拦截实现里不再往 stderr 打每请求一行（改为 `LogLevel.Trace`，并只在启用时才格式化字符串）；`webview-resource-requested.patch` 已按最新 fork 重新导出（1051 行）。
+  - 应用侧验证：`HypLoginPage` 导航真实源，`index.html`（923 B）/`vendors…js`（3.5 MB）/`main…js` 全部由 `WebResourceRequested` 从 `Assets/Web/hyp_cn` 供给，图片与登录 API 落到网络；`NoticesPage` 直接导航 `sdk.mihoyo.com` 亦完整渲染（`hyp-login.png`、`notices-page.png`）。
