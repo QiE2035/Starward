@@ -101,25 +101,19 @@
 | 3 | 按上游版本引用 CommunityToolkit 与可移植 TFM 的 Windows 包 | 150 | 71 |
 | 4 | 落地 Linux 版 `Starward.Codec`（§2.5）并接进编译 | 99 | — |
 | 5 | 补 `CanvasSwapChainPanel`/`CanvasSwapChain`、`H.NotifyIcon.TaskbarIcon`，给 Uno 打三个 XAML 生成器补丁（`{x:Null}` 两种形态、`x:Bind` 空参数） | **88** | **30** |
+| 6 | 接回 `Starward.GameInput`/Serilog/FusionCache 等包、引用 `Starward.Language`、补 picker 与 widget 宿主、`CanvasCommandList`/`CanvasImageSource`、Uno 公开 `Matrix5x4` | **38** | **12** |
 
 第 3 轮的关键判断：**先怀疑依赖没接对，而不是先怀疑平台不支持**。上游 7 个 CommunityToolkit 包与 `Vanara.PInvoke.*`、`H.InputSimulator`、`ComputeSharp.D2D1`、`MiniExcel`、`System.IO.Hashing` 都带可移植 TFM（`netstandard2.0` / `net8.0` / `net9.0`），直接按上游版本引用即可，错误一次消掉 110 行。`UpstreamSpike.props` 里没有任何替换实现。
 
-剩余 30 个去重错误：
+剩余 38 行错误**全部集中在三个 HDR 效果文件**：
 
-| 类别 | 性质与下一步 |
-|---|---|
-| `Starward.GameInput`（`IGameInput`/`GameInputGamepadButtons`/`LightGameInputCallbackToken` 等 10 个类型） | 包是 Windows-only；平台缝隙：上游文件内条件编译，Linux 侧由 `src/Starward.Linux/Gamepad` 的 SDL 实现服务 |
-| `Microsoft.Windows.Widgets`（`IWidgetProvider`/`WidgetContext` 等 5 个） | Windows 小组件平台，Linux 无对应；按平台缺失处理 |
-| `Microsoft.Windows.Storage` | WinRT 存储命名空间缺失，映射到 `Windows.Storage` |
-| `CanvasEffectGraph`/`CanvasEffect`/`CanvasCommandList`/`CanvasImageSource` | 像素着色器族，兼容层第二批（Skia `RuntimeEffect`） |
-| `Microsoft.Graphics.Canvas.Brushes` | 同上，第二批 |
-| `ComputeSharp.D2D1.WinUI` | 着色器宿主控件，随第二批 |
-| `Starward.Language` | 上游资源类，需随 XAML 资源一起纳入 |
-| `Starward.Codec.VP9Decoder` | 反编译时排除的 Media Foundation 解码器，需要 Skia/`libvpx` 替代 |
-| `Serilog` | 上游日志依赖，补包引用即可 |
-| `ZiggyCreatures...SystemTextJson` | FusionCache 序列化包，补引用即可 |
-| `IObjectReference` | 序列化内部类型，补包引用即可 |
-| XAML `ShiyuDefensePage.xaml` `Processing failed for an unknown reason` | **唯一剩余 XAML 缺陷**：该页 `{x:Bind ...ToString('yyyy-MM-dd', x:Null)}` 一带仍让生成器抛 `Invalid identifier character -`，待单独定位 |
+| 文件 | 缺什么 | 下一步 |
+|---|---|---|
+| `Features/Codec/HDR10GammaEffect.cs` | `CanvasEffect`/`CanvasEffectGraph`、`PixelShaderEffect<T>`、`Matrix5x4` 已公开但效果基类仍缺 | 兼容层第二批：`CanvasEffect` + `CanvasEffectGraph` 走 Skia `RuntimeEffect`（SkSL 重写三个 shader） |
+| `Features/Codec/SrgbGammaEffect.cs` | 同上 | 同上 |
+| `Features/Codec/UhdrGainmapEffect.cs` | 同上 | 同上 |
+
+已清零的类别（本轮）：`Starward.GameInput`（包可直接还原）、`Microsoft.Windows.Widgets`（宿主与 API 都有替身）、`Starward.Language`、`Serilog`、FusionCache 序列化、`IObjectReference`（随 ScrollViewer 例外）、`Starward.Codec.VP9Decoder`、`Microsoft.Windows.Storage`、`CanvasCommandList`/`CanvasImageSource`/`Brushes`。
 
 结论（对应 `status.md` 的阻塞表）：
 
@@ -164,6 +158,12 @@
 | `Features/Overlay/*` | Linux 无游戏内网页覆盖层等价实现（gamescope/MangoHud 只是帧率叠加） | 无 | 平台出现等价能力 | 平台缺失（已在验收表 🚫） |
 | `Features/Codec/*`（Win2D 绘制部分） | Win2D 为 Windows 专属 | `src/Starward.Linux/Imaging/*`（SkiaSharp） | 无（绘制后端替换属长期方案，须按文件登记替换明细） | 临时 |
 | `Features/Screenshot/*`（Win2D 绘制部分） | 同上 | `src/Starward.Linux/Imaging/*` | 同上 | 临时 |
+| `Features/Widget/WidgetComServer.cs` | 通过 COM 注册 widget provider 类并由系统唤醒，非 Windows 平台没有该激活模型 | `src/Starward.LinuxApp/Widget/WidgetComServer.cs`（`Start()` 返回 false，`ResetTimer()` 空转） | Linux 出现桌面小组件宿主 | 平台缺失 |
+| `Microsoft.Windows.Widgets.Providers`（WinAppSDK 小组件 API） | 只有 Windows 提供 | `src/Starward.LinuxApp/Widget/WidgetProvidersShim.cs`（同名类型，`WidgetManager` 恒返回空表、更新丢弃） | 同上 | 平台缺失 |
+| `Features/Screenshot/ScrollViewerExtensions.cs` | 直接读 WinRT 私有接口（`7cc9bcb8-…`）的原始 vtable，WinRT 之外不存在 | `src/Starward.LinuxApp/Screenshot/ScrollViewerExtensions.cs`（恒 false、设置空转） | 出现受支持的“缩放时忽略滚轮”手段 | 临时 |
+| `Starward.Codec.VP9Decoder`（Media Foundation 变换注册） | MF 变换只在 Windows 存在 | `src/Starward.Linux.Codec/VP9Decoder/VP9Decoder.cs`（四个入口返回 `E_NOTIMPL`，VP9/视频背景不可用） | 有 libvpx/Skia 版解码器 | 平台缺失 |
+| `Microsoft.Windows.Storage.Pickers`（WinAppSDK 1.7 文件选择器） | WinAppSDK 专属命名空间，Uno 未提供 | `src/Starward.LinuxApp/Storage/Pickers.cs`（转发到 Uno 的 `Windows.Storage.Pickers`，经 portal 弹窗；忽略 `WindowId`，不做所属窗口模态） | Uno 提供原生实现 | 临时 |
+| `Microsoft.Graphics.Canvas.Brushes` | Win2D 命名空间，Uno 无同名空间 | `src/Starward.LinuxApp/Drawing/CanvasBrushes.cs`（只声明空命名空间，上游只用 XAML 画刷） | 上游用到具体 Win2D 画刷类型 | 临时 |
 
 ## 4. 现有临时页面清单（路线 B 产物，只用于验证平台层）
 

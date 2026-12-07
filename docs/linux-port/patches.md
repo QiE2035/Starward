@@ -50,6 +50,8 @@
 | P11 | Uno XAML 生成器不认 `{x:Null}`：`Prop="{x:Null}"` 报「NullExtension could not be found」，`x:Bind` 参数里的 `x:Null` 让整页失败 | `src/SourceGenerators/.../XamlFileGenerator.cs`（`BuildExtendedProperties` 跳过、`BuildLiteralPropertiesWithFilter` 直接写 `null`）、`XBindExpressionParser.PathRewrite.cs`（空参数剔除、`x:Null`→`null`） | 已接入（fork `eed0171f`，补丁 `docs/linux-port/uno-patches/xaml-null-and-bind.patch`）；`ShiyuDefensePage` 仍有 1 处未解 |
 | P12 | 回环供给页面后，页面里的绝对地址 API 变跨源，axios 报 `Network Error` | `src/AddIns/Uno.UI.WebView.X11/X11NativeWebView.WebResourceRequested.cs`（`ApplyCors`、`OPTIONS` 直接 204、转发时改写 `Origin`/`Referer`） | 已接入（fork `afd5327a`，补丁 `docs/linux-port/uno-patches/webview-cors.patch`）；SMS 登录仍报网络异常，见 `status.md` 阻塞 |
 
+| P13 | Uno 把 `Microsoft.Graphics.Canvas.Effects.Matrix5x4` 写成内部类型，应用无法构造 Win2D 色彩矩阵效果 | `src/Uno.UI.Composition/Win2D/Microsoft/Graphics/Canvas/Effects/Matrix5x4.cs`（改为 public，补 20 参数构造函数） | 已接入（fork `5234ceea`，补丁 `docs/linux-port/uno-patches/matrix5x4-public.patch`）；`tools/build-uno-fork.sh` 已同时投放 `Uno.UI.Composition.dll` |
+
 ## 变更日志
 
 - 2026-12-07 建立台账：核实 P1–P7 的证据行号，登记四条勘误。

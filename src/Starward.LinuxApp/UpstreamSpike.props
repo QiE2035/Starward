@@ -11,6 +11,7 @@
 	  Update when: an upstream file starts or stops compiling on Linux.
 	-->
 	<PropertyGroup>
+		<UpstreamRoot>$(MSBuildThisFileDirectory)..\Starward\</UpstreamRoot>
 		<EnableUpstreamSpike Condition="'$(EnableUpstreamSpike)' == ''">false</EnableUpstreamSpike>
 	</PropertyGroup>
 
@@ -28,11 +29,20 @@
 		<PackageReference Include="Vanara.PInvoke.User32" Version="5.0.8" />
 		<PackageReference Include="H.InputSimulator" Version="1.5.0" />
 		<PackageReference Include="ComputeSharp.D2D1" Version="3.2.0" />
+		<PackageReference Include="ComputeSharp.D2D1.WinUI" Version="3.2.0" />
 		<PackageReference Include="Grpc.AspNetCore" Version="2.85.0" />
 		<!-- Starward.Codec has no Linux build in the package; the local port keeps the namespace. -->
 		<ProjectReference Include="$(MSBuildThisFileDirectory)..\Starward.Linux.Codec\Starward.Linux.Codec.csproj" />
+		<!-- Resource strings live in their own project; upstream references it directly. -->
+		<ProjectReference Include="$(MSBuildThisFileDirectory)..\Starward.Language\Starward.Language.csproj" />
 		<PackageReference Include="MiniExcel" Version="2.0.1" />
+		<!-- Logging and cache serialization: same versions upstream names, all portable. -->
+		<PackageReference Include="Serilog.Extensions.Logging" Version="11.0.0" />
+		<PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
+		<PackageReference Include="ZiggyCreatures.FusionCache.Serialization.SystemTextJson" Version="2.10.0" />
 		<PackageReference Include="System.IO.Hashing" Version="11.0.0" />
+		<!-- Windows GameInput wrapper; if it restores for net11.0 the compile gap is only behaviour. -->
+		<PackageReference Include="Starward.GameInput" Version="0.3.1" />
 		<PackageReference Include="Vanara.PInvoke.DwmApi" Version="5.0.8" />
 		<PackageReference Include="Vanara.PInvoke.DXGI" Version="5.0.8" />
 		<PackageReference Include="Vanara.PInvoke.Ole" Version="5.0.8" />
@@ -41,11 +51,14 @@
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(EnableUpstreamSpike)' == 'true'">
-		<Compile Include="$(MSBuildThisFileDirectory)..\Starward\**\*.cs"
-		         Exclude="$(MSBuildThisFileDirectory)..\Starward\obj\**;$(MSBuildThisFileDirectory)..\Starward\bin\**"
+		<!-- Platform-missing and platform-seam files: the Windows widget host and the WinRT COM
+		     interop helper. Each removal is registered in docs/linux-port/porting-ledger.md next to
+		     its Linux replacement. -->
+		<Compile Include="$(UpstreamRoot)**\*.cs"
+		         Exclude="$(UpstreamRoot)obj\**;$(UpstreamRoot)bin\**;$(UpstreamRoot)Features\Screenshot\ScrollViewerExtensions.cs;$(UpstreamRoot)Features\Widget\WidgetComServer.cs"
 		         Link="Upstream\%(RecursiveDir)%(Filename)%(Extension)" />
-		<Page Include="$(MSBuildThisFileDirectory)..\Starward\**\*.xaml"
-		      Exclude="$(MSBuildThisFileDirectory)..\Starward\obj\**;$(MSBuildThisFileDirectory)..\Starward\bin\**"
+		<Page Include="$(UpstreamRoot)**\*.xaml"
+		      Exclude="$(UpstreamRoot)obj\**;$(UpstreamRoot)bin\**;$(UpstreamRoot)Features\Widget\**"
 		      Link="Upstream\%(RecursiveDir)%(Filename)%(Extension)" />
 	</ItemGroup>
 </Project>

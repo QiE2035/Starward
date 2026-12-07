@@ -18,22 +18,26 @@ WINRT_PKG=$HOME/.nuget/packages/uno.winrt/7.0.65/lib/net11.0
 dotnet build "$FORK/src/Uno.UI/Uno.UI.csproj" -f net11.0 -c Debug -v q --nologo
 dotnet build "$FORK/src/Uno.WinRT/Uno.WinRT.Generic.csproj" -f net11.0 -c Debug -v q --nologo
 dotnet build "$FORK/src/AddIns/Uno.UI.WebView.X11/Uno.UI.WebView.X11.csproj" -f net11.0 -c Debug -v q --nologo
+dotnet build "$FORK/src/Uno.UI.Composition/Uno.UI.Composition.csproj" -f net11.0 -c Debug -v q --nologo
 
 UNO_DLL=$FORK/src/Uno.UI/bin/Uno.UI/Debug/net11.0/Uno.UI.dll
 WEBVIEW_DLL=$FORK/src/AddIns/Uno.UI.WebView.X11/bin/Uno.UI.WebView.X11/Debug/net11.0/Uno.UI.WebView.X11.dll
 WINRT_DLL=$FORK/src/Uno.WinRT/bin/Uno.WinRT.Generic/Debug/net11.0/Uno.WinRT.dll
+COMPOSITION_DLL=$FORK/src/Uno.UI.Composition/bin/Uno.UI.Composition/Debug/net11.0/Uno.UI.Composition.dll
 
 cp "$UNO_DLL" "$APP/"
 cp "$WINRT_DLL" "$APP/"
 cp "$WEBVIEW_DLL" "$APP/"
+cp "$COMPOSITION_DLL" "$APP/"
 
 if [[ ${1:-} == --package ]]; then
-  for path in "$UNO_PKG/Uno.UI.dll" "$WINRT_PKG/Uno.WinRT.dll" "$WEBVIEW_PKG/Uno.UI.WebView.X11.dll"; do
+  for path in "$UNO_PKG/Uno.UI.dll" "$WINRT_PKG/Uno.WinRT.dll" "$WEBVIEW_PKG/Uno.UI.WebView.X11.dll" "$UNO_PKG/Uno.UI.Composition.dll"; do
     [[ -f $path.upstream ]] || cp "$path" "$path.upstream"
   done
   cp "$UNO_DLL" "$UNO_PKG/Uno.UI.dll"
   cp "$WINRT_DLL" "$WINRT_PKG/Uno.WinRT.dll"
   cp "$WEBVIEW_DLL" "$WEBVIEW_PKG/Uno.UI.WebView.X11.dll"
+  cp "$COMPOSITION_DLL" "$UNO_PKG/Uno.UI.Composition.dll"
   echo "refreshed the nuget package copies (originals kept as *.upstream)"
 fi
 
