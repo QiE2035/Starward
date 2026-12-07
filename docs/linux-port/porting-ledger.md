@@ -252,4 +252,11 @@
 | `CanvasTextLayout.LineMetrics` + `CanvasLineMetrics` | 控件文本绘制按行取基线 |
 | `CanvasGradientStop`（`Microsoft.Graphics.Canvas.Brushes` 命名空间）| 卡面渐变色标 |
 
-**剩余 380 行的主簇**：`ControlStoryboardAction` → `DependencyObject` 60（生成器解析到 HotDesign 的设计时 `Microsoft.Xaml.Interactivity`，与 Uno 的 `DependencyObject` 不同族）、`double → uint` 20、`CanvasDevice → IDirect3DDevice` 10、`CreateDrawingSession` 单参 8。
+**剩余 370 行的主簇**：`ControlStoryboardAction` → `DependencyObject` 60（生成器解析到 HotDesign 的设计时 `Microsoft.Xaml.Interactivity`，与 Uno 的 `DependencyObject` 不同族）、`double → uint` 20、`CanvasDevice → IDirect3DDevice` 10、`CreateDrawingSession` 单参 8。
+
+**`ControlStoryboardAction` 一族（60 行）的定性**（2026-12-08 03:16，本机实测）：
+
+- Uno 版 `Microsoft.Xaml.Interactivity.dll`（包 `Uno.Microsoft.Xaml.Behaviors.Interactivity.WinUI` 3.0.3）里 `Behavior`、`ControlStoryboardAction` 的基类都是 **`System.Object`**（用 dnfile 读 TypeDef 的 `Extends` 确认），不是 WinUI 里那样继承 `DependencyObject`。
+- 而 Uno 的 XAML 生成器给 `Interactivity:Interaction.Behaviors` 生成的代码写的是 `Actions = { new ControlStoryboardAction { … } }`，`Actions` 的类型是 `DependencyObjectCollection<DependencyObject>` → 永远转不进去。
+- 最小复现（`src/Starward.LinuxApp/_probe.cs`，验完即删）：`var a = new Microsoft.Xaml.Interactivity.ControlStoryboardAction(); Microsoft.UI.Xaml.DependencyObject d = a;` → `CS0029`。
+- 定性：这是**依赖缺口**（Uno 侧的行为库与自己的生成器不自洽），不是上游代码问题。修法方向是给该程序集打 IL 补丁、把 `Behavior`/`TriggerAction` 的基类改成 `Microsoft.UI.Xaml.DependencyObject`（并让 `.ctor` 改调基类构造），登记为 P15；不打这个补丁，这 60 行不会消失。

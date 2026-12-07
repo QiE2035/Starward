@@ -32,6 +32,9 @@
 		<!-- The HYP login page is signed JS shipped as a NuGet content package; the port needs the same
 		     bytes the Windows build serves, not a reimplementation of miHoYo's login form. -->
 		<PackageReference Include="Starward.Assets" Version="0.7.1" />
+		<!-- Upstream uses Behaviors, whose actions are Microsoft.Xaml.Interactivity types; without the
+		     Uno build of that assembly the XAML generator binds them to a foreign DependencyObject. -->
+		<PackageReference Include="Uno.Microsoft.Xaml.Behaviors.Interactivity.WinUI" Version="3.0.3" />
 	</ItemGroup>
 
 	<ItemGroup>
