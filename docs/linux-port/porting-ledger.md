@@ -13,38 +13,38 @@
 
 | 上游文件 | 状态 | 说明 |
 |---|---|---|
-| `src/Starward/Features/PageBase.cs` | 未纳入编译 | |
-| `src/Starward/Features/WindowBase.cs` | 未纳入编译 | |
-| `src/Starward/Features/ContentDialogBase.cs` | 未纳入编译 | |
-| `src/Starward/Features/GameFeatureConfig.cs` | 未纳入编译 | |
+| `src/Starward/Features/PageBase.cs` | 已纳入编译 | |
+| `src/Starward/Features/WindowBase.cs` | 已纳入编译 | |
+| `src/Starward/Features/ContentDialogBase.cs` | 已纳入编译 | |
+| `src/Starward/Features/GameFeatureConfig.cs` | 已纳入编译 | |
 
 ## 2. 功能目录（23）
 
 | 功能目录 | .cs | .xaml | 行数 | 纳入编译 | 例外 |
 |---|---|---|---|---|---|
-| Background | 9 | 5 | 3063 | 未纳入编译 | — |
-| CloudGame | 2 | 1 | 313 | 未纳入编译 | — |
-| Codec | 8 | 0 | 2207 | 未纳入编译 | — |
-| Database | 3 | 0 | 1454 | 未纳入编译 | — |
-| Gacha | 32 | 8 | 8866 | 未纳入编译 | — |
-| GameAccount | 4 | 1 | 625 | 未纳入编译 | — |
-| GameInstall | 8 | 4 | 2472 | 未纳入编译 | — |
-| GameLauncher | 15 | 8 | 5793 | 未纳入编译 | — |
-| GamepadControl | 2 | 1 | 1430 | 未纳入编译 | — |
-| GameRecord | 31 | 16 | 15675 | 未纳入编译 | — |
-| GameSelector | 15 | 7 | 4770 | 未纳入编译 | — |
-| GameSetting | 5 | 2 | 1650 | 未纳入编译 | — |
-| Overlay | 3 | 1 | 359 | 未纳入编译 | — |
-| Passport | 5 | 1 | 1600 | 未纳入编译 | — |
-| PlayTime | 12 | 2 | 2484 | 未纳入编译 | — |
-| RPC | 3 | 0 | 305 | 未纳入编译 | — |
-| Screenshot | 16 | 7 | 8439 | 未纳入编译 | — |
-| SelfQuery | 3 | 1 | 1492 | 未纳入编译 | — |
-| Setting | 14 | 11 | 4019 | 未纳入编译 | — |
-| Update | 8 | 1 | 2376 | 未纳入编译 | — |
-| UrlProtocol | 2 | 1 | 213 | 未纳入编译 | — |
-| ViewHost | 12 | 6 | 2172 | 未纳入编译 | — |
-| Widget | 20 | 1 | 5381 | 未纳入编译 | — |
+| Background | 9 | 5 | 3063 | 已纳入编译 | — |
+| CloudGame | 2 | 1 | 313 | 已纳入编译 | — |
+| Codec | 8 | 0 | 2207 | 已纳入编译 | — |
+| Database | 3 | 0 | 1454 | 已纳入编译 | — |
+| Gacha | 32 | 8 | 8866 | 已纳入编译 | — |
+| GameAccount | 4 | 1 | 625 | 已纳入编译 | — |
+| GameInstall | 8 | 4 | 2472 | 已纳入编译 | — |
+| GameLauncher | 15 | 8 | 5793 | 已纳入编译 | — |
+| GamepadControl | 2 | 1 | 1430 | 已纳入编译 | — |
+| GameRecord | 31 | 16 | 15675 | 已纳入编译 | — |
+| GameSelector | 15 | 7 | 4770 | 已纳入编译 | — |
+| GameSetting | 5 | 2 | 1650 | 已纳入编译 | — |
+| Overlay | 3 | 1 | 359 | 已纳入编译 | — |
+| Passport | 5 | 1 | 1600 | 已纳入编译 | — |
+| PlayTime | 12 | 2 | 2484 | 已纳入编译 | — |
+| RPC | 3 | 0 | 305 | 已纳入编译 | — |
+| Screenshot | 16 | 7 | 8439 | 已纳入编译 | — |
+| SelfQuery | 3 | 1 | 1492 | 已纳入编译 | — |
+| Setting | 14 | 11 | 4019 | 已纳入编译 | — |
+| Update | 8 | 1 | 2376 | 已纳入编译 | — |
+| UrlProtocol | 2 | 1 | 213 | 已纳入编译 | — |
+| ViewHost | 12 | 6 | 2172 | 已纳入编译 | — |
+| Widget | 20 | 1 | 5381 | 已纳入编译 | — |
 
 ## 2.1 每个目录的 Windows 依赖与 Linux 方案
 
@@ -299,3 +299,18 @@
 - 依赖缺口补丁（fork `~/projects/github/uno`）：`GraphicsCaptureItem` 补 `As<T>()` 两种形态与 `TryCreateFromWindowId(Windows.UI.WindowId)` 重载（全部 `[Uno.NotImplemented]` 桩），`Windows.Graphics.DisplayId` 补 `(ulong)` 构造。**这些是编译面形状，运行期截图仍走 portal（P6）**。
 - `WinRT.MarshalInspectable<T>` 垫片：`FromManaged` 在 Linux 抛 `NotSupportedException`（没有 widget host 可交付 inspectable），不返回伪造句柄。
 - 教训：`GlobalUsings` 里 `<Using Include="ComputeSharp" />` 是上游 Windows 构建由包 props 提供的，shim 必须同样注入；`float3` 之类在 `ImageSaver` 里无 `using` 也能编译就是这个原因。
+
+**第 17 轮（2026-12-08 04:31，本机实测：`EnableUpstreamSpike=true` 编译 **0 错误**）**
+
+上游应用层全部纳入编译：274 个 `.cs` + 88 个 `.xaml`（23 个功能目录 + 4 个基类），此前 846 行错误已清零。本表的「纳入编译」列由此整体翻面。
+
+这一档只证明**编译通过**，不证明能运行：以下三类在运行期仍需平台实现，均已在 `patches.md` / `status.md` 登记——
+
+- 截图与 HDR 亮度采样（`ScreenCaptureService`、`GenshinHDRLuminanceSettingDialog`）编译走了 `IDirect3DSurface` 形状，运行期由 `org.freedesktop.portal.Screenshot` 承担（P6）。
+- 托盘窗口（`Features/ViewHost/SystemTrayWindow.xaml.cs`）要 `System.Drawing.Icon` + Vanara 的 `LoadIcon`，Linux 侧由 `src/Starward.Linux/Tray/StatusNotifierItemHost.cs` 承担。
+- 小组件宿主（`Features/Widget/**`）实现的是 `Microsoft.Windows.Widgets.Providers` 接口，Linux 没有宿主进程，`WidgetManager.GetWidgetInfos()` 恒空。
+
+本轮同时暴露并修掉两个依赖侧缺陷（都已进 fork）：
+
+- **P18**：x:Bind 解析器不接受负数字面量（`ElementWeaknessVisibility(x, -1)`），报 `Invalid identifier character -`。修 `XBindExpressionParser.CoreParser.cs` 的 `ParseXBindArgument`。
+- **生成器投放**：`Uno.UI.SourceGenerators.dll` 以 analyzer 形式随 `uno.winui` 包发布，不在 `Uno.UI.dll` 里；`tools/build-uno-fork.sh --package` 现在一并构建并投放它（原件留 `.upstream`），否则改了生成器源码也不生效。
