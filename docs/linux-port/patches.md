@@ -70,5 +70,6 @@ Uno 的补丁不是靠文档描述、而是靠一份可构建的源码树支撑�
 | 唯一提交 | `starward(linux): WebResourceRequested for the X11 host, plus the portable environment half` |
 | 构建 + 投放 | `tools/build-uno-fork.sh`（加 `--package` 同时刷新 `~/.nuget/packages/uno.winui{,.webview.x11}/7.0.65/…`，原件留 `.upstream`） |
 | 补丁原文 | `docs/linux-port/uno-patches/webview-resource-requested.patch`（`git diff` 全量）与 `uno-patches/files/`（新增文件副本） |
+| 真机日志 | `docs/linux-port/logs/webres-2026-12-07.log`（拦截链路）、`logs/install-2026-12-07.log`（安装阶段） |
 
 早期在 `/tmp/uno-fork` 里直接改源码是错的：`/tmp` 在重启后不保证存在，补丁会连同构建产物一起消失。现在源码树在项目目录下、改动已提交在 `starward-linux` 分支上；`docs/linux-port/uno-patches/` 里的 diff 仍保留，用于在没有 fork 的机器上复现。跟随上游的做法见上文「跟随上游的方式」。
