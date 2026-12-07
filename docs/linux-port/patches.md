@@ -34,6 +34,8 @@
 | P13 | `Microsoft.Graphics.Canvas.Effects.Matrix5x4` 在发布包里是 `internal`，上游 3 处使用点无法编译 | Uno 打包产物（IL 可见性，非源码） | 已接入 | `tools/ilpatch` + `tools/patch-uno-matrix5x4.sh`：把类型与成员改 `public`，原件留 `.upstream`；重建环境后重跑一次即可 || P8 | Uno（Launcher） | `LaunchFolderAsync`（两个重载）在生成代码里无条件 throw（`src/Uno.WinRT/Generated/3.0.0.0/Windows.System/Launcher.cs:104-113`），只有 `LaunchUriAsync` 有 Skia 实现 | 不阻塞：`LaunchUriAsync(new Uri(path))` 走 `file://`，xdg-open 交默认文件管理器，行为等价 | 待裁决 |
 | P7 | Tmds.DBus | **不是垫片，账记错了**。`src/Starward.Linux/Starward.Linux.csproj:20` 引用的是 `Tmds.DBus.Protocol 0.95.2` —— 同项目当前 API（nuspec："Modern, low-level, high-performance D-Bus library for .NET that is NativeAOT compatible"），它本来就要求实现 `IPathMethodHandler` 自己写编解码；`Tmds.DBus 0.21.2` 是旧的 codegen 包（`RegisterObjectAsync` + 生成的导出对象），也是当初 `Properties.GetAll` 报 `UnknownMethod` 的那条路 | 无需 fork；`status-notifier` 那份手写实现就是该库的正常用法 | **结案（非垫片）**，`m0-desktop.md` 的旧表述一并更正 |
 
+| P18 | Uno.UI.SourceGenerators 7.0.65 | x:Bind 实参里的负数被当成标识符解析：`{x:Bind local:ShiyuDefensePage.ElementWeaknessVisibility(IceWeakness, -1)}` 报 `UXAML0001: Invalid identifier character -`（`XBindExpressionParser.CoreParser.cs` 的 `ParseXBindArgument` 只认 `char.IsDigit(Current)`） | `src/SourceGenerators/Uno.UI.SourceGenerators/XamlGenerator/Utils/XBindExpressionParser.CoreParser.cs`（允许前导 `-`） | 已接入（fork `37281869`，补丁 `uno-patches/xbind-negative-literal.patch`；生成器以 analyzer 形式投放，见下节） |
+
 ## 勘误（曾被我当缺口、核实后不是）
 
 | 依赖 | 曾记的结论 | 核实结果 |

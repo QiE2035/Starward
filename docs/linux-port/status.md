@@ -41,24 +41,22 @@
 | B4 | 上游应用层未纳入编译 | 所有功能目前由手写页面支撑，按路线 A 口径**都不算移植完成** | 本轮纠偏后的第一条主线 |
 | B5 | `hyg_cn`（官服星布谷地）从未在 dwproton 下拉起过 | 四款验收底线之一，未验证即无法结案 | 本机有 `~/Games/hyg_cn` 1.0.0（官方形状 `config.ini`），上游 `GameId.hyg_cn = ERYDdvf0w8`、数据库表映射齐全，只差真机跑一次 |
 
-## 3.1 2026-12-08 实测：全量纳入编译的缺口
+## 3.1 2026-12-08 实测：全量纳入编译已通过
 
-`UpstreamSpike.props` 把上游 274 个 `.cs` + 88 个 `.xaml` 链进 Uno head 编译，当前 **38 行错误**（起点 846/423；六轮后剩 3 个 HDR 效果文件，且只缺 `CanvasEffect`/`CanvasEffectGraph`/`PixelShaderEffect<T>` 这一族）。剩余全部是 Win2D 效果框架，明细与分类见 `porting-ledger.md` §2.2。最大两块是 Win2D（约 220 行）与上游 XAML 用的 CommunityToolkit/Interactivity 控件（约 110 行）。
+`-p:EnableUpstreamSpike=true`（`src/Starward.LinuxApp/UpstreamSpike.props` 把上游 274 个 `.cs` + 88 个 `.xaml` 链进 Uno head）现在是 **0 错误**。起点是 846 行 / 423 条去重，十七轮下来逐类消掉：Win2D 绘制面（`src/Starward.LinuxApp/Drawing/`，SkiaSharp 实现）、`Starward.Codec`（重写为 Linux 原生绑定）、ComputeSharp/HLSL 向量语义、XAML 侧的 CommunityToolkit 行为与模板控件、以及四处依赖缺陷（P11 `{x:Null}`、P12 字面量转义、P13 `Matrix5x4` 可见性、P18 负数字面量）。
 
-由此调整 M2 顺序：**先补 SkiaSharp 绘制层与 `Starward.Codec`，再全量纳入编译**。原计划的「单功能打样」在实测里不成立——`AppConfig.ServiceProvider.cs` 是组合根，注册全部 23 个功能，单独接一个页面会连带 39 个「命名空间不存在」错误。
+**这只证明编译通过**，不证明能运行：截图/HDR 采样、托盘、小组件宿主三类在运行期由 Linux 侧实现承担，见 `porting-ledger.md` 第 17 轮小节。下一步是把页面真正跑起来（`spike-run`）。
 
-## 3.2 2026-12-08：`Starward.Codec` 是 Next 大件（60 行错误）
+## 3.2 `Starward.Codec` 已重写为 Linux 版
 
-`Starward.Codec` 是 NuGet 包 `0.5.2`，**只有 `net10.0-windows7.0` 一个 TFM**，内容是 libavif / libjxl / libultrahdr / lcms2 / libvpx 的 P/Invoke 包装。上游 6 个 `Features/Codec/*.cs` 全靠它，缺它就有 60 行「命名空间 `Starward.Codec` 不存在」。
-
-本机已装 `libavif 1.4.2`、`libjxl 0.13`、`lcms2 2.20`，**没有 `libultrahdr`**。因此可行路线是：取上游 `large-resource` 分支的 Codec 源码（nuspec 里写了 `github.com/Scighost/Starward/tree/large-resource`），用同一套源码对 Linux 的 `.so` 编译；UltraHDR 缺库部分做能力探测降级。这需要一次源码获取，属待办而不是已决。
+NuGet 的 `Starward.Codec 0.5.2` 只有 `net10.0-windows7.0`（libavif/libjxl/libultrahdr/lcms2/libvpx 的 P/Invoke 包装），Windows 的 DLL 名字在 Linux 上不存在。做法是取源码重建为 `src/Starward.Linux.Codec/`：同一批反编译源码、soname 改成 `${ORIGIN}` 相对查找，并排除 Media Foundation 解码器；真机 `avifVersion()` 返回 `1.4.2`。本机 `libultrahdr` 缺库，UltraHDR 走能力探测降级。
 
 ## 4. 下一步（按顺序）
 
-1. **上游应用层进 Uno head**：先挑一个单页面、无 Win2D、依赖少的功能（建议 `GameSetting`），把它连同 `PageBase` 一起纳入编译并真机跑通，测出 Uno 吃上游 XAML 的真实坑位。
-2. 按坑位结论决定规模化接入方式（逐目录推进 / 需要先补的 Uno 补丁清单）。
-3. 每纳入一个上游文件，同步更新 `porting-ledger.md`；手写页面逐个退役。
-4. 登录类维持冻结；非登录部分继续（Codec、抽卡、安装、设置、托盘、手柄均已可用）。
+1. **把上游页面真机跑起来**（`spike-run`）：先 `GameSettingPage`——它只依赖注册表读写与 `GameInstall` 查询，是 23 个目录里依赖面最小的；跑通后把该行从「已纳入编译」推到「能运行」。
+2. 页面宿主逐步换成上游 `MainView` / `MainWindow`，退役 `src/Starward.LinuxApp/Pages/*` 的临时壳。
+3. 每推进一个目录，同步更新 `porting-ledger.md` 的状态列；运行期缺什么按 `patches.md` 口径补依赖或登记平台缺失。
+4. 登录类维持冻结；非登录部分继续。
 
 ## 5. 现行实测事实索引
 
