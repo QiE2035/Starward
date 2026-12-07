@@ -214,16 +214,13 @@ public sealed partial class LauncherPage : PageBase
             return;
         }
 
-        try
+        if (await Windows.System.Launcher.LaunchUriAsync(new Uri(url)))
         {
-            using var connection = new DBusConnection(DBusAddress.Session);
-            await connection.ConnectAsync();
-            await OpenUriPortal.OpenAsync(connection, url);
             Logger.Info($"opened the cloud game page {url}");
         }
-        catch (Exception ex) when (ex is InvalidOperationException or TimeoutException or OperationCanceledException or System.IO.IOException)
+        else
         {
-            Logger.Warn($"cloud game page did not open: {ex.Message}");
+            Logger.Warn($"cloud game page did not open: no handler for {url}");
         }
     }
 

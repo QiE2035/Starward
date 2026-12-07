@@ -12,7 +12,6 @@ using Starward.Linux.Gamepad;
 using Starward.Linux.Interop;
 using Starward.Linux.Settings;
 using Starward.Linux.Update;
-using Tmds.DBus.Protocol;
 
 namespace Starward.LinuxApp.Pages;
 
@@ -70,14 +69,15 @@ public sealed partial class SettingsPage : Page
     private static async void OpenDirectory(string path)
     {
         Directory.CreateDirectory(path);
-        // The portal hands the path to the file manager; a missing handler only loses the shortcut.
+        // A file:// URI goes through the desktop's default handler, same as LaunchFolderAsync on Windows.
         try
         {
-            using var connection = new DBusConnection(DBusAddress.Session);
-            await connection.ConnectAsync();
-            await OpenUriPortal.OpenAsync(connection, new Uri(path).AbsoluteUri);
+            if (!await Windows.System.Launcher.LaunchUriAsync(new Uri(path)))
+            {
+                Logger.Warn($"no handler opened {path}");
+            }
         }
-        catch (Exception ex) when (ex is InvalidOperationException or TimeoutException or OperationCanceledException or IOException)
+        catch (Exception ex) when (ex is InvalidOperationException or IOException)
         {
             Logger.Warn($"could not open {path}: {ex.Message}");
         }
@@ -333,17 +333,10 @@ public sealed partial class SettingsPage : Page
         OpenPackageButton.IsEnabled = false;
         try
         {
-            using var connection = new DBusConnection(DBusAddress.Session);
-            await connection.ConnectAsync();
-            uint response = await OpenUriPortal.OpenAsync(connection, url);
-            if (response != OpenUriPortal.ResponseSuccess)
+            if (!await Windows.System.Launcher.LaunchUriAsync(new Uri(url)))
             {
                 UpdateText.Text = $"没能在浏览器里打开，手动访问：{url}";
             }
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or TimeoutException or OperationCanceledException or System.IO.IOException)
-        {
-            UpdateText.Text = $"portal 打不开浏览器（{ex.Message}），手动访问：{url}";
         }
         finally
         {

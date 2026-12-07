@@ -166,6 +166,13 @@ Tray/TrayService.cs
 
 ## 9. 变更日志
 
+### 2026-12-07（Launcher 改回依赖 + 依赖补丁台账）
+
+- 新增 `docs/linux-port/patches.md`：依赖补丁台账，登记 P1–P8（Uno WebView 三处、DMABUF、AppLifecycle、Capture、Tmds、Launcher）与四条勘误。
+- 删除 `src/Starward.Linux/Interop/OpenUriPortal.cs`；`SettingsPage.xaml.cs`（打开包页、打开数据目录）与 `LauncherPage.xaml.cs`（云游戏）改用 `Windows.System.Launcher.LaunchUriAsync`。理由：Uno 的 Skia 实现（`Launcher.skia.cs:23-31` + `LinuxLauncherExtension.skia.cs`）已覆盖，portal 属应用层绕路。
+- 真机：`STARWARD_PROBE=cloud STARWARD_PROBE_CLOUD=1` → `INF opened the cloud game page https://ys.mihoyo.com/cloud/#/download`，msedge 进程 22 个；全量 403 测试绿。
+
+
 ### 2026-12-07 · 抽卡趋势折线图（功能 5 收尾项之一）
 
 - `src/Starward.Linux/Gacha/GachaTrend.cs`：`GachaTrendSeries(int GachaType, IReadOnlyList<int> Days)`（`Total`/`Peak`）、`GachaTrend(DateOnly FirstDay, int Days, IReadOnlyList<GachaTrendSeries> Series)`、`GachaTrendBuilder.Collect(biz, uid, days = 30, today = null)`；SQL 用 `substr(Time, 1, 10)` 分天（`Time` 是 `yyyy-MM-dd HH:mm:ss` 文本，截断即日期），窗口默认 30 天、上限 366 天。**窗口长度必须存在 `GachaTrend.Days` 上**：没有记录时 `Series` 为空，原实现的 `Days => Series[0].Days.Count` 会塌成 0（测试当场抓到）。
