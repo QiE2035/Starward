@@ -15,6 +15,11 @@
 		<EnableUpstreamSpike Condition="'$(EnableUpstreamSpike)' == ''">false</EnableUpstreamSpike>
 	</PropertyGroup>
 
+	<PropertyGroup Condition="'$(EnableUpstreamSpike)' == 'true'">
+		<!-- Upstream files branch on this to reach the Linux seam instead of the Windows registry/User32 path. -->
+		<DefineConstants>$(DefineConstants);STARWARD_LINUX;UPSTREAM_SPIKE</DefineConstants>
+	</PropertyGroup>
+
 	<ItemGroup Condition="'$(EnableUpstreamSpike)' == 'true'">
 		<!-- The toolkit packages upstream names; same versions, so the XAML types resolve identically. -->
 		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />

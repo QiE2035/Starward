@@ -86,6 +86,11 @@ public static partial class AppConfig
                 CacheFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Starward");
             }
             GameInstallEnv.CacheFolder = CacheFolder;
+#if STARWARD_LINUX
+            // Seam: the registry holds the portable data-folder pointer on Windows; on Linux the
+            // portable config file plays that role (see Starward.Linux.Platform.AppDataLayout).
+            ConfigPath ??= Starward.Linux.Platform.AppDataLayout.ConfigPath;
+#endif
 
             string? userDataFolder = null;
             if (string.IsNullOrWhiteSpace(ConfigPath))
@@ -125,8 +130,12 @@ public static partial class AppConfig
         }
         catch (Exception ex)
         {
+#if STARWARD_LINUX
+            Starward.Linux.Platform.PlatformDialog.Error($"{Lang.AppConfig_AnUnknownIssueOccurredDuringInitialization}\n{ex}");
+#else
             User32.MessageBox(HWND.NULL, $"{Lang.AppConfig_AnUnknownIssueOccurredDuringInitialization}\n{ex.Message}", "Starward", User32.MB_FLAGS.MB_OK);
             ClipboardHelper.SetText(ex.ToString());
+#endif
             Environment.Exit(0);
         }
     }
@@ -155,7 +164,11 @@ public static partial class AppConfig
             Serilog.Log.Error("No permission to folder: {Folder}", folder);
             return;
         }
+#if STARWARD_LINUX
+        Starward.Linux.Platform.PlatformDialog.Error($"{Lang.NoPermissionWindow_NoPermissionToFolderRestartOrClose}\n{folder}");
+#else
         User32.MessageBox(HWND.NULL, $"{Lang.NoPermissionWindow_NoPermissionToFolderRestartOrClose}\n{folder}", "Starward", User32.MB_FLAGS.MB_OK);
+#endif
     }
 
 

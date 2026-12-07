@@ -23,8 +23,15 @@ public static partial class AppConfig
 
     static AppConfig()
     {
+#if STARWARD_LINUX
+        // Seam: the registry pair upstream mixes into the device id has no Linux counterpart, so the
+        // kernel's DMI value and /etc/machine-id stand in.
+        string? systemBiosVersion = Starward.Linux.Platform.MachineIdentity.BiosVersion;
+        string? machineGuid = Starward.Linux.Platform.MachineIdentity.MachineId;
+#else
         string? systemBiosVersion = Registry.GetValue(@"HKEY_LOCAL_MACHINE\HARDWARE\DESCRIPTION\System", "SystemBiosVersion", null) as string;
         string? machineGuid = Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography", "MachineGuid", null) as string;
+#endif
         DeviceId = new(MD5.HashData(Encoding.UTF8.GetBytes($"{systemBiosVersion}{machineGuid}{Environment.MachineName}")));
         SessionId = Guid.CreateVersion7();
     }

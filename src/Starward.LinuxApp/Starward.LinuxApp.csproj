@@ -41,7 +41,10 @@
 		<PackageReference Include="Starward.Assets" Version="0.7.1" />
 		<!-- Upstream uses Behaviors, whose actions are Microsoft.Xaml.Interactivity types; without the
 		     Uno build of that assembly the XAML generator binds them to a foreign DependencyObject. -->
-		<PackageReference Include="Uno.Microsoft.Xaml.Behaviors.Interactivity.WinUI" Version="3.0.3" />
+		<!-- 3.0.3 is built against Uno 6 and still references the removed Uno.UI.Toolkit assembly,
+		      which fails at runtime when the behaviors' global resources initialise. 4.0.1 is the
+		      first release without that reference. -->
+		<PackageReference Include="Uno.Microsoft.Xaml.Behaviors.Interactivity.WinUI" Version="4.0.1" />
 	</ItemGroup>
 
 	<ItemGroup>

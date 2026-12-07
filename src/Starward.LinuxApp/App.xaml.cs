@@ -96,6 +96,13 @@ public partial class App : Application
         MainWindow = new MainWindow();
         MainWindow.Activate();
         _ = StartTrayAsync();
+
+#if UPSTREAM_SPIKE
+        if (Environment.GetEnvironmentVariable("STARWARD_PROBE") == "upstream-page")
+        {
+            _ = ShowUpstreamProbePageAsync();
+        }
+#endif
     }
 
     /// <summary>The rows the panel shows on right-click; ids follow the DBusMenu contract (1-based, 0 is the root).</summary>
@@ -163,4 +170,34 @@ public partial class App : Application
             TrayAvailabilityChanged?.Invoke(null, EventArgs.Empty);
         }
     }
+
+#if UPSTREAM_SPIKE
+    /// <summary>
+    /// Spike only: host one upstream page in a bare window so its constructor, XAML and service
+    /// dependencies are exercised without the port's own shell in the way.
+    /// </summary>
+    private async Task ShowUpstreamProbePageAsync()
+    {
+        try
+        {
+            Starward.Linux.Platform.AppDataLayout.EnsureSeeded();
+            Starward.AppConfig.CheckEnviroment();
+            Logger.Info($"upstream probe: cache={Starward.AppConfig.CacheFolder} data={Starward.AppConfig.UserDataFolder}");
+
+            var frame = new Microsoft.UI.Xaml.Controls.Frame();
+            var window = new Window { Title = "Starward upstream probe", Content = frame };
+            window.Activate();
+
+            var gameId = Starward.Core.HoYoPlay.GameId.FromGameBiz(Starward.Core.GameBiz.hk4e_cn);
+            Logger.Info($"upstream probe: navigating to GameSettingPage with {gameId}");
+            bool ok = frame.Navigate(typeof(Starward.Features.GameSetting.GameSettingPage), gameId);
+            Logger.Info($"upstream probe: navigate returned {ok}, content={frame.Content?.GetType().FullName ?? "null"}");
+        }
+        catch (Exception ex)
+        {
+            Logger.Error(ex, "upstream probe page failed");
+        }
+        await Task.CompletedTask;
+    }
+#endif
 }
