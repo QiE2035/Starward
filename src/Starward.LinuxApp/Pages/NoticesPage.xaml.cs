@@ -5,7 +5,6 @@ using Microsoft.UI.Xaml;
 using Starward.Core;
 using Starward.Core.GameNotice;
 using Starward.Linux.Accounts;
-using Starward.Linux.Web;
 
 namespace Starward.LinuxApp.Pages;
 
@@ -15,10 +14,9 @@ namespace Starward.LinuxApp.Pages;
 /// <remarks>
 /// <para>
 /// There is no announcement API in <c>Starward.Core</c>: upstream opens the SDK page in a WebView and lets the
-/// page fetch its own list, and this page does the same. The difference is the origin — the SDK page builds
-/// absolute URLs from <c>window.location</c> and expects to run on <c>sdk.mihoyo.com</c>. The loopback host
-/// serves the page from 127.0.0.1 and proxies everything else upstream (rewriting the origin in the HTML),
-/// so the page behaves as it does inside the game without a WebResourceRequested hook.
+/// page fetch its own list, and this page does the same, from the page's real origin — the SDK page builds
+/// absolute URLs from <c>window.location</c>, so running it anywhere but on <c>sdk.mihoyo.com</c> would break
+/// its own requests.
 /// </para>
 /// <para>
 /// The account is optional: announcements are public, and the SDK page falls back to a default uid when the
@@ -27,14 +25,11 @@ namespace Starward.LinuxApp.Pages;
 /// </remarks>
 public sealed partial class NoticesPage : PageBase
 {
-    private LocalContentHost? _host;
-
-
     public NoticesPage()
     {
         InitializeComponent();
         Loaded += (_, _) => Load();
-        Unloaded += (_, _) => StopHost();
+
     }
 
 
@@ -75,17 +70,11 @@ public sealed partial class NoticesPage : PageBase
         }
 
         string page = GameNoticeClient.GetGameNoticeUrl(gameBiz, uid, CultureInfo.CurrentUICulture.Name);
-        int scheme = page.IndexOf("://", StringComparison.Ordinal);
-        int slash = page.IndexOf('/', scheme + 3);
-        string upstream = page[..slash];
-        string relative = page[(slash + 1)..];
-
+        var uri = new Uri(page);
         try
         {
-            StopHost();
-            _host = LocalContentHost.StartProxy(upstream);
-            NoticeView.Source = new Uri(_host.BaseAddress, relative);
-            StatusText.Text = $"内容源：{_host.BaseAddress}（{upstream} 反代；公告页由官方 SDK 页面自己拉取）";
+            NoticeView.Source = uri;
+            StatusText.Text = $"内容源：{uri.Host}（公告页由官方 SDK 页面自己拉取）";
         }
         catch (Exception ex)
         {
@@ -94,10 +83,4 @@ public sealed partial class NoticesPage : PageBase
         }
     }
 
-
-    private void StopHost()
-    {
-        _host?.Dispose();
-        _host = null;
-    }
 }

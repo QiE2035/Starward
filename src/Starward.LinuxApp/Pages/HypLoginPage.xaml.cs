@@ -1,38 +1,44 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Text;
+using System.Threading.Tasks;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
+using Microsoft.Web.WebView2.Core;
 using Starward.Linux.Passport;
-using Starward.Linux.Web;
 
 namespace Starward.LinuxApp.Pages;
 
 /// <summary>
-/// The HYP login page, moved off Windows' virtual-host interception.
+/// The HYP login page, loaded from its real origin and answered from disk on the way in.
 /// </summary>
 /// <remarks>
-/// Windows loads <c>https://hyp-api.mihoyo.com/index.html</c> and answers that host from disk inside
-/// <c>WebResourceRequested</c>. Here the same bundle is served by <see cref="LocalContentHost"/> and
-/// loaded over loopback, which keeps the page's own origin working for its relative asset URLs. What
-/// cannot survive the move is the origin itself: the page talks to <c>hyp-api.mihoyo.com</c> from
-/// <c>127.0.0.1</c>, so anything cross-origin depends on miHoYo's CORS policy rather than on us.
-/// The login result comes back as a navigation to <c>starward-hyp-login</c>, which is observed here
-/// instead of being intercepted.
+/// This mirrors the Windows window: it navigates to
+/// <c>https://hyp-api.mihoyo.com/index.html</c> and answers requests for that host out of
+/// <c>Assets/Web/hyp_cn</c> inside <c>WebResourceRequested</c>. Everything the page asks that has no
+/// local file — the login API itself — is left alone and goes to the network, so the page keeps its
+/// own origin and its relative asset URLs resolve without rewriting.
+/// The login result comes back as a navigation to <c>starward-hyp-login</c>, which is observed here.
 /// </remarks>
 public sealed partial class HypLoginPage : Page
 {
     private const string CallbackScheme = "starward-hyp-login";
 
-    private LocalContentHost? _host;
+    private const string ChinaHost = "https://hyp-api.mihoyo.com";
+
+    private const string GlobalHost = "https://sg-hyp-api.hoyoverse.com";
+
+    private const string Host = ChinaHost;
+
+    private const string BundleFolder = "hyp_cn";
 
     private string? _callback;
 
     public HypLoginPage()
     {
         InitializeComponent();
-        Unloaded += (_, _) => StopHost();
     }
 
     /// <summary>Whatever the page handed back through the callback URL, for probes to read.</summary>
@@ -42,20 +48,74 @@ public sealed partial class HypLoginPage : Page
     {
         base.OnNavigatedTo(e);
 
-        var root = System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "Web", "hyp_cn");
+        LoginView.NavigationStarting += (sender, args) => OnNavigationStarting(args.Uri);
+        _ = LoadLoginPageAsync();
+    }
+
+    private async Task LoadLoginPageAsync()
+    {
         try
         {
-            _host = LocalContentHost.Start(root, upstream: "https://hyp-api.mihoyo.com");
-            LoginView.NavigationStarting += (sender, args) => OnNavigationStarting(args.Uri);
-            LoginView.Source = new Uri(_host.BaseAddress + "index.html" + BuildQuery());
-            StatusText.Text = $"内容源：{_host.BaseAddress}（Assets/Web/hyp_cn，回环供给；其它路径反代到 hyp-api.mihoyo.com）";
+            await LoginView.EnsureCoreWebView2Async();
+            CoreWebView2 core = LoginView.CoreWebView2;
+            core.WebResourceRequested += OnWebResourceRequested;
+            core.AddWebResourceRequestedFilter($"{Host}/*", CoreWebView2WebResourceContext.All);
+
+            string url = $"{Host}/index.html{BuildQuery()}";
+            core.Navigate(url);
+            StatusText.Text = $"内容源：{Host}（{BundleFolder} 由本地供给，其余请求直达网络）";
         }
-        catch (Exception ex) when (ex is System.IO.IOException or System.IO.DirectoryNotFoundException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or DirectoryNotFoundException or UnauthorizedAccessException or InvalidOperationException)
         {
             LoginView.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
             ErrorText.Visibility = Microsoft.UI.Xaml.Visibility.Visible;
-            ErrorText.Text = $"起不来本地登录页：{ex.Message}";
+            ErrorText.Text = $"起不来登录页：{ex.Message}";
         }
+    }
+
+    /// <summary>
+    /// Answers a request for the login host from the bundled folder when a matching file exists, and
+    /// leaves every other request untouched so that it reaches the service.
+    /// </summary>
+    private void OnWebResourceRequested(CoreWebView2 sender, CoreWebView2WebResourceRequestedEventArgs args)
+    {
+        string requestUri = args.Request.Uri;
+        if (!requestUri.StartsWith(Host, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        string path = new Uri(requestUri).LocalPath;
+        if (path.EndsWith('/'))
+        {
+            path += "index.html";
+        }
+
+        string local = Path.GetFullPath(
+            Path.Combine(AppContext.BaseDirectory, "Assets", "Web", BundleFolder, path.TrimStart('/')));
+        string bundleRoot = Path.GetFullPath(
+            Path.Combine(AppContext.BaseDirectory, "Assets", "Web", BundleFolder));
+        if (!local.StartsWith(bundleRoot, StringComparison.Ordinal) || !File.Exists(local))
+        {
+            // The login API lives on the same host; only the page's own files are ours to answer.
+            return;
+        }
+
+        string mime = Path.GetExtension(local) switch
+        {
+            ".html" => "text/html; charset=utf-8",
+            ".css" => "text/css; charset=utf-8",
+            ".js" => "application/javascript; charset=utf-8",
+            ".json" => "application/json; charset=utf-8",
+            ".svg" => "image/svg+xml",
+            ".png" => "image/png",
+            ".woff2" => "font/woff2",
+            _ => "application/octet-stream",
+        };
+
+        Stream stream = File.OpenRead(local);
+        args.Response = sender.Environment.CreateWebResourceResponse(
+            stream.AsRandomAccessStream(), 200, "OK", $"Content-Type: {mime}");
     }
 
     private void OnNavigationStarting(string? uri)
@@ -128,18 +188,10 @@ public sealed partial class HypLoginPage : Page
         };
 
         var sb = new StringBuilder("?");
-        foreach (var item in query)
+        foreach (KeyValuePair<string, string> item in query)
         {
             sb.Append(item.Key).Append('=').Append(Uri.EscapeDataString(item.Value)).Append('&');
         }
         return sb.ToString();
-    }
-
-    private void StopHost()
-    {
-        // The handler is a throwaway lambda, so there is nothing to detach; the page owns the view
-        // and both die together.
-        _host?.Dispose();
-        _host = null;
     }
 }

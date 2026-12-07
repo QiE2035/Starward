@@ -8,7 +8,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <TextBlock FontSize="20" Text="HYP 登录（本地内容 + 回环回调）" />
+        <TextBlock FontSize="20" Text="HYP 登录" />
         <TextBlock Grid.Row="1" x:Name="StatusText" Opacity="0.7" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
         <Grid Grid.Row="2">
             <WebView2 x:Name="LoginView" Source="about:blank" />
