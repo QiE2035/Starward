@@ -76,19 +76,32 @@ public sealed partial class WebViewProbePage : Page
             {
                 var requestUri = e.Request.Uri;
                 Log.Info($"webres requested: {requestUri} [{e.ResourceContext}] ends-with={requestUri.EndsWith("/s.js", StringComparison.Ordinal)}");
-                if (e.Request.Uri.EndsWith("/s.js", StringComparison.Ordinal))
+                if (requestUri.EndsWith("/s.js", StringComparison.Ordinal))
                 {
-                    // Answering a real subresource proves the factory works: the page only shows this
-                    // marker when our synthetic script replaced the one served by the site.
-                    var script = "document.title='webres-ok';"
-                        + "document.body.insertAdjacentHTML('afterbegin',"
-                        + "'<p id=\"sw-marker\">WebResourceRequested 合成响应已生效</p>');";
-                    var bytes = System.Text.Encoding.UTF8.GetBytes(script);
-                    var stream = System.IO.WindowsRuntimeStreamExtensions.AsRandomAccessStream(new System.IO.MemoryStream(bytes));
-                    e.Response = core.Environment.CreateWebResourceResponse(
-                        stream, 200, "OK",
-                        "Content-Type: application/javascript\r\nX-Starward: intercepted");
-                    Log.Info($"webres answered {e.Request.Uri}: response={e.Response?.StatusCode} content={e.Response?.Content?.Size}");
+                    try
+                    {
+                        Log.Info("webres branch entered");
+                        var script = "document.title='webres-ok';"
+                            + "document.body.insertAdjacentHTML('afterbegin',"
+                            + "'<p id=\"sw-marker\">WebResourceRequested 合成响应已生效</p>');";
+                        var bytes = System.Text.Encoding.UTF8.GetBytes(script);
+                        var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+                        var dataWriter = new Windows.Storage.Streams.DataWriter(stream);
+                        dataWriter.WriteBytes(bytes);
+                        var stored = dataWriter.StoreAsync().AsTask().GetAwaiter().GetResult();
+                        stream.Seek(0);
+                        Log.Info($"webres stream ready bytes={bytes.Length} stored={stored} size={stream.Size}");
+                        var response = core.Environment.CreateWebResourceResponse(
+                            stream, 200, "OK",
+                            "Content-Type: application/javascript\r\nX-Starward: intercepted");
+                        Log.Info($"webres response created: {response is null}");
+                        e.Response = response;
+                        Log.Info($"webres assigned, readback={e.Response?.StatusCode} size={e.Response?.Content?.Size}");
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warn($"webres branch threw: {ex.GetType().Name}: {ex.Message}");
+                    }
                 }
             };
             core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);

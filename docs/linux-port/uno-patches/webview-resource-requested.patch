@@ -1,5 +1,5 @@
 diff --git a/src/AddIns/Uno.UI.WebView.X11/X11NativeWebView.cs b/src/AddIns/Uno.UI.WebView.X11/X11NativeWebView.cs
-index 5a3517f7..9de6a04f 100644
+index 5a3517f7..2748eaa2 100644
 --- a/src/AddIns/Uno.UI.WebView.X11/X11NativeWebView.cs
 +++ b/src/AddIns/Uno.UI.WebView.X11/X11NativeWebView.cs
 @@ -40,7 +40,7 @@ public class X11NativeWebViewProvider(CoreWebView2 coreWebView2) : INativeWebVie
@@ -7,7 +7,7 @@ index 5a3517f7..9de6a04f 100644
  }
  
 -public class X11NativeWebView : INativeWebView
-+public partial class X11NativeWebView : INativeWebView
++public partial class X11NativeWebView : INativeWebView, ISupportsWebViewEnvironmentInfo
  {
  	[ThreadStatic] private static bool _isGtkThread;
  	private static readonly Exception? _initException;
@@ -26,6 +26,19 @@ index 5a3517f7..9de6a04f 100644
  		{
  			var relativePath = uri.PathAndQuery;
  			var baseUrl = Package.Current.InstalledPath;
+diff --git a/src/Uno.UI.Runtime.Win32/UI/Xaml/Controls/WebView/Win32NativeAotWebView.Profile.cs b/src/Uno.UI.Runtime.Win32/UI/Xaml/Controls/WebView/Win32NativeAotWebView.Profile.cs
+index b5a24283..e134d859 100644
+--- a/src/Uno.UI.Runtime.Win32/UI/Xaml/Controls/WebView/Win32NativeAotWebView.Profile.cs
++++ b/src/Uno.UI.Runtime.Win32/UI/Xaml/Controls/WebView/Win32NativeAotWebView.Profile.cs
+@@ -15,7 +15,7 @@ namespace Uno.UI.Runtime.Win32;
+ /// Every member here is affine to the thread owning the WebView2 HWND, like the rest of this class. Calling
+ /// them from another thread yields RPC_E_WRONG_THREAD.
+ /// </remarks>
+-internal sealed partial class Win32NativeAotWebView : ISupportsBrowsingDataClearing, ISupportsWebViewProfile, ISupportsWebViewEnvironmentInfo
++internal sealed partial class Win32NativeAotWebView : ISupportsBrowsingDataClearing, ISupportsWebViewProfile, ISupportsWebViewEnvironmentInfo, ISupportsWebViewProcessInfo
+ {
+ 	private WebView2.ICoreWebView2Profile2? _profile;
+ 	private WebView2.ICoreWebView2Environment11? _environment;
 diff --git a/src/Uno.UI/Generated/3.0.0.0/Microsoft.Web.WebView2.Core/CoreWebView2Environment.cs b/src/Uno.UI/Generated/3.0.0.0/Microsoft.Web.WebView2.Core/CoreWebView2Environment.cs
 index 4ee477c1..fae3ffdb 100644
 --- a/src/Uno.UI/Generated/3.0.0.0/Microsoft.Web.WebView2.Core/CoreWebView2Environment.cs
@@ -44,3 +57,76 @@ index 4ee477c1..fae3ffdb 100644
  	}
  #endif
  	// Forced skipping of method Microsoft.Web.WebView2.Core.CoreWebView2Environment.NewBrowserVersionAvailable.add
+diff --git a/src/Uno.UI/UI/Xaml/Controls/WebView/Core/CoreWebView2.Properties.cs b/src/Uno.UI/UI/Xaml/Controls/WebView/Core/CoreWebView2.Properties.cs
+index f8944a7a..872d1063 100644
+--- a/src/Uno.UI/UI/Xaml/Controls/WebView/Core/CoreWebView2.Properties.cs
++++ b/src/Uno.UI/UI/Xaml/Controls/WebView/Core/CoreWebView2.Properties.cs
+@@ -21,7 +21,7 @@ public partial class CoreWebView2
+ 	/// Gets the process ID of the browser process that hosts the WebView.
+ 	/// </summary>
+ 	public uint BrowserProcessId
+-		=> RequireCapability<ISupportsWebViewEnvironmentInfo>(CoreWebView2TypeName, nameof(BrowserProcessId)).BrowserProcessId;
++		=> RequireCapability<ISupportsWebViewProcessInfo>(CoreWebView2TypeName, nameof(BrowserProcessId)).BrowserProcessId;
+ 
+ 	/// <summary>
+ 	/// Gets the CoreWebView2Environment this CoreWebView2 was created from.
+diff --git a/src/Uno.UI/UI/Xaml/Controls/WebView/Core/CoreWebView2Environment.cs b/src/Uno.UI/UI/Xaml/Controls/WebView/Core/CoreWebView2Environment.cs
+index 23892df9..48910f26 100644
+--- a/src/Uno.UI/UI/Xaml/Controls/WebView/Core/CoreWebView2Environment.cs
++++ b/src/Uno.UI/UI/Xaml/Controls/WebView/Core/CoreWebView2Environment.cs
+@@ -38,12 +38,12 @@ public partial class CoreWebView2Environment
+ 	/// <summary>
+ 	/// Gets the folder crash dumps are written to. The folder is created lazily and may not exist yet.
+ 	/// </summary>
+-	public string FailureReportFolderPath => Native(nameof(FailureReportFolderPath)).FailureReportFolderPath;
++	public string FailureReportFolderPath => NativeProcessInfo(nameof(FailureReportFolderPath)).FailureReportFolderPath;
+ 
+ 	/// <summary>
+ 	/// Gets a snapshot of the processes backing this environment.
+ 	/// </summary>
+-	public IReadOnlyList<CoreWebView2ProcessInfo> GetProcessInfos() => Native("GetProcessInfos()").GetProcessInfos();
++	public IReadOnlyList<CoreWebView2ProcessInfo> GetProcessInfos() => NativeProcessInfo("GetProcessInfos()").GetProcessInfos();
+ 
+ 	/// <summary>
+ 	/// Gets the version of the installed browser, or of the browser in the default location.
+@@ -88,6 +88,9 @@ public partial class CoreWebView2Environment
+ 	private ISupportsWebViewEnvironmentInfo Native(string memberName)
+ 		=> _owner.RequireCapability<ISupportsWebViewEnvironmentInfo>(TypeName, memberName);
+ 
++	private ISupportsWebViewProcessInfo NativeProcessInfo(string memberName)
++		=> _owner.RequireCapability<ISupportsWebViewProcessInfo>(TypeName, memberName);
++
+ 	private static ICoreWebView2EnvironmentStaticsExtension Statics(string memberName)
+ 		=> ApiExtensibility.CreateInstance<ICoreWebView2EnvironmentStaticsExtension>(typeof(CoreWebView2Environment), out var extension)
+ 			? extension
+diff --git a/src/Uno.UI/UI/Xaml/Controls/WebView/Native/ISupportsWebViewEnvironmentInfo.cs b/src/Uno.UI/UI/Xaml/Controls/WebView/Native/ISupportsWebViewEnvironmentInfo.cs
+index 99c44bb0..e0f7a976 100644
+--- a/src/Uno.UI/UI/Xaml/Controls/WebView/Native/ISupportsWebViewEnvironmentInfo.cs
++++ b/src/Uno.UI/UI/Xaml/Controls/WebView/Native/ISupportsWebViewEnvironmentInfo.cs
+@@ -6,16 +6,23 @@ using Microsoft.Web.WebView2.Core;
+ namespace Uno.UI.Xaml.Controls;
+ 
+ /// <remarks>
+-/// Bundles two portable members (<see cref="BrowserVersionString"/>, <see cref="UserDataFolder"/>) with three
+-/// that only a multi-process Chromium host can answer. Kept as one interface while Win32 is the sole
+-/// implementer; split it the moment a WebKit-based host wants the portable half.
++/// The portable half of the environment surface: every host can name the browser engine it drives and the
++/// folder it stores browsing data in. The multi-process members live in <see cref="ISupportsWebViewProcessInfo"/>
++/// because a WebKit-based host has a single web process it cannot enumerate the way Chromium reports its helpers.
+ /// </remarks>
+ internal interface ISupportsWebViewEnvironmentInfo
+ {
+ 	string BrowserVersionString { get; }
+ 
+ 	string UserDataFolder { get; }
++}
+ 
++/// <remarks>
++/// The Chromium-shaped half of the environment surface. Only a host that drives a multi-process browser whose
++/// helpers are addressable can answer these, so they are kept apart from the portable pair above.
++/// </remarks>
++internal interface ISupportsWebViewProcessInfo
++{
+ 	string FailureReportFolderPath { get; }
+ 
+ 	uint BrowserProcessId { get; }
