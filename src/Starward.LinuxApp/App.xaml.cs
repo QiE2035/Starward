@@ -189,15 +189,45 @@ public partial class App : Application
             window.Activate();
 
             var gameId = Starward.Core.HoYoPlay.GameId.FromGameBiz(Starward.Core.GameBiz.hk4e_cn);
+            SeedProbeGame(gameId);
             Logger.Info($"upstream probe: navigating to GameSettingPage with {gameId}");
             bool ok = frame.Navigate(typeof(Starward.Features.GameSetting.GameSettingPage), gameId);
             Logger.Info($"upstream probe: navigate returned {ok}, content={frame.Content?.GetType().FullName ?? "null"}");
+            await Task.Delay(3000);
+            if (frame.Content is Starward.Features.GameSetting.GameSettingPage page)
+            {
+                // OnLoaded runs as async void: if it throws before the flags are set, the page stays empty with no log.
+                Logger.Info($"upstream probe: page flags base={page.IsBaseSettingEnable} graphics={page.IsGraphicsSettingEnable} language={page.IsLanguageSettingEnable}");
+            }
         }
         catch (Exception ex)
         {
             Logger.Error(ex, "upstream probe page failed");
         }
         await Task.CompletedTask;
+    }
+
+
+    /// <summary>
+    /// Spike only: registers a fake install so the settings page takes the "installed" branch. The page asks
+    /// <c>GameLauncherService.GetLocalGameVersionAsync</c>, which resolves the install path from the GameEntry table
+    /// and reads <c>config.ini</c>; without a row it renders the empty state instead of the settings.
+    /// </summary>
+    private static void SeedProbeGame(Starward.Core.HoYoPlay.GameId gameId)
+    {
+        string installPath = Path.Combine(Starward.AppConfig.UserDataFolder!, "probe-game", "hk4e_cn");
+        Directory.CreateDirectory(installPath);
+        File.WriteAllText(Path.Combine(installPath, "config.ini"), """
+            [General]
+            channel=1
+            sub_channel=0
+            cps=mihoyo
+            game_version=5.2.0
+            """);
+        Starward.Features.GameSelector.GameEntryService.SetInstallPath(gameId, "hyp_cn", installPath, false);
+        var entry = Starward.Features.GameSelector.GameEntryService.GetFromId(gameId);
+        var ini = Starward.GameInstall.GameConfigService.GetGameConfigIniAsync(installPath).GetAwaiter().GetResult();
+        Logger.Info($"upstream probe: seeded install {installPath} (entry={entry?.InstallPath ?? "null"}, version={ini?.GameVersion?.ToString() ?? "null"}, data={Starward.AppConfig.UserDataFolder})");
     }
 #endif
 }

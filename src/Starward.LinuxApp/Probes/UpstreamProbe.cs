@@ -4,6 +4,7 @@ using System.IO;
 using Starward.Core;
 using Starward.Features.GameSetting;
 using Starward.Linux.Platform;
+using Starward.Features.GameSelector;
 using Starward.Linux.GameSetting;
 using Starward.Linux.Registry;
 
@@ -24,6 +25,7 @@ internal static class UpstreamProbe
     public static int? TryRun() => Environment.GetEnvironmentVariable("STARWARD_PROBE") switch
     {
         "upstream-config" => RunConfig(),
+        "upstream-db" => RunDatabase(),
         "upstream-registry" => RunRegistry(),
         _ => null,
     };
@@ -84,6 +86,32 @@ internal static class UpstreamProbe
         catch (Exception ex)
         {
             Console.Error.WriteLine($"[upstream] registry probe failed:\n{ex}");
+            return 2;
+        }
+    }
+
+
+    /// <summary>Database probe: does a GameEntry row survive the round trip through upstream <c>GameEntryService</c>?</summary>
+    private static int RunDatabase()
+    {
+        try
+        {
+            AppDataLayout.EnsureSeeded();
+            AppConfig.CheckEnviroment();
+            var biz = new GameBiz(GameBiz.hk4e_cn);
+            var gameId = Starward.Core.HoYoPlay.GameId.FromGameBiz(biz);
+            string install = Path.Combine(AppConfig.UserDataFolder!, "probe-game", "hk4e_cn");
+            Directory.CreateDirectory(install);
+            GameEntryService.SetInstallPath(gameId, "hyp_cn", install, false);
+            var entry = GameEntryService.GetFromId(gameId);
+            Console.Error.WriteLine($"[upstream] db entry after write: {entry?.GameId} path={entry?.InstallPath}");
+            var local = Starward.Features.GameLauncher.GameLauncherService.GetGameInstallPath(gameId);
+            Console.Error.WriteLine($"[upstream] launcher install path: {local}");
+            return entry?.InstallPath == install ? 0 : 1;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[upstream] db probe failed:\n{ex}");
             return 2;
         }
     }

@@ -60,14 +60,22 @@ NuGet 的 `Starward.Codec 0.5.2` 只有 `net10.0-windows7.0`（libavif/libjxl/li
 其余 HKCU 键读写应用自己的 `<data>/user.reg`，上游调用点一行未改。详情与两个顺带修掉的
 `WineRegistryFile` 写入 bug 见 [`porting-ledger.md`](porting-ledger.md) §2.6。
 
-`GameSettingPage` 正文仍为空，原因不是注册表：`InitializeGameSettingAsync()` 先问
-`GameLauncherService.GetLocalGameVersionAsync()`，后者读 `GameEntry.InstallPath`（数据库），探针环境里没有游戏
-条目 → 版本为 null → 走「未安装」分支。要让页面出现真实数值，下一步是 seed `GameEntry` + 假安装目录（含
-`config.ini` 的 `game_version`）。
+`GameSettingPage` 正文仍为空，原因链已经定位到最后一环：页面 `OnLoaded` 先跑 `InitializeResolutionItem()`，
+它调 `Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(...)`；Uno 里该 API 是生成桩（全文 `[Uno.NotImplemented]`，
+连同 `Primary`/`OuterBounds`/`WorkArea`/`FindAll`），抛 `NotImplementedException`；而 `OnLoaded` 是 `async void`
+（`src/Starward/Features/PageBase.cs:44` 只在 `Loaded` 事件里 `OnLoaded()`），异常逃逸、后面的
+`InitializeGameSettingAsync()` 根本没执行——所以页面正文空白而没有任何 ERR 日志。上游共 6 个功能用 `DisplayArea`
+（`BackgroundViewWindow`、`CutsceneResourceWindow`、`BBSWebBridgeWindow`、`GameSettingPage`、`SimulateInputTipsWindow`），
+值得在 fork 里真实现，而不是在上游加 try/catch。
+
+「有没有游戏」这一环已打通：探针现在会 seed 一个假安装目录（`<data>/userdata/probe-game/hk4e_cn/config.ini`，
+`game_version=5.2.0`）并在 `GameEntry` 表写一行，日志确认 `entry=<path>`、`version=5.2.0`；同一容器里
+`GameLauncherService.GetLocalGameVersionAsync()` 也返回 `5.2.0`。所以空页面不是数据问题，就是上面那个
+`DisplayArea` 抛异常把 `OnLoaded` 打断了。
 
 ## 4. 下一步（按顺序）
 
-1. **把 `GameSettingPage` 的正文填上**：注册表缝隙已通，剩下「有没有游戏」这一环——给数据库塞 `GameEntry` 与假安装目录，让页面显示真实分辨率/画质并能在 UI 上改一次值。
+1. **在 fork 里实现 `DisplayArea`**（`GetFromWindowId`/`GetFromPoint`/`Primary`/`OuterBounds`/`WorkArea`/`FindAll`），把 X11 屏幕几何接进来——这是 `GameSettingPage` 正文空白的唯一剩余原因，也是上游另外 4 个功能的前置。
 2. 页面宿主逐步换成上游 `MainView` / `MainWindow`，退役 `src/Starward.LinuxApp/Pages/*` 的临时壳。
 3. 每推进一个目录，同步更新 `porting-ledger.md` 的状态列；运行期缺什么按 `patches.md` 口径补依赖或登记平台缺失。
 4. 登录类维持冻结；非登录部分继续。
