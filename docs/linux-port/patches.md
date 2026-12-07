@@ -46,6 +46,7 @@
 ## 变更日志
 
 - 2026-12-07 建立台账：核实 P1–P7 的证据行号，登记四条勘误。
+- 2026-12-07 **P1 的适用边界收窄（重要）**：P1/P3 的「同源改写 + 本地供给」只在**页面不向真实源发起跨源 API 调用**时成立（整站反代、纯静态页面）。一旦页面以绝对地址调同域 API（HYP 登录页就是），回环 origin 会让 Cookie/Referer/安全上下文错位，页面报「网络请求异常」，补 CORS 头也救不回来。不要再把 P1 当作「WebView2 虚拟主机映射」的等价物；上游能力缺口的 issue 正文见 `webkitgtk-issue.md`。
 - 2026-12-07 手柄改回依赖：新增 `SdlGamepads`（`Silk.NET.SDL 2.21.0`），删除 `InputDevices.cs`、`InputEventReader.cs`，`GamepadGuideService` 只把 `ControllerButtonGuide`/`Back`/`Misc1` 翻成和弦。真机日志 `gamepad reader started on SDL device 0 (Starward Virtual Pad)`。
 - 2026-12-07 P8 登记；`OpenUriPortal` 删除，`SettingsPage`（2 处）与 `LauncherPage`（1 处）改回 `Windows.System.Launcher.LaunchUriAsync`，真机确认浏览器被拉起。
 - 2026-12-07 P1/P3 落地：Uno 7.0.65 源码（本地 fork，见「本地 fork 的位置」）编译通过；`CreateWebResourceResponse` 改成真实实现（新增 `NativeWebResourceResponse`），X11 provider 新增 `X11NativeWebView.WebResourceRequested.cs`（回环 `HttpListener` 端点 + `AddWebResourceRequestedFilter` + `WebResourceRequested` 事件 + 未命中过滤器的请求透传）。P2 勘误撤销（IVT 已覆盖）。

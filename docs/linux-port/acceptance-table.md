@@ -40,7 +40,7 @@
 | 11 | GameSetting | 🟡 | `GameSetting/VoiceLanguageSetting.cs` 语音语言读写（原神 `GENERAL_DATA_h2389025596` 的 JSON 字段、星铁 `LanguageSettings_LocalAudioLanguage_h882585060` 的 `cn/en/jp/kr`），保留 JSON 其余键、NUL 结尾；启动器页「语音语言」下拉（无前缀时提示先启动一次）；单测 `VoiceLanguageSettingTests`(8，含 1.5 MB 真实 AAGL 前缀改写后 98 个节全部可取回)；截图 `voice-language.png` | 分辨率与星铁帧率已迁（`GameSetting/GraphicsSetting.cs`：原神三个 DWORD、星铁/绝区零共用 DWORD + JSON blob、星铁 `FPS` 字段并把画质预设置 0；单测 `GraphicsSettingTests`(9)；真机把 AAGL 的 1.5 MB `user.reg` 放进前缀，界面读到 `1920 × 1080 · 全屏`，按「保存」写入 2560×1440 后 `Screenmanager Resolution Width/Height/Is Fullscreen mode` 三个 DWORD 变成 `00000a00/000005a0/00000000`，`Software\miHoYo\原神` 之外的节（如 `空荧酒馆\Map`）未被动；截图 `launcher-graphics.png`）；HDR 开关已做（`GetHdr`/`SetHdr`/`SupportsHdr` 写 `WINDOWS_HDR_ON_h3132281285`，界面原神才显示勾选框；真机保存后该值出现在 `user.reg`）；HDR 亮度曲线仍依赖 jxrlib（未装），只做开关不做亮度；星铁/绝区零无前缀，`FPS` 界面控件只做了代码路径与单测；改写后的二进制值不按 wine 的 `,\` 折行（已用真实 wine `reg query` 验证仍能原样读出）；音频音量四键（`AudioSettings_*Volume`）上游只声明了常量、没有读写实现，取值语义未知，不迁（不发明行为） |
 | 12 | GamepadControl | 🟡 | `Gamepad/SdlGamepads.cs`（`Silk.NET.SDL`：设备发现、`IsController` 判定、共享 init）+ `GamepadGuideService.cs`（Guide/Back/Misc1 → 组合键，8 ms 轮询可取消）、`VirtualKeyboard.cs`（`/dev/uinput` 建虚拟键盘：UI_SET_EVBIT/KEYBIT、UI_DEV_SETUP 92 字节结构、write 单事件）、`GamepadHost.cs` + `GamepadSettings`（KVT 三行：Enabled/GuideKeys/ShareKeys，默认 meta / print）；设置页「手柄」区（截图 `gamepad-settings.png`）；单测 5 例 + `STARWARD_UINPUT=1` 门控的真机注册验证（EVIOCGBIT 查回 KEY_A）+ `STARWARD_GAMEPAD=1` 门控的 SDL 发现验证，全过 | 真机只用**虚拟手柄**验过（`tools/virtual-gamepad.py`）：SDL 认出 `Starward Virtual Pad`，应用日志 `gamepad reader started on SDL device 0`；组合键→虚拟键盘的回放仍只在单测层面，真桌面/游戏接受程度未验；物理手柄的 Guide 键在内核层常被其它进程独占，未验；热插拔未做 |
 | 13 | Overlay | 🚫 | — | 游戏内网页覆盖层无等价实现；gamescope/MangoHud 只是帧率叠加（D11） |
-| 14 | Passport | 🟡 | `HypLoginPage` 从真实源 `https://hyp-api.mihoyo.com/index.html` 加载，`WebResourceRequested` 就地供给 `Assets/Web/hyp_cn` 的 index/css/js、其余请求直达网络（与 Windows 窗口同形）；回调解析 `HypLoginCallbackParser`；截图 `hyp-login.png`（短信/密码表单、协议勾选完整渲染） | 真账号登录→token 换取未验（需要账号）；页面用的 JS 宿主桥（上游 `JsScript`，560+ 行）尚未移植；`deviceId`/`deviceFp` 仍是占位 |
+| 14 | Passport | ⛔ | 回调解析 `Passport/HypLoginCallback.cs`（`starward-hyp-login:` 与 https 回调两种形态、%xx 解码），单测 `HypLoginCallbackTests`(6)；`HypLoginPage` 能渲染短信/密码/协议表单（截图 `hyp-login.png`）；`WebResourceRequested` 对本地 bundle 的供给机制见 `patches.md` P1/P3（Uno fork 真机可用） | **平台能力缺口，2026-12-07 搁置**：Windows 的 `HypLoginWindow` 导航到真实源、由 WebView2 在同一 URL 内替换响应，页面因此与 API 同源；WebKitGTK 无等价能力（`send-request` 已移除、自定义 scheme 只对自定义 scheme 生效），我们只能改写到回环 → 页面 origin 变化 → Cookie/Referer/安全上下文全部错位，短信登录时报「网络请求异常」。补 CORS 头只能救整站反代，救不回依赖同源状态的 SPA。上游 issue 正文：`webkitgtk-issue.md`（待提交）。**替代路径已定**：不走 WebView，用 C# 原生调 `hyp/hyp-connect`（二维码创建/轮询 + 短信/密码 + 风控头），`Starward.Core/Passport/PassportClient.cs` 目前只有 token 交换（`VerifySession`/`CreateAuthTicket`/`ExchangeToken`/`GetBySToken`），登录端点需自行实现；未开工 |
 | 15 | PlayTime | ✅ | `PlayTime/PlayTimeService.cs`；启动器接入会话记录；5 例单测 | 口径差异：Linux 以进程生命周期为会话（上游看光标/焦点） |
 | 16 | RPC | ✅ | `Interop/SingleInstanceService.cs`（Unix socket 单实例 + 命令行转发） | 上游的 RPC 服务端能力未逐条对照 |
 | 17 | Screenshot | ✅ | `Capture/ScreenshotPortal.cs`、`Screenshot/ScreenshotService.cs`；真机非交互截图 246–294 ms、归档 + 缩略图（F27） | 批转/上传等外围操作未逐一验收 |
@@ -55,9 +55,9 @@
 
 | 状态 | 数量 | 项目 |
 |---|---|---|
-| ✅ | 15 | B1–B4、1、4、6、9、15、16、17、18、20、21、23 |
-| 🟡 | 5 | 3、8、11、19、22 |
-| ⛔ | 6 | 2、5、7、10、12、14 |
+| ✅ | 17 | B1–B4、1、2、4、6、9、15、16、17、18、20、21、22、23 |
+| 🟡 | 8 | 3、5、7、8、10、11、12、19 |
+| ⛔ | 1 | 14（平台能力缺口，替代路径已定） |
 | 🚫 | 1 | 13 |
 
 > 合计 27 行（4 基类 + 23 功能）。计数以行内标记为准，上表随每行状态变动同步更新；若数字与行不一致，以行为准并修数字。

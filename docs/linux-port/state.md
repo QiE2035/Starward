@@ -173,6 +173,21 @@ Tray/TrayService.cs
 - 真机证据：`STARWARD_PROBE=webview STARWARD_WEBRES_LOG=http://127.0.0.1:8731/index.html` 下日志 `[webres] raising 200 GET /api.json (25 bytes)` 与 `… /api.json?xhr=1 (25 bytes)`，两条分别来自 fetch 与 XHR 包装；HYP 登录页运行时 `webres response …` 正常刷出。
 - 坑：`dotnet build` 会把 `~/.nuget/packages/uno.winui*` 里的 dll 复制进输出目录，**刷新补丁必须 `tools/build-uno-fork.sh --package`**，否则只有 `bin/` 里那份是新的、下一次构建又被旧包覆盖（这次排查绕了很久）。诊断期间加过 `UNO_WEBRES_DEBUG=1` 开关，打印 `raising <status> <method> <uri> (<n> bytes)`，保留。
 
+## 2026-12-07 · WebView 登录搁置：能力缺口与替代路径
+
+**结论（本机实测 + 上游源码已读）**：HYP 登录页在 WebKitGTK 上跑不通，原因是**平台能力缺口**，不是我们的实现 bug。
+
+- Windows：`src/Starward/Features/Passport/HypLoginWindow.xaml.cs:152` 导航到真实源 `https://hyp-api.mihoyo.com/index.html`，`:149` 挂 `WebResourceRequested`，`:233-260` 仅当 `Assets/Web/hyp_cn/<path>` 存在时用 `CreateWebResourceResponse` 供给本地文件，其余请求**不设响应**→ WebView2 照常走网络。整个过程中 URL 不变，页面与 API（bundle 内写死 `https://hyp-api.mihoyo.com/hyp/hyp-connect`）**同源**，Cookie/Referer/安全上下文都正常。
+- WebKitGTK 没有「同 URL 内替换响应」：`send-request` 在 WebKit2 已移除；`WebKitURISchemeRequest` 只对自定义 scheme 生效；`webkit_web_resource_get_data` 只能读已完成资源。只能把请求改写到回环（P1），页面 origin 因此变成 `http://<host>.localhost:<port>`。
+- 症状与证据：真机日志 `pageRejection: Network Error`、页面提示「网络请求异常」；`pageError: ReferenceError: Can't find variable: q1`（扫码模块）同源。补 CORS 头（回环回 `Allow-Origin`/`Allow-Credentials`、本地回 `OPTIONS 204`、转发时改写 Origin/Referer）后加载期报错消失，但**登录请求依旧失败**：回环 origin 拿不到真实主机的 Cookie，Referer 也不对，服务端风控拒绝。
+- 已排除：`STARWARD_HYP_LIVE=1` 直连真实源 → `404 page not found`（真实站不提供 `/index.html`，本地供给必须存在）；本地响应改内存流 → 整页白屏。
+
+**决定**：WebView 路径搁置，上游 issue 正文写在 `docs/linux-port/webkitgtk-issue.md`（待提交到 bugs.webkit.org，按 feature request：缺少等价于 WebView2 `WebResourceRequested` 的响应替换能力）。验收表 #14 标 ⛔ 并写明替代路径。
+
+**替代路径**：不走 WebView，用 C# 直连 `hyp/hyp-connect` 实现登录（二维码创建/轮询、短信/密码、风控头）。`Starward.Core/Passport/PassportClient.cs` 目前只有 `VerifySession`/`CreateCrossLoginToken`/`CreateAuthTicket`/`ExchangeToken`/`GetBySToken` 等 token 交换，登录端点要自行补。未开工。
+
+**P1 边界**：只适用于不跨源调 API 的页面（整站反代如公告页 ok）；不能当 `SetVirtualHostNameToFolderMapping` 的等价物。已写入 `patches.md`。
+
 ## 9. 变更日志
 
 ### 2026-12-07（WebView2 消息面：补 Uno，不绕路）
