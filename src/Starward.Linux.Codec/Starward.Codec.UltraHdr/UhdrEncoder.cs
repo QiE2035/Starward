@@ -350,8 +350,15 @@ public class UhdrEncoder : UhdrCodec, IDisposable
 	{
 		if (!disposedValue)
 		{
-			UhdrNativeMethod.uhdr_release_encoder(_codecPtr);
-			_codecPtr = IntPtr.Zero;
+			// The constructor throws when libultrahdr is absent, and the finalizer still runs on
+			// the half-built object; a zero handle has nothing to release and asking the native
+			// library a second time would take the process down during GC.
+			if (_codecPtr != IntPtr.Zero)
+			{
+				UhdrNativeMethod.uhdr_release_encoder(_codecPtr);
+				_codecPtr = IntPtr.Zero;
+			}
+
 			disposedValue = true;
 		}
 	}
