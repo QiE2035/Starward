@@ -73,6 +73,18 @@ cp src/SourceGenerators/Uno.UI.SourceGenerators/bin/Release/netstandard2.0/Uno.U
 
 原件备份为同目录的 `Uno.UI.SourceGenerators.dll.upstream`。改完记得删 `src/Starward.LinuxApp/obj` 再构建，否则生成器缓存不刷新。
 
+## 各程序集的投放位置（改 fork 前先对号）
+
+Uno 把不同职责拆在不同程序集、不同包里，改错地方等于没改（2026-12-08 踩过：改 X11 指针换算没生效）。
+
+| 改的东西 | 程序集 | 包内位置 | 谁投放 |
+|---|---|---|---|
+| XAML 生成器 | `Uno.UI.SourceGenerators.dll` | `uno.winui/7.0.65/analyzers/dotnet/cs/` | 手拷，见上节 |
+| XAML/控件/WebView 宿主 | `Uno.UI.dll` | `uno.winui/7.0.65/lib/net11.0/` | `tools/build-uno-fork.sh --package` |
+| `AppInstance`、WinRT 投影与生成桩（`DisplayArea` 等） | `Uno.WinRT.dll` + `uno-runtime/net11.0/generic/` | `uno.winrt/7.0.65/` | 同上 |
+| **X11 后端子集：指针/键盘输入、XamlRoot 宿主、窗口** | `Uno.UI.Runtime.X11.dll` | `uno.winui.runtime.x11/7.0.65/lib/net11.0/` | 同上（2026-12-08 补进脚本） |
+| 合成层（`Matrix5x4` 可见性） | `Uno.UI.Composition.dll` | `uno.winui/7.0.65/lib/net11.0/` | 同上 + `tools/patch-uno-matrix5x4.sh` |
+
 ## 变更日志
 
 - 2026-12-07 建立台账：核实 P1–P7 的证据行号，登记四条勘误。

@@ -97,24 +97,29 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
 `hk4e_cn install path=<data>/userdata/probe-game/hk4e_cn`），说明数据链是通的。
 缝清单见 [`porting-ledger.md`](porting-ledger.md) §2.8。
 
-**同时暴露的四个缺陷（都未修）**：
+**输入是好的（2026-12-08 更正）**：先前记的「指针坐标偏移」「指针事件偶发丢失」两条**是取证实物造成的误判**，
+不是代码缺陷。真相是 `xdotool` 的坐标按**逻辑像素**解释、由 Xwayland 乘 1.25 落到物理像素
+（`xdotool mousemove 700 400` → 指针实际在 875,500），而 XI2 事件的坐标是**物理像素的窗口相对值**；
+上游/ Uno 的 `client = 事件坐标 / RasterizationScale` 换算是对的。实测证据：窗口在 (448,213)，指针落在屏幕 (1310,766)
+时 `event_x=862,553` → XAML `689.6,442.4`，与 `GetCurrentPoint(null)` 一致；点击 `原神` 卡片（XAML 583.2,375.2）
+后页面切到上游 `GameLauncherPage`（原神背景图、活动/公告/资讯、倒计时与启动按钮），截图 `screenshots/upstream-genshin-view.png`。
+
+**仍然存在的三个缺陷**：
 
 | 缺陷 | 现象 | 影响 |
 |---|---|---|
-| 指针事件偶发丢失 | 同一坐标连点十几次才有一次 `PointerPressed`；日志里 `pointer moved` 长时间断档 | 教学提示条（`LauncherConfigView_FindInstalledGamesOrAddChannelServers`）关不掉、按钮时灵时不灵；这是可用性硬伤，优先于继续铺页面 |
-| 指针坐标有固定偏移 | `xdotool mousemove --window <id> x y` 与 `GetCurrentPoint(null)` 的关系恒为 `XAML = 窗口 + (89.6, 42.4)`，三个采样点一致 | 命中测试与视觉位置错位，点哪儿都不准——上手即坏 |
 | 两套数据库 | 上游 `DatabaseService.SetDatabase(userDataFolder)` 用 `<data>/userdata/StarwardDatabase.db`，移植侧 `Starward.Linux.Data.StarwardDatabase` 用 `<data>/Starward/StarwardDatabase.db` | 两个真相；“装了游戏却显示未安装”这类偏差的来源。上游库必须成为唯一库，移植侧的临时库随页面退役一起删 |
 | 会话锁屏信号缺失 | `WTSRegisterSessionNotification` 跳过，`sessionLocked` 恒 false | 锁屏后计时类逻辑不暂停；需接 `org.freedesktop.login1` 的 `Lock`/`Unlock` |
+| 启动按钮停在「未安装」形态 | 齿轮图标而非「启动」：seed 的安装目录里只有 `config.ini`，`IsGameExeExistsAsync` 为 false | 属数据而非渲染；接真实客户端或补 exe 探测后再验 |
 
-取证注意（本机）：`import -window <id>` 常拿到旧帧，改窗口尺寸强制重绘后再抓才准；本机没有 `xwd`，
-`import -window root` 报 `missing an image filename`。点击前必须 `xdotool windowactivate <id>`，
-`windowfocus` 经常不生效（`getwindowfocus` 会返别的窗口 id）。
+取证注意（本机，写下来免得再误判）：`xdotool` 坐标是**逻辑**像素，目标物理点必须先除以 1.25；
+`import -window <id>` 常拿到旧帧，两次截图完全相同不代表界面没变；本机没有 `xwd`，
+`import -window root` 报 `missing an image filename`；点击前先 `xdotool windowactivate <id>`。
 
 ## 4. 下一步（按顺序）
 
-1. **先修指针输入**（§3.5 前两条）：坐标偏移 + 事件丢失是“上手即坏”，优先级高于铺新页面；修完再用点击验证教学提示条、切换栏、搜索框。
-2. **收掉双数据库**（§3.5 第三条）：让上游 `DatabaseService` 成为唯一库，移植侧 `Pages/*` 退役时一并删掉 `Starward.Linux.Data.StarwardDatabase` 的写入路径。
-3. 外壳已顶上来（§3.5），下一个目录按依赖顺序取 `GameLauncher`/`GameInstall`（共用 `GameEntry`/`GameLauncherService`，探针已验证路径）。
+1. **收掉双数据库**（§3.5）：让上游 `DatabaseService` 成为唯一库，移植侧 `Pages/*` 退役时一并删掉 `Starward.Linux.Data.StarwardDatabase` 的写入路径。
+2. 外壳与交互都已成立（§3.5，点击切换游戏已验证），下一个目录按依赖顺序取 `GameLauncher`/`GameInstall`（共用 `GameEntry`/`GameLauncherService`，探针已验证路径），并把「启动」按钮的 exe 探测补上。
 4. 每推进一个目录，同步更新 `porting-ledger.md` 的状态列；运行期缺什么按 `patches.md` 口径补依赖或登记平台缺失。
 5. 登录类维持冻结；非登录部分继续。
 
