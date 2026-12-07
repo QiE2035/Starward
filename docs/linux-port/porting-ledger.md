@@ -139,6 +139,28 @@
 
 尚未覆盖（下一批）：`CanvasEffectGraph` / `CanvasEffect` / `ID2D1PixelShader` 与像素着色器（`HDR10GammaEffect` / `SrgbGammaEffect` / `UhdrGainmapEffect`，共 48 行）、`CanvasSwapChain` + `CanvasSwapChainPanel`（XAML 控件，`GenshinHDRLuminanceSettingDialog` 用）。
 
+## 2.4 效果管线与 `Matrix5x4` 关卡（2026-12-08）
+
+上游 25 个 code-behind 用 Win2D 画布，另有 3 个文件用 `ComputeSharp.D2D1` 的像素着色器（`SrgbGammaEffect`、`UhdrGainmapEffect`、`HDR10GammaEffect`）。移植按「同名类型、上游不改」的原则补齐：
+
+| 我们的实现 | 位置 | 说明 |
+|---|---|---|
+| `SkiaEffect` / `SkiaEffectGraph` / `PixelShaderEffect<T>` | `Drawing/ComputeSharpEffects.cs` | 图节点 + `SKRuntimeEffect` 着色器 |
+| `CanvasEffect` / `CanvasEffectGraph` / `PixelShaderEffect<T>` 别名 | `Drawing/ComputeSharpNamespace.cs` | 桥接 `ComputeSharp.D2D1.WinUI` 命名空间 |
+| `ColorMatrixEffect` | **暂无** | 属性类型 `Matrix5x4` 拿不到，见下 |
+| `float2/3/4`、`Hlsl`、`ID2D1PixelShader` 等 | `Drawing/ComputeSharpShim.cs` | ComputeSharp 面自实现 |
+| 着色器内核（sRGB、PQ、增益图） | `Drawing/ShaderKernels.cs` | 与上游 HLSL 等价 |
+| 图 → 像素 | `Drawing/EffectRender.cs` | 扁平化求值 |
+
+**`Matrix5x4` 是当前唯一编译阻塞**（spike 剩余 23 个错误全是它，8 处使用点）。四组实测：
+
+1. 在应用内声明 `public struct Matrix5x4` → 618 错误级联。
+2. fork Uno 把 `src/Uno.UI.Composition/Win2D/Microsoft/Graphics/Canvas/Effects/Matrix5x4.cs` 改 `public`（fork `5234ceea`）并整块替换 `Uno.UI.Composition.dll` → 329 错误级联；**换回未打补丁的同源构建也 329**，证明整块替换本身不成立（该组件产物含 `Uno.UI.Composition.Managed.dll` 分体，与包内布局不兼容）。
+3. fork 改 `internal` + `[assembly: InternalsVisibleTo("Starward.LinuxApp")]` → 只剩 21 个 `CS0053`；但把 `ColorMatrixEffect.ColorMatrix` 或 `ColorMatrixEffect` 改 `internal` 又回到 310–329 级联。
+4. 兄弟程序集只放 `public struct Matrix5x4`、Uno 保持原包 → 330 级联。
+
+级联的共同形态：`CoreDispatcher`/`Color`「在未引用的程序集 `Uno` 中定义」、`DrawImage` 少重载、`CanvasBitmap → IGraphicsEffectSource` 转换失败、XAML 生成物 `CS1009`。判定为 **iOS/WinRT 投影对同名类型的再声明过敏**，与成员内容无关（改名 `CanvasEffectGraphShim` 即消失）。
+
 ## 2.5 `Starward.Codec` 的 Linux 版（待办）
 
 事实（2026-12-08 本机实测）：

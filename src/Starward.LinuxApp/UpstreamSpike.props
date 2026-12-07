@@ -28,8 +28,6 @@
 		     against them and let the runtime seam decide behaviour on Linux. -->
 		<PackageReference Include="Vanara.PInvoke.User32" Version="5.0.8" />
 		<PackageReference Include="H.InputSimulator" Version="1.5.0" />
-		<PackageReference Include="ComputeSharp.D2D1" Version="3.2.0" />
-		<PackageReference Include="ComputeSharp.D2D1.WinUI" Version="3.2.0" />
 		<PackageReference Include="Grpc.AspNetCore" Version="2.85.0" />
 		<!-- Starward.Codec has no Linux build in the package; the local port keeps the namespace. -->
 		<ProjectReference Include="$(MSBuildThisFileDirectory)..\Starward.Linux.Codec\Starward.Linux.Codec.csproj" />
