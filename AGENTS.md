@@ -18,7 +18,7 @@
 - "完整"的定义：`src/Starward/Features/` 下 **23 个功能目录 + 4 个基类文件**（`PageBase`/`WindowBase`/`ContentDialogBase`/`GameFeatureConfig`）逐项验收通过。不接受"先上线、缺口后补"。
 - M0 阶段为了先让外壳跑起来，允许在构建时排除未迁移功能（`<Page Remove>` / `<Compile Remove>`），但那是**构建策略不是交付策略**：验收以全量恢复后的功能面为准。
 - 平台确实不提供的能力必须写明，并在验收表里标注：**游戏内 Overlay（网页覆盖层）在 Linux 无等价实现**，gamescope/MangoHud 只是帧率叠加，不等于它；**HDR 直通**由合成器决定。这两项列为"功能缺失 + 替代手段"，不冒充等价。
-- 星布谷地 `hyg_cn`（`GameId.cs:110`，`ERYDdvf0w8`）能识别，但列为**未验收**，不与原神/绝区零同级承诺。
+- 验收底线是**四款组合必须可用**：官服原神、B 服原神、官服绝区零、官服星布谷地（`hyg_cn`，`GameId.cs:110`，`ERYDdvf0w8`）。四者同级，不存在“只识别不验收”。
 - 上游生态优先于本地私货：`Starward.Core` / `GameInstall` / `Language` 原样引用，不为移植改它们的语义。
 
 ## 运行时口径
