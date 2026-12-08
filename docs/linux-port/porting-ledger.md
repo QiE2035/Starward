@@ -334,6 +334,38 @@ dwp 前缀下游戏按 Windows 路径寻址，等 `GameInstall` 目录真机验�
 **已知代价**：`sessionLocked` 在这条缝下恒 false，锁屏后计时类逻辑不会暂停；需要在 Linux 侧接
 `org.freedesktop.login1` 的 `Lock`/`Unlock` 信号才能恢复（未开工，记在 `status.md` §3.5 缺陷表）。
 
+## 2.9 游戏启动链路：`UseShellExecute + runas` 在 Linux 上等于什么都没做（2026-12-08）
+
+**现象**：上游 `GameLauncherPage` 的「开始游戏」点下去毫无反应，没有异常、没有日志、没有进程。
+`GameLauncherPage.StartGameAsync`（`src/Starward/Features/GameLauncher/GameLauncherPage.xaml.cs:591`）
+把异常写成 `LogError(ex, "Start game")`，`FileNotFoundException` 还会静默转 `CheckGameVersion()`，所以只能靠观测。
+
+**根因**：`GameLauncherService.StartGameAsync`（`src/Starward/Features/GameLauncher/GameLauncherService.cs:448`）
+在找不到 exe 时会 `verb = "runas"`，随后 `Process.Start(new ProcessStartInfo { UseShellExecute = true, Verb = "runas", … })`。
+Windows 上这是 UAC 提权；Linux 上 .NET 把 `UseShellExecute` 交给 `xdg-open`，于是「启动游戏」变成「用默认程序打开这个 .exe」。
+探针直调服务返回的就是 `service returned xdg-open pid=…`——**这就是 Linux 上唯一的失败点**，exe 探测与参数拼接都是对的。
+
+**缝**：同一处加 `#if STARWARD_LINUX` 分支，交给新增的 `src/Starward.Linux/Games/GameLaunch.cs` 的
+`GameLaunchService.StartAsync(gameId, exe, arguments, ct)`：
+
+| 步骤 | 做法 |
+|---|---|
+| 选运行时 | `RuntimeCatalog(ProtonLocator, PrefixMetadataStore, paths.PrefixesDirectory).Runtimes()` 取第一个 `IsUsable`；没有就抛 `InvalidOperationException`（提示去「运行环境」页） |
+| prefix / client | `<data>/prefixes/<GameId.Id>`、`<data>/steamclient`，都 `Directory.CreateDirectory` 兜住 |
+| 计划 | `ProtonSession.Build(ProtonLaunchRequest(...))` → argv（`waitforexitandrun <exe> …`）、env、要剔除的变量 |
+| 参数 | 上游给的是一个字符串（Windows 口径），`SplitArguments` 只处理「双引号包住空格」这一档 |
+| 拉起 | `ProcessRunner(new RuntimeExecutablePolicy([runtime.RootDirectory])).Start(request, <prefix>/logs)` |
+| 判定 | proton 退出码恒 0，用 `ProcessWatcher.WaitForAsync(prefix/pfx, exe 名匹配, 90 s)` 看进程；命中就 `Process.GetProcessById` 交回上游（供 `_playTimeRecorderService` 记账），没命中交回 proton 进程 |
+
+**真机证据**：`STARWARD_PROBE_PAGE=launcher STARWARD_PROBE_INSTALL=/home/qie2035/Games/hk4e_cn STARWARD_PROBE_INVOKE=1`
+（探针在主线程执行 `ClickStartGameButtonCommand`）→ 进程链 `wineserver → winedevice.exe → YuanShen.exe`，
+真实客户端 7.2.0 弹用户协议（`screenshots/upstream-launcher-genshin-7.2.0.png`）。
+
+**测试工具事实（不要再用 xdotool）**：应用是 Wayland 原生窗口，`xdotool` 落在 Xwayland 上，永远点不到它
+（`getactivewindow` 回一个 1×1 的 `2097152`）。真机点击走 kwin-mcp：`session_connect` → `window_geometry`（逻辑坐标，
+1024×640 物理 = 819×512 逻辑，缩放 1.25）→ `focus_window` → `mouse_click`；探针能在 XAML 坐标上收到
+`pointer pressed` / `tapped`。
+
 ## 3. 例外表（临时实现）
 
 | 上游位置 | 做不动的具体原因 | 临时实现 | 回退条件 | 状态 |

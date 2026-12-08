@@ -1,0 +1,146 @@
+using Starward.Linux.Process;
+using Starward.Linux.Runtime;
+
+namespace Starward.Linux.Games;
+
+/// <summary>
+/// 负责：把「启动这个游戏」的请求落到 Linux 运行时（dwproton 第一优先，兜底 runner 后续接入），
+/// 并返回一个可供调用方观测的 <see cref="System.Diagnostics.Process"/>。
+/// 不负责：决定装哪个渠道包、写 config.ini、附加程序、游玩时长记录 —— 这些仍由上游页面与
+/// <see cref="LinuxPathService"/> 各自负责。
+/// 何时更新：运行时分派规则（proton 之外的 runner）、prefix 布局、HUD 透传口径变化时。
+/// </summary>
+public sealed class GameLaunchService
+{
+    private readonly LinuxPathService _paths;
+    private readonly ProtonLocator _locator;
+    private readonly PrefixMetadataStore _store;
+
+    public GameLaunchService(LinuxPathService? paths = null, ProtonLocator? locator = null)
+    {
+        _paths = paths ?? new LinuxPathService();
+        _locator = locator ?? new ProtonLocator();
+        _store = new PrefixMetadataStore();
+    }
+
+    /// <summary>第一个可用的运行时；没有时返回 null（调用方负责提示用户去「运行环境」页）。</summary>
+    public ProtonRuntime? ResolveRuntime()
+    {
+        var catalog = new RuntimeCatalog(_locator, _store, _paths.PrefixesDirectory);
+        return catalog.Runtimes().FirstOrDefault(x => x.Runtime.IsUsable)?.Runtime;
+    }
+
+    /// <summary>
+    /// 拉起游戏。上游只给了可执行文件与一串参数，这里负责 prefix、环境、proton 参数与日志目录。
+    /// </summary>
+    /// <param name="gameId">上游 <c>GameId.Id</c>，同时是 prefix 的目录名。</param>
+    /// <param name="executablePath">游戏 exe 的绝对路径。</param>
+    /// <param name="arguments">上游拼好的参数字符串（可能含引号）。</param>
+    public async Task<System.Diagnostics.Process?> StartAsync(
+        string gameId,
+        string executablePath,
+        string? arguments,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(gameId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(executablePath);
+
+        var fullExecutable = Path.GetFullPath(executablePath);
+        var installDirectory = Path.GetDirectoryName(fullExecutable)
+            ?? throw new ArgumentException("The executable has no parent directory.", nameof(executablePath));
+
+        var runtime = ResolveRuntime()
+            ?? throw new InvalidOperationException("没有可用的 Proton 运行时，先在「运行环境」页安装或指定一个。");
+
+        var prefixRoot = Directory.CreateDirectory(Path.Combine(_paths.PrefixesDirectory, gameId)).FullName;
+        var clientRoot = Directory.CreateDirectory(Path.Combine(_paths.DataDirectory, "steamclient")).FullName;
+
+        var plan = new ProtonSession().Build(new ProtonLaunchRequest(
+            runtime,
+            prefixRoot,
+            clientRoot,
+            installDirectory,
+            fullExecutable,
+            SplitArguments(arguments)));
+
+        var runner = new ProcessRunner(new RuntimeExecutablePolicy([runtime.RootDirectory]));
+        var request = new ProcessRequest(
+            new ExecutableSpec(runtime.ProtonScriptPath, "proton"),
+            plan.Arguments,
+            plan.WorkingDirectory,
+            plan.Environment,
+            EnvironmentToRemove: plan.EnvironmentToUnset);
+
+        var proton = runner.Start(request, Path.Combine(prefixRoot, "logs"));
+
+        // proton 启动即返回、退出码恒 0，所以「游戏起来了没有」只能看进程。
+        var watcher = new ProcessWatcher(pollInterval: TimeSpan.FromMilliseconds(500));
+        var exeName = Path.GetFileName(fullExecutable);
+        bool started = await watcher.WaitForAsync(
+            plan.WinePrefix,
+            p => p.Executable.EndsWith(exeName, StringComparison.OrdinalIgnoreCase),
+            TimeSpan.FromSeconds(90),
+            cancellationToken).ConfigureAwait(false);
+
+        if (!started)
+        {
+            // 交回 proton 自己的句柄，让调用方至少能看到「拉起了但没起来」。
+            return proton;
+        }
+
+        var found = watcher.Snapshot(plan.WinePrefix)
+            .FirstOrDefault(p => p.Executable.EndsWith(exeName, StringComparison.OrdinalIgnoreCase));
+        if (found is null)
+        {
+            return proton;
+        }
+
+        try
+        {
+            return System.Diagnostics.Process.GetProcessById(found.Pid);
+        }
+        catch (ArgumentException)
+        {
+            return proton;
+        }
+    }
+
+    /// <summary>
+    /// 上游把参数拼成一个字符串（Windows 口径），proton 要的是 argv。
+    /// 只处理「双引号包住空格」这一档，够覆盖 Starward 自己产出的参数。
+    /// </summary>
+    internal static IReadOnlyList<string> SplitArguments(string? arguments)
+    {
+        if (string.IsNullOrWhiteSpace(arguments))
+        {
+            return [];
+        }
+
+        var result = new List<string>();
+        var current = new System.Text.StringBuilder();
+        bool quoted = false;
+        foreach (char c in arguments)
+        {
+            if (c == '"')
+            {
+                quoted = !quoted;
+                continue;
+            }
+            if (!quoted && char.IsWhiteSpace(c))
+            {
+                if (current.Length > 0)
+                {
+                    result.Add(current.ToString());
+                    current.Clear();
+                }
+                continue;
+            }
+            current.Append(c);
+        }
+        if (current.Length > 0)
+        {
+            result.Add(current.ToString());
+        }
+        return result;
+    }
+}

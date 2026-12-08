@@ -505,6 +505,17 @@ internal partial class GameLauncherService
                 arg = $"""/c start "" /d "{Path.GetDirectoryName(exe)}" "{exe}" {arg}""";
                 exe = "cmd.exe";
             }
+#if STARWARD_LINUX
+            // Linux 没有 UAC，UseShellExecute + Verb="runas" 会被 .NET 交给 xdg-open，
+            // 结果是「什么都没发生」。这里改走 Linux 运行时（dwproton 第一优先）。
+            var linuxProcess = await new Starward.Linux.Games.GameLaunchService()
+                .StartAsync(gameId.Id, exe, arg, cancellation);
+            if (linuxProcess != null)
+            {
+                await _playTimeRecorderService.StartProcessToLogAsync(gameId, linuxProcess.Id);
+                return linuxProcess;
+            }
+#else
             var info = new ProcessStartInfo
             {
                 FileName = exe,
@@ -526,6 +537,7 @@ internal partial class GameLauncherService
                     return process;
                 }
             }
+#endif
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == ERROR_CANCELLED)
         {

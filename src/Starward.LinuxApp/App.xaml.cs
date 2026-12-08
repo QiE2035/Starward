@@ -313,6 +313,56 @@ public partial class App : Application
                 ? frame.Navigate(typeof(Starward.Features.GameLauncher.GameLauncherPage), gameId)
                 : frame.Navigate(typeof(Starward.Features.GameSetting.GameSettingPage), gameId);
             Logger.Info($"upstream probe: navigate returned {ok}, content={frame.Content?.GetType().FullName ?? "null"}");
+            if (frame.Content is Microsoft.UI.Xaml.UIElement probeHost)
+            {
+                probeHost.AddHandler(Microsoft.UI.Xaml.UIElement.PointerPressedEvent,
+                    new Microsoft.UI.Xaml.Input.PointerEventHandler((_, e) =>
+                        Logger.Info($"upstream probe: pointer pressed {e.GetCurrentPoint(null).Position}")), true);
+                if (frame.Content is Starward.Features.GameLauncher.GameLauncherPage probeLauncherPage)
+                {
+                    var startButton = probeLauncherPage.FindName("Button_StartGame") as Starward.Features.GameLauncher.StartGameButton;
+                    var command = startButton?.GameCommand;
+                    Logger.Info($"upstream probe: start button={(startButton is null ? "null" : "found")} command={(command is null ? "null" : command.GetType().Name)} canExecute={(command?.CanExecute(null))}");
+                    if (startButton is not null)
+                    {
+                        _ = Task.Run(async () =>
+                        {
+                            for (int i = 0; i < 6; i++)
+                            {
+                                await Task.Delay(1000);
+                                var c = startButton.GameCommand;
+                                var inner = startButton.FindName("Button_GameAction") as Microsoft.UI.Xaml.Controls.Button;
+                                Logger.Info($"upstream probe: +{i + 1}s command={(c is null ? "null" : c.GetType().Name)} innerCommand={(inner?.Command is null ? "null" : inner.Command.GetType().Name)}");
+                                if (i == 5 && Environment.GetEnvironmentVariable("STARWARD_PROBE_INVOKE") == "2")
+                                {
+                                    _ = Task.Run(async () =>
+                                    {
+                                        try
+                                        {
+                                            var svc = Starward.AppConfig.GetService<Starward.Features.GameLauncher.GameLauncherService>();
+                                            Logger.Info("upstream probe: calling service StartGameAsync");
+                                            var proc = await svc.StartGameAsync(probeLauncherPage.CurrentGameId!, "/home/qie2035/Games/hk4e_cn");
+                                            Logger.Info($"upstream probe: service returned {(proc is null ? "null" : proc.ProcessName + " pid=" + proc.Id)}");
+                                        }
+                                        catch (Exception ex)
+                                        {
+                                            Logger.Info($"upstream probe: service threw {ex.GetType().Name}: {ex.Message}");
+                                        }
+                                    });
+                                }
+                                if (i == 5 && Environment.GetEnvironmentVariable("STARWARD_PROBE_INVOKE") == "1")
+                                {
+                                    Logger.Info($"upstream probe: invoking start command, state={probeLauncherPage.GameState}");
+                                    probeLauncherPage.DispatcherQueue.TryEnqueue(() => c?.Execute(null));
+                                }
+                            }
+                        });
+                    }
+                }
+                probeHost.AddHandler(Microsoft.UI.Xaml.UIElement.TappedEvent,
+                    new Microsoft.UI.Xaml.Input.TappedEventHandler((_, e) =>
+                        Logger.Info($"upstream probe: tapped {e.GetPosition(null)}")), true);
+            }
             for (int i = 0; i < 6; i++)
             {
                 await Task.Delay(2000);
@@ -408,18 +458,24 @@ public partial class App : Application
     /// </summary>
     private static void SeedProbeGame(Starward.Core.HoYoPlay.GameId gameId)
     {
-        string installPath = Path.Combine(Starward.AppConfig.UserDataFolder!, "probe-game", "hk4e_cn");
-        Directory.CreateDirectory(installPath);
-        File.WriteAllText(Path.Combine(installPath, "config.ini"), """
-            [General]
-            channel=1
-            sub_channel=0
-            cps=mihoyo
-            game_version=5.2.0
-            """);
-        // A stub executable so the launcher takes the "installed" branch instead of the gear button;
-        // nothing is executed, the file only has to exist for IsGameExeExistsAsync.
-        File.WriteAllText(Path.Combine(installPath, "YuanShen.exe"), "");
+        // STARWARD_PROBE_INSTALL points the launcher at a real client; without it the probe seeds a throwaway
+        // folder (config.ini plus an empty exe) so the page takes the installed branch without touching real data.
+        string? realInstall = Environment.GetEnvironmentVariable("STARWARD_PROBE_INSTALL");
+        string installPath = realInstall ?? Path.Combine(Starward.AppConfig.UserDataFolder!, "probe-game", "hk4e_cn");
+        if (realInstall is null)
+        {
+            Directory.CreateDirectory(installPath);
+            File.WriteAllText(Path.Combine(installPath, "config.ini"), """
+                [General]
+                channel=1
+                sub_channel=0
+                cps=mihoyo
+                game_version=5.2.0
+                """);
+            // A stub executable so the launcher takes the "installed" branch instead of the gear button;
+            // nothing is executed, the file only has to exist for IsGameExeExistsAsync.
+            File.WriteAllText(Path.Combine(installPath, "YuanShen.exe"), "");
+        }
         Starward.Features.GameSelector.GameEntryService.SetInstallPath(gameId, "hyp_cn", installPath, false);
         // Write through the upstream service so the page's own read path is exercised end to end (registry seam included).
         Starward.Features.GameSetting.GameSettingService.SetGameResolutionSetting(gameId.GameBiz, new Starward.Features.GameSetting.GraphicsSettings_PCResolution_h431323223

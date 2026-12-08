@@ -24,6 +24,7 @@
 |---|---|
 | 上游外壳 `MainWindow`/`MainView` 真机渲染（spike 构建默认入口） | 日志 `upstream main: constructed, windowId=1`、`t=7 root=Grid actual=819.2x512`；横幅轮播 + 游戏切换栏 + miHoYo/HoYoverse 切换可见，`screenshots/upstream-shell.png`；已知输入缺陷见 §3.5 |
 | 上游 `GameSettingPage` 在 Uno head 里渲染并读写设置 | `STARWARD_PROBE=upstream-page`：日志 `navigate returned True`，页面回填 `1920 × 1080` 全屏，`ApplySettingCommand` 写回 `1600 × 900` 窗口化并由 `GameSettingService` 回读一致；截图 `screenshots/upstream-game-setting.png` |
+| 上游 `GameLauncherPage` 的「开始游戏」经 dwproton 拉起真实客户端 | `STARWARD_PROBE_INVOKE=1` 走 `ClickStartGameButtonCommand` → `GameLaunchService`（`src/Starward.Linux/Games/GameLaunch.cs`）→ 进程链 `wineserver → winedevice.exe → YuanShen.exe`，原神 7.2.0 弹用户协议（`screenshots/upstream-launcher-genshin-7.2.0.png`）；Linux 上这一步原本被 `UseShellExecute + Verb="runas"` 变成 `xdg-open`（见 `porting-ledger.md` §2.9） |
 | 上游 `GameLauncherPage` 在 Uno head 里渲染 | `STARWARD_PROBE=upstream-page STARWARD_PROBE_PAGE=launcher`：日志 `navigate returned True` / `Loaded event fired`，分区下拉、右上设置、右下计时圈与「开始游戏」按钮均在上游 XAML 里；壁纸由上游 `AppBackground` 兜底图 `UI_CutScene_1130320101A.png` 铺满（截图 `screenshots/upstream-game-launcher.png`） |
 | 上游 `GameSettingService` 读写前缀注册表 | `STARWARD_PROBE=upstream-registry`：读 `1920x1080 fullscreen=True`、写 `2560x1440 fullscreen=False` 并回读一致（`registry seam ok`） |
 | dwproton 真实拉起原神并通过反作弊 | 进程链 `proton → steam.exe → YuanShen.exe → BLPlatform64/game_security_protection.exe`，无 1114/643；`screenshots/m1-genshin-agreement.png` |
@@ -134,7 +135,8 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
 ## 4. 下一步（按顺序）
 
 1. 数据库已合并（§3.5），移植侧 `Pages/*` 退役时把 `Starward.Linux.Data.StarwardDatabase` 一并删掉，只留上游 `DatabaseService`。
-2. 下一个目录按依赖顺序取 `GameInstall`（`GameLauncher` 页已渲染，缺的是「启动」按钮的 exe 探测与安装流程），验证点是用上游 `GameInstallService` 走一次模拟安装目录识别。
+2. 下一个目录按依赖顺序取 `GameInstall`：`GameLauncher` 页的启动链路已通（§2 表），验证点是用上游 `GameInstallService` 走一次安装目录识别与校验。
+3. `GameLauncherPage` 的壁纸区仍是黑底——`BackgroundSwitcher` 取不到素材，要确认是缓存目录缺图还是 `BackgroundService` 未初始化。
 4. 每推进一个目录，同步更新 `porting-ledger.md` 的状态列；运行期缺什么按 `patches.md` 口径补依赖或登记平台缺失。
 5. 登录类维持冻结；非登录部分继续。
 
