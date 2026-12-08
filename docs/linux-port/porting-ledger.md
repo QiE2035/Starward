@@ -299,6 +299,17 @@ REG_SZ→`string`，其余类型抛 `NotSupportedException`。`GetValueNames`/`G
 `CommunityToolkit.WinUI.Effects` 的静态构造，而 `AttachedShadowBase` 在 Uno 7 上无法加载（见例外表 E1）。
 这两处 XAML 已去掉阴影（4 个属性 + 2 个资源 + 1 个目标 `Border`），阴影属装饰，不影响布局与命令。
 
+**第五个缝（Windows 路径分隔符）**：上游有六处资源路径写死了反斜杠，Linux 上反斜杠是文件名字符而不是分隔符，
+`File.Exists` 恒 false，而且**全部静默降级**（没有异常、没有日志），只能靠界面上“少了东西”发现。已按
+`#if STARWARD_LINUX` 改成 `Path.Combine(..., "Assets", ...)`：
+`Features/Background/BackgroundService.cs:209`（兜底壁纸）、`Features/Gacha/{Genshin,StarRail}GachaService.cs`（抽卡导出模板
+`Assets/Template/GachaLog.xlsx`）、`Features/Gacha/ZZZGachaService.cs:376`（`ZZZGachaLog.xlsx`）、
+`Features/Update/UpdateWindow.xaml.cs:656`（更新日志样式 `Assets/Web/github-markdown.css`）、
+`Features/GameSetting/GenshinHDRLuminanceSettingDialog.xaml.cs:49-51`（HDR 校准三张图 `Scene.jxr`/`Sign.png`/`UI.jxr`）。
+同类但**未改**的一处：`Features/GameInstall/CutsceneResourceWindow.xaml.cs:112,114` 的
+`YuanShen_Data\StreamingAssets\VideoAssets\StandaloneWindows64` —— 那是**游戏安装目录内部**的 Windows 相对路径，
+dwp 前缀下游戏按 Windows 路径寻址，等 `GameInstall` 目录真机验收时再判断要不要转。
+
 **第四个依赖约束（`App.xaml` 资源图）**：`Application.Resources` 里的转换器、画刷、阴影资源来自上游
 `src/Starward/App.xaml`，而 head 有自己的 `Application` 类，上游那份资源图在 spike 里只是作为 `Page` 编译进
 `Starward.App`，**从来没有被加入到实际运行的那个 `Application` 上**。后果不是“少了个转换器”，而是静默的

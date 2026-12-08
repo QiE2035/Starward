@@ -653,7 +653,11 @@ public sealed partial class UpdateWindow : WindowBase
     private async Task<string> RenderMarkdownAsync(string markdown)
     {
         string html = await _releaseClient.RenderGithubMarkdownAsync(markdown);
+#if STARWARD_LINUX
+        var cssFile = Path.Combine(AppContext.BaseDirectory, "Assets", "Web", "github-markdown.css");
+#else
         var cssFile = Path.Combine(AppContext.BaseDirectory, @"Assets\Web\github-markdown.css");
+#endif
         string? css = null;
         if (File.Exists(cssFile))
         {

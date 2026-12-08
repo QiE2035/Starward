@@ -46,9 +46,16 @@ public sealed partial class GenshinHDRLuminanceSettingDialog : ContentDialog
             _displayInformation = DisplayInformation.CreateForWindowId(this.XamlRoot.GetAppWindow().Id);
             _displayInformation.AdvancedColorInfoChanged += _displayInformation_AdvancedColorInfoChanged;
             UpdateDisplayInfomation(_displayInformation);
+#if STARWARD_LINUX
+            string assetFolder = Path.Combine(AppContext.BaseDirectory, "Assets", "Image");
+            sceneBitmap = await CanvasBitmap.LoadAsync(CanvasDevice.GetSharedDevice(), Path.Combine(assetFolder, "Scene.jxr"));
+            moraBitmap = await CanvasBitmap.LoadAsync(CanvasDevice.GetSharedDevice(), Path.Combine(assetFolder, "Sign.png"));
+            uiBitmap = await CanvasBitmap.LoadAsync(CanvasDevice.GetSharedDevice(), Path.Combine(assetFolder, "UI.jxr"));
+#else
             sceneBitmap = await CanvasBitmap.LoadAsync(CanvasDevice.GetSharedDevice(), Path.Combine(AppContext.BaseDirectory, @"Assets\Image\Scene.jxr"));
             moraBitmap = await CanvasBitmap.LoadAsync(CanvasDevice.GetSharedDevice(), Path.Combine(AppContext.BaseDirectory, @"Assets\Image\Sign.png"));
             uiBitmap = await CanvasBitmap.LoadAsync(CanvasDevice.GetSharedDevice(), Path.Combine(AppContext.BaseDirectory, @"Assets\Image\UI.jxr"));
+#endif
             (MaxLuminance, SceneLuminance, UILuminance) = GameSettingService.GetGenshinHDRLuminance(CurrentGameBiz);
             DrawMora();
             DrawScene();

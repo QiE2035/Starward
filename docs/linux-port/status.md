@@ -24,7 +24,7 @@
 |---|---|
 | 上游外壳 `MainWindow`/`MainView` 真机渲染（spike 构建默认入口） | 日志 `upstream main: constructed, windowId=1`、`t=7 root=Grid actual=819.2x512`；横幅轮播 + 游戏切换栏 + miHoYo/HoYoverse 切换可见，`screenshots/upstream-shell.png`；已知输入缺陷见 §3.5 |
 | 上游 `GameSettingPage` 在 Uno head 里渲染并读写设置 | `STARWARD_PROBE=upstream-page`：日志 `navigate returned True`，页面回填 `1920 × 1080` 全屏，`ApplySettingCommand` 写回 `1600 × 900` 窗口化并由 `GameSettingService` 回读一致；截图 `screenshots/upstream-game-setting.png` |
-| 上游 `GameLauncherPage` 在 Uno head 里渲染 | `STARWARD_PROBE=upstream-page STARWARD_PROBE_PAGE=launcher`：日志 `navigate returned True` / `Loaded event fired`，分区下拉、右上设置、右下计时圈与「开始游戏」按钮均在上游 XAML 里（截图 `screenshots/upstream-game-launcher.png`）；壁纸区是黑的（`BackgroundSwitcher` 无图可用，离线），见 §3.5 |
+| 上游 `GameLauncherPage` 在 Uno head 里渲染 | `STARWARD_PROBE=upstream-page STARWARD_PROBE_PAGE=launcher`：日志 `navigate returned True` / `Loaded event fired`，分区下拉、右上设置、右下计时圈与「开始游戏」按钮均在上游 XAML 里；壁纸由上游 `AppBackground` 兜底图 `UI_CutScene_1130320101A.png` 铺满（截图 `screenshots/upstream-game-launcher.png`） |
 | 上游 `GameSettingService` 读写前缀注册表 | `STARWARD_PROBE=upstream-registry`：读 `1920x1080 fullscreen=True`、写 `2560x1440 fullscreen=False` 并回读一致（`registry seam ok`） |
 | dwproton 真实拉起原神并通过反作弊 | 进程链 `proton → steam.exe → YuanShen.exe → BLPlatform64/game_security_protection.exe`，无 1114/643；`screenshots/m1-genshin-agreement.png` |
 | 运行时端到端单测（`STARWARD_E2E=1`） | `ProtonLaunchIntegrationTests`，首建 prefix 328 MB，冷启动 4–8 s |
@@ -111,6 +111,9 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
   `GameEntryService.SetInstallPath` 写入后可直接读出）。上游另有一个 `GameFile.db`（`Starward.GameInstall.GameFileDatabase`），
   那是上游自己的第二个文件，不是移植侧的分叉。
 - 指针输入相关两条见下，是取证误判。
+- **启动页壁纸发黑**：`AppBackground.CurrentGameId` 由 `MainView` 的 `x:Bind` 喂入，裸 `Frame` 探针没有任何人赋值，
+  `BackgroundImageSource` 恒为 null → 页面坐在黑底上。探针补上同一句赋值后，上游兜底图铺满整页（§2 截图）。
+  顺带修掉真实缺陷：上游六处 `@"Assets\..."` 用的是 Windows 分隔符，Linux 上 `File.Exists` 恒 false（见 [`porting-ledger.md`](porting-ledger.md) §2.8）。
 - **启动按钮只剩齿轮**：根因不在状态机也不在转换器，而是**上游 `App.xaml` 的资源图从未进入 head 的
   `Application`**——`x:Bind` 生成的代码用 `ResourceResolverSingleton.ResolveResourceStatic("BoolToVisibilityReversedConverter", …)`
   取转换器，取不到时 `Converter` 为 null，布尔 `false` 被直接赋给 `Visibility`，隐式 bool→Visibility 把面板收成 `Collapsed`。
@@ -123,7 +126,6 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
 | 缺陷 | 现象 | 影响 |
 |---|---|---|
 | 会话锁屏信号缺失 | `WTSRegisterSessionNotification` 跳过，`sessionLocked` 恒 false | 锁屏后计时类逻辑不暂停；需接 `org.freedesktop.login1` 的 `Lock`/`Unlock` |
-| 启动页壁纸区是黑的 | `BackgroundSwitcher` 依赖 `AppBackground` 的图片/视频素材，离线时 0 张可用，页面只剩纯黑底 + 底部两个按钮 | 属素材与 `Background` 目录未验收；接上 `AppBackground` 的素材加载路径后复验 |
 
 取证注意（本机，写下来免得再误判）：`xdotool` 坐标是**逻辑**像素，目标物理点必须先除以 1.25；
 `import -window <id>` 常拿到旧帧，两次截图完全相同不代表界面没变；本机没有 `xwd`，

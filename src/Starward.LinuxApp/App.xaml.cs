@@ -304,6 +304,9 @@ public partial class App : Application
             SeedProbeGame(gameId);
             // STARWARD_PROBE_PAGE picks which upstream page the probe hosts; setting is the default because it
             // is the one that writes through to the prefix registry.
+            // MainView feeds the background layer through an x:Bind on its own CurrentGameId; the probe hosts
+            // AppBackground bare, so the same assignment has to happen here or the page sits on a black canvas.
+            Starward.Features.Background.AppBackground.Current.CurrentGameId = gameId;
             bool launcherPage = Environment.GetEnvironmentVariable("STARWARD_PROBE_PAGE") == "launcher";
             Logger.Info($"upstream probe: navigating to {(launcherPage ? "GameLauncherPage" : "GameSettingPage")} with {gameId}");
             bool ok = launcherPage
@@ -323,6 +326,7 @@ public partial class App : Application
                     if (i == 2)
                     {
                         DumpTextBlocks(launcher);
+                        DumpBackground();
                     }
                     Logger.Info($"upstream probe: launcher state={state} installPath={text} " +
                         $"langStartGame='{Starward.Language.Lang.LauncherPage_StartGame}' langInstall='{Starward.Language.Lang.LauncherPage_InstallGame}'");
@@ -470,6 +474,24 @@ public partial class App : Application
             Logger.Error(ex, "upstream resources merge failed");
         }
 #endif
+    }
+
+    /// <summary>
+    /// Spike only: report the background layer's state, so "black page" can be told apart from "no image source".
+    /// </summary>
+    private static void DumpBackground()
+    {
+        try
+        {
+            var bg = Starward.Features.Background.AppBackground.Current;
+            var source = bg.BackgroundImageSource as Microsoft.UI.Xaml.Media.Imaging.BitmapImage;
+            Logger.Info($"background: game={bg.CurrentGameId} source={source?.UriSource ?? (object?)bg.BackgroundImageSource?.GetType().Name} " +
+                $"isVideo={bg.IsVideoPlaying} canvases={bg.GameBackgrounds?.Count}");
+        }
+        catch (Exception ex)
+        {
+            Logger.Error(ex, "background: state dump failed");
+        }
     }
 
     private static void DumpTextBlocks(Microsoft.UI.Xaml.DependencyObject root)
