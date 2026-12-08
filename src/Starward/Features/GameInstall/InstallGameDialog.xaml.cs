@@ -251,7 +251,13 @@ public sealed partial class InstallGameDialog : ContentDialogBase
             }
             else
             {
+#if STARWARD_LINUX
+                // Linux 没有 Program Files，SpecialFolder.ProgramFiles 返回空串，拼出来的相对路径过不了
+                // Path.IsPathFullyQualified，安装路径框会一直空着。
+                baseFolder = Starward.Linux.Platform.AppDataLayout.DefaultGameRoot;
+#else
                 baseFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "HoYoGame");
+#endif
             }
             string target = Path.Combine(baseFolder, LauncherForInstallPath, GameConfig.InstallationDir);
             if (Path.IsPathFullyQualified(target))

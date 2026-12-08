@@ -22,6 +22,12 @@ public static class AppDataLayout
 
     public static string ConfigPath => Path.Combine(Root, "config.ini");
 
+    /// <summary>
+    /// 上游默认把游戏装到 <c>%ProgramFiles%\HoYoGame</c>；Linux 没有 Program Files，
+    /// 用 <c>~/Games/HoYoGame</c>——和本机既有客户端目录同一层，用户不用改路径。
+    /// </summary>
+    public static string DefaultGameRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Games", "HoYoGame");
+
     /// <summary>Creates the layout and a config file naming the data folder, if the file is not there yet.</summary>
     public static void EnsureSeeded(string language = "zh-CN")
     {

@@ -320,7 +320,19 @@ public partial class App : Application
                 {
                     try
                     {
-                        var dialog = new Starward.Features.GameInstall.InstallGameDialog { XamlRoot = host.XamlRoot };
+                        // 先把对话框依赖的三段资源单独打出来：缺哪一段就在哪一段，不用靠截图猜分支。
+                        var hoyo = Starward.AppConfig.GetService<Starward.GameInstall.HoYoPlayService>();
+                        // 外壳里是 GameSwitcher 在切启动器时建 LauncherConfig→GameId 的映射；探针不起 MainView，
+                        // 就得自己走同一句，否则 GetLauncherConfig 恒 null、对话框只会显示「游戏资源不存在」。
+                        var launchers = Starward.Features.GameSelector.LauncherConfigModel.GetEnabled();
+                        await hoyo.UpdateLauncherClientMapAsync(launchers.Select(x => x.ToLauncherConfig()));
+                        Logger.Info($"install probe: launcherConfig={hoyo.GetLauncherConfig(gameId)?.Id ?? "null"}");
+                        var gameConfig = await hoyo.GetGameConfigAsync(gameId);
+                        Logger.Info($"install probe: gameConfig={(gameConfig is null ? "null" : $"{gameConfig.DefaultDownloadMode}")}");
+                        var package = await hoyo.GetGamePackageAsync(gameId);
+                        Logger.Info($"install probe: package main={(package?.Main?.Major?.Version ?? "null")}");
+                        // CurrentGameId 必须显式给：空值会直接落到「游戏资源不存在」分支，看起来像 API 坏了。
+                        var dialog = new Starward.Features.GameInstall.InstallGameDialog { CurrentGameId = gameId, XamlRoot = host.XamlRoot };
                         Logger.Info($"upstream probe: install dialog XamlRoot={host.XamlRoot is not null}");
                         var result = await dialog.ShowAsync();
                         Logger.Info($"upstream probe: install dialog closed with {result}");

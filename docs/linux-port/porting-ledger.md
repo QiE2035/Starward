@@ -28,7 +28,7 @@
 | Database | 3 | 0 | 1454 | 已纳入编译 | — |
 | Gacha | 32 | 8 | 8866 | 已纳入编译 | — |
 | GameAccount | 4 | 1 | 625 | 已纳入编译 | — |
-| GameInstall | 8 | 4 | 2472 | 已纳入编译 | `InstallGameDialog` 探针可构造并 `ShowAsync`（2026-12-08），内容走「游戏资源不存在」分支，待接真实 API |
+| GameInstall | 8 | 4 | 2472 | 已纳入编译 | 真机验收（2026-12-08）：`InstallGameDialog` 走真实 HoYoPlay API——版本 7.2.0、游戏资源 122.84 GB、语音 13.54 GB、所需空间 140.04 GB、可用空间 433.00 GB，默认路径 `/home/qie2035/Games/HoYoGame/miHoYo/Genshin Impact Game`；真实下载/更新/修复未跑 |
 | GameLauncher | 15 | 8 | 5793 | 已纳入编译 | — |
 | GamepadControl | 2 | 1 | 1430 | 已纳入编译 | — |
 | GameRecord | 31 | 16 | 15675 | 已纳入编译 | — |
@@ -309,6 +309,17 @@ REG_SZ→`string`，其余类型抛 `NotSupportedException`。`GetValueNames`/`G
 同类但**未改**的一处：`Features/GameInstall/CutsceneResourceWindow.xaml.cs:112,114` 的
 `YuanShen_Data\StreamingAssets\VideoAssets\StandaloneWindows64` —— 那是**游戏安装目录内部**的 Windows 相对路径，
 dwp 前缀下游戏按 Windows 路径寻址，等 `GameInstall` 目录真机验收时再判断要不要转。
+
+**第六个缝（安装路径与磁盘空间，2026-12-08）**：`InstallGameDialog.SetDefaultInstallationPath` 默认根目录取
+`Environment.SpecialFolder.ProgramFiles`，Linux 上它是空串，`Path.Combine("", "HoYoGame")` 不是绝对路径，
+`Path.IsPathFullyQualified` 为 false → 安装路径框一直空着、`可用空间` 也不显示（`SetInstallationPath` 没被调到）。
+`DriveHelper` 同族：`GetDriveAvailableSpace`/`GetDriveFormat`/`GetDriveType`/`IsDeviceRemovableOrOnUSB`/`IsDeviceSeekPenalty`
+全部走 `Vanara.PInvoke.Kernel32`（`GetDiskFreeSpaceEx`、`GetVolumeInformation`、`DeviceIoControl` `IOCTL_STORAGE_QUERY_PROPERTY`），
+Linux 上直接 `DllNotFoundException`。已按 `#if STARWARD_LINUX` 给两处补实现：
+
+- `Features/GameInstall/InstallGameDialog.xaml.cs`：默认根目录 → `Starward.Linux.Platform.AppDataLayout.DefaultGameRoot`（`~/Games/HoYoGame`）。
+- `Helpers/DriveHelper.cs`：可用空间 → `DriveInfo.AvailableFreeSpace`（沿路径向上找到真实挂载点）；文件系统 → `DriveInfo.DriveFormat`；
+  类型 → `DriveInfo.DriveType`；可移动介质 → `DriveType.Removable`；寻道开销 → `/sys/block/<dev>/queue/rotational`（`1`=机械）。
 
 **第四个依赖约束（`App.xaml` 资源图）**：`Application.Resources` 里的转换器、画刷、阴影资源来自上游
 `src/Starward/App.xaml`，而 head 有自己的 `Application` 类，上游那份资源图在 spike 里只是作为 `Page` 编译进

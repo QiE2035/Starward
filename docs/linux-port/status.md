@@ -146,8 +146,8 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
 
 1. 数据库已合并（§3.5），移植侧 `Pages/*` 退役时把 `Starward.Linux.Data.StarwardDatabase` 一并删掉，只留上游 `DatabaseService`。
 2. 下一个目录按依赖顺序取 `GameInstall`：`GameLauncher` 页的启动链路已通（§2 表），验证点是用上游 `GameInstallService` 走一次安装目录识别与校验。
-3. `GameInstall` 目录：`InstallGameDialog` 在探针里能构造并 `ShowAsync`（`install dialog XamlRoot=True`），
-   但内容走的是「游戏资源不存在」分支——探针的假游戏没有真实 `GameResource`，这一步要接真实 HoYoPlay API 才能往下验。
+3. `GameInstall` 目录：选址对话框已按真实 API 跑通（版本/资源/空间/默认路径全对，见 [`porting-ledger.md`](porting-ledger.md) §1 表与 §2.8「第六个缝」）。
+   还差真实下载/暂停/续传/修复——那是长任务，要单独排。
 4. 每推进一个目录，同步更新 `porting-ledger.md` 的状态列；运行期缺什么按 `patches.md` 口径补依赖或登记平台缺失。
 5. 登录类维持冻结；非登录部分继续。
 
