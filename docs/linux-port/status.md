@@ -132,91 +132,15 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
   （日志 `upstream resources merged: … converter=BoolToVisibilityReversedConverter`）。细节见 [`porting-ledger.md`](porting-ledger.md) §2.8「第四个依赖约束」。
   同时探针给 seed 的安装目录补了一个空的 `YuanShen.exe`，让 `IsGameExeExistsAsync` 走“已安装”分支。
 
-## 3.6 登录页（Passport）：页面与 API 同源跑通，abort 已定位并绕开（2026-12-08）
-
-上游 `HypLoginWindow` 的 WebView2 路径依赖「同一 URL 内替换响应」，WebKitGTK 没有这个能力
-（[`issues/webkitgtk-resource-replacement.md`](issues/webkitgtk-resource-replacement.md)），此前判为平台缺口。
-本轮换了一条等价路：**页面与 API 都由回环同源提供**，于是页面看到的 origin 与它的 API 同源，Cookie / Referer / 安全上下文都不再错位。
-
-- 新增 [`src/Starward.Linux/Web/HypLoginProxy.cs`](../../src/Starward.Linux/Web/HypLoginProxy.cs)：`HttpListener` 起在 `127.0.0.1:<随机端口>`，
-  静态文件从 `Assets/Web/hyp_cn`（或 `hyp_global`）供给，API 走 `HttpClient` + 服务端 `CookieContainer`；
-  `/_u/<host>/<path>` 形式把真实主机名带在路径里（`IsAllowedHost` 只放行 `*.mihoyo.com` / `*.hoyoverse.com` / `*.tapapis.cn`），
-  另有 `/account/`、`/hyp/`、`/common/`、`/sdk/` 的固定映射。转发时丢掉 `Origin`/`Referer`/`Cookie`，`Set-Cookie` 由容器收下。
-- `HypLoginWindow` 的 Linux 缝（三处）：`WebHost` 返回代理地址、`InitializeWebViewAsync` 里先起代理并跳过 `AddWebResourceRequestedFilter`、
-  `Closed` 里释放代理；`Activate()` 跳过 `User32.SetWindowLong(GWL_HWNDPARENT)` 与 `presenter.IsModal` 等 Win32 语义；
-  **WebView 必须在 `EnsureCoreWebView2Async()` 之前置为 `Visible`**，Skia 宿主是在测量时才创建 WebKitGTK surface，
-  折叠状态下 `EnsureCoreWebView2Async` 会静默挂住（上游是等 `DOMContentLoaded` 才显示）。
-- 页面里的绝对 API URL 由 `JsScript` 里的改写补丁接管：`XMLHttpRequest.open` / `fetch` 把 `*.mihoyo.com` 等绝对地址改写成
-  `location.origin + '/_u/<host><path>'`。Windows 上页面本来就来自 API 主机，这段改写是恒等变换，因此不需要条件编译。
-- 真机证据（`STARWARD_PROBE=hyp-login`，`STARWARD_HYPLOGIN_TRACE=1`）：页面加载后打到代理的请求里
-  `getGames`、`getGameConfigs`、`getAgreementVersion`、`getNotification`、`ptolemaios_api/api/getLatestRelease`、
-  `webstatic` 的多语言 JSON、`h5log` 批量上报**全部 200**；桥协议双向可用（34 条 `{"kind":"listen"…}` / `{"kind":"invoke"…}` 消息进来，
-  `clientQuery getSettings` 由上游代码回 `{"language":"zh-cn"}`）。
-- 截图：`screenshots/hyp-login-spa-rendered.png`（819×512）是页面在 WebKitGTK 里画出第一个弹窗（「网络请求异常」——
-  改写补丁生效前的那一版）的实证，用来说明渲染与 `x:Bind` 之外的 Web 层是真的在跑；之后再没截到干净画面，因为进程很快就 abort。
-- **根因（已修，2026-12-08 第 28 轮）**：`WebResourceResponseReceived` 在 Linux 上**不能订阅**。上游
-  `HypLoginWindow.CoreWebView2_WebResourceResponseReceived` 只是为了一次登录 POST 的结果而去读正文，但这个回调
-  是「每个响应都进托管代码」——页面启动要过 100+ 个响应，每次都在 `args.Request.Uri` / `args.Request.Method`
-  的取值上穿过 WebKitGTK 绑定；几秒后进程就在 `libcoreclr.so` 里 `__stack_chk_fail`。关掉订阅后 **3/3 运行都活到 t=9**。
-- 同一条数据的替代取法：登录 POST 的响应正文由回环代理直接看见，于是 `HypLoginProxy` 新增
-  `event Action<string>? AccountResponse`（只在 `POST` + 路径含 `/account/` 时触发），`HypLoginWindow` 在 Linux 上
-  改订这个事件、`DispatcherQueue.TryEnqueue` 回 UI 线程，与 Windows 路径共用新抽出的 `HandleAccountResponseAsync(body)`。
-  两平台拿到的是同一份数据，Linux 不再走 per-response 回调。
-- 二分证据（每格至少 2 次运行）：真实页面 + 代理 **且订阅** 该回调 → 崩；真实页面 + 代理 **不订阅** → 5/5 干净；
-  裸 `WebView2` + 代理 + 400 次并发 fetch → 干净；真实页面 + `LocalContentHost`（无代理）→ 3/3 干净；
-  空页面 / 纯 CSS / 300 KB 桥消息 / 40 KB document-start 注入 → 全部干净。所以「页面体量、JIT、合成、图片 404、日志、桥消息」都不是原因。
-- 诊断开关保留（都在 `HypLoginWindow`，`#if STARWARD_LINUX`）：`STARWARD_HYPLOGIN_NOBRIDGE=1`（不订阅桥）、
-  `STARWARD_HYPLOGIN_NORESPHANDLER=1`（不订阅响应回调，即现在的默认行为）、`STARWARD_HYPLOGIN_NOEFFECTS=1`
-  （注入去动效样式）、`STARWARD_HYPLOGIN_NOJS`（无效，见下）、`STARWARD_HYPLOGIN_FAILAPI=1`（API 一律 500）。
-- **画面为什么是白的（已定性，2026-12-08 第 29 轮）**：`Uno.UI.WebView.X11`（包 `uno.winui.webview.x11/7.0.65`）把 WebKitGTK 的视图画在一个**独立的 X11 子窗口**里
-  （`xwininfo -root -tree` 能看到 `"Uno WebView <n>": ("Starward" "Starward") 1024x580+0+60`，`Override Redirect: yes`，`Map State: IsViewable`），
-  与 Uno 自己的 Skia 表面是两个窗口。所以：
-  - **应用跑在 X11 后端**（`env -u WAYLAND_DISPLAY`）时，那个子窗口真的在屏幕上，`import -window <child>` 能取到内容——本次拿到
-    `docs/linux-port/screenshots/hyp-login-spa.png`（1024×580，深色 hub：miHoYo 标志、右下角窗口按钮、横幅与五个游戏 tile，
-    「崩坏：因缘精灵」带黄色选中框，其余是 星布谷地 / 绝区零 / 崩坏：星穹铁道 / 原神）；
-  - **应用跑在 Wayland 原生后端**时没有 X11 子窗口可依附，WebView 内容**永远不出现**，只有 Uno 表面（白底 + InfoBar）。
-  - `kwin-mcp`/`spectacle` 对**应用窗口**截图只能拿到 Uno 表面，看不出 WebView 内容；要看 WebView 必须 `import -window <child id>`。
-- 这条是平台的硬约束，不是配置项：要么强制 X11 后端（`GDK_BACKEND=x11` / 不设 `WAYLAND_DISPLAY`），要么自己把 WebKitGTK 的 DMABUF 合成进 Skia 表面。
-  登录这项功能在「Wayland 原生」下不可用，已记进 §2 缺陷表。
-- 页面 tile 的图片是空白的（代理把 `webstatic` 图片请求记成 404 → 兜底透明像素），文字与布局都正常。
-- **WebView 里的输入是通的**：`xdotool mousemove --window <child> 980 410 click 1`（点「原神」tile）后页面立刻变——
-  弹出「网络请求异常 / 检测到长时间没有服务响应」对话框（`docs/linux-port/screenshots/hyp-login-api-error.png`）。
-  即 X11 子窗口收得到指针，之前「输入不可用」的结论只适用于 Uno 表面上的 XAML 控件。
-- **hub 的 API 是通的（第 30 轮订正）**：`TRACE=1` 的完整记录里有 115 条代理记录，其中
-  `GET /_u/hyp-api.mihoyo.com/hyp/hyp-connect/api/getGames`、`getGameConfigs`、`getAgreementVersion`、`getNotification`
-  全部 **200**，`webstatic` 的 i18n json 也 200；所以「页面拿不到数据」这条不成立，之前「代理一条 API 都没收到」是我按行过滤看错了。
-- 页面与宿主之间的桥也在工作：`{"kind":"query","action":"getSettings"}` → 用当前语言回 `{"language":"…"}`，
-  `{"kind":"query","action":"getLocalGameInfo"}` → 回 `{}`（两个 query：q2/q3）；另有 15 条 `listen` 与 2 条 `invoke trackBiz`。
-- **剩下的缺口**：点「原神」tile 之后页面不再发任何 API 请求，视图先弹出「网络请求异常」，再点一次就整片空白。
-  已加诊断开关 `STARWARD_HYPLOGIN_REQLOG=1`（订阅 `NavigationStarting` / `NewWindowRequested` / `DOMContentLoaded` 并打 stderr，
-  都是低频事件，不会碰 `WebResourceResponseReceived` 那条会崩的路）：实测**没有**新导航、没有新窗口、DOM 也只加载一次，
-  所以页面没有「跳去另一个站点失败」，是它自己停在这一步等某个东西。
-- 下一步（具体）：用注入脚本把页面里可见的按钮/链接文本报回来（`HostQuery` 的 `resolve` 通道已可用），
-  找到真正的「登录」入口而不是靠猜坐标点 tile；同时把 `getLocalGameInfo` 的回复换成真实本地游戏列表（现在恒 `{}`，可能是页面停住的原因之一）。
-
-**仍然存在的缺陷**：
-
-| 缺陷 | 现象 | 影响 |
-|---|---|---|
-| 输入注入不可复现 | 见上表：本机 GUI 注入拿不到任何 XAML 事件 | 真机交互验收只能走探针；若换机器/换合成器需重测 |
-| 登录页在 Wayland 原生后端不可见 | `Uno.UI.WebView.X11` 只把 WebKit 画进 X11 子窗口，Wayland 下没有依附点（§3.6） | 强制 X11 后端可绕；Wayland 原生需要自己合成 |
-| 登录页 tile 图片空白 | `webstatic` 的 `/images/…` 经代理 404 → 兜底透明像素（§3.6 末段） | 图文混排已正常，图片待补 |
-| 登录入口点不动 | 点 tile 后页面停住/空白，无新导航、无新窗口、无后续 API（§3.6） | 需要按 DOM 找真正的登录按钮，并补 `getLocalGameInfo` 真实回复 |
-
-取证注意（本机，写下来免得再误判）：`xdotool` 坐标是**逻辑**像素，目标物理点必须先除以 1.25；
-`import -window <id>` 常拿到旧帧，两次截图完全相同不代表界面没变；本机没有 `xwd`，
-`import -window root` 报 `missing an image filename`；点击前先 `xdotool windowactivate <id>`。
-
 ## 4. 下一步（按顺序）
 
 1. 数据库已合并（§3.5），移植侧 `Pages/*` 退役时把 `Starward.Linux.Data.StarwardDatabase` 一并删掉，只留上游 `DatabaseService`。
-2. 下一个目录按依赖顺序取 `GameInstall`：`GameLauncher` 页的启动链路已通（§2 表），验证点是用上游 `GameInstallService` 走一次安装目录识别与校验。
-3. 登录页：先定位 §3.6 的 abort（最小复现：空页面 + 同一宿主），再跑扫码登录一次。
-4. `GameInstall` 目录：选址对话框已按真实 API 跑通（版本/资源/空间/默认路径全对，见 [`porting-ledger.md`](porting-ledger.md) §1 表与 §2.8「第六个缝」）。
+2. `GameInstall` 目录：选址对话框已按真实 API 跑通（版本/资源/空间/默认路径全对，见 [`porting-ledger.md`](porting-ledger.md) §1 表与 §2.8「第六个缝」）；
    还差真实下载/暂停/续传/修复——那是长任务，要单独排。
-4. 每推进一个目录，同步更新 `porting-ledger.md` 的状态列；运行期缺什么按 `patches.md` 口径补依赖或登记平台缺失。
-5. 登录类维持冻结；非登录部分继续。
-6. 功能页数据面的边界已量清（[`porting-ledger.md`](porting-ledger.md) §2.10.2）：17 页首屏全部停在**应有的空状态**，设置面九个子页读到真实值（§2.10.1）。剩下的数据缺口只来自登录态与游戏数据，不再是界面缺陷；下一个真正的缺口是 WebView 登录（见阻塞表）。
+3. 每推进一个目录，同步更新 `porting-ledger.md` 的状态列；运行期缺什么按 `patches.md` 口径补依赖或登记平台缺失。
+4. 登录类维持冻结（R8.1/R8.5），不写替代实现，也不在推进序列里。
+5. 功能页数据面的边界已量清（[`porting-ledger.md`](porting-ledger.md) §2.10.2）：17 页首屏全部停在**应有的空状态**，设置面九个子页读到真实值（§2.10.1）。
+   剩下的数据缺口只来自登录态与游戏数据，不再是界面缺陷。
 
 ## 5. 现行实测事实索引
 
@@ -240,5 +164,8 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
 | F40 | `ComboBox`/`NumberBox` 只有在页面自己赋值后才显示设置值；页面加载链一断，界面就停在控件默认值，**不要**据此判断绑定坏了 |
 | F43 | 会话锁屏在 Linux 上由 login1 的 `Lock`/`Unlock` 信号取代 `WTSRegisterSessionNotification`：`SessionLockMonitor` 订阅后用上游同一条 `MainWindowStateChangedMessage{SessionLock=true}` 通知（`porting-ledger.md` §2.11，真机以 `gdbus emit` 注入验证） |
 | F42 | 设置页九个子页在不登录的情况下全部读到真实值（版本、数据文件夹、截图目录、语言、下载限速、UIGF 版本），路径统一落在 `<data>/Starward/userdata` 之下；`AdvancedSetting` 显示「已是安装版」是上游非便携分支的固定文案，不是缺陷（证据 `porting-ledger.md` §2.10.1） |
+| F43 | 本地自行构建的 `Uno.UI.WebView.X11.dll` 会让 WebView 整片白屏（同一二进制换回包内官方原件即恢复）；`tools/build-uno-fork.sh` 因此只构建 fork 里真改过的程序集，这个不建、也不投放 |
+| F44 | WebKitGTK 的视图画在独立的 X11 子窗口（`"Uno WebView <n>"`，`Override Redirect: yes`）里：`import -window <子窗口 id>` 才能取到画面，应用跑 Wayland 原生后端时没有依附点、内容不可见 |
+| F45 | 2026-12-08 曾按「回环同源代理」方向对登录页做过一轮取证（代理、桥诊断、点击试验），经用户裁定后**全部回滚**：代理代码、登录页 Linux 缝、探针分支、§3.6 与 `porting-ledger` §2.12 均已删除；登录类功能继续按 R8.1/R8.5 冻结 |
 | F41 | 第三方「Uno 资产」是编自 Uno 6 的预编译 XAML，Uno 7 的类型改名/降可见性都会在**运行期**才炸（`FrameworkElement.BackgroundProperty` 不存在、`FrameworkTemplateBuilder` 移命名空间、模板工厂构造函数由公开变 internal）。定位靠 `ilpatch --find-type`，修法靠 `--retarget-call` / `--retarget-type` + fork 放开可见性（P22–P24） |
 | F27/F28 | Tmds `MessageWriter` 是带偏移的 ref struct，传参即丢正文；`av` 节点必须先写 variant 签名 |
