@@ -34,12 +34,31 @@ public sealed partial class HypLoginWindow : WindowBase
     public ServerRegion ServerRegion { get; set; }
 
 
-    private string? WebHost => ServerRegion switch
+    private string? WebHost
     {
-        ServerRegion.miHoYo => "https://hyp-api.mihoyo.com",
-        ServerRegion.HoYoverse => "https://sg-hyp-api.hoyoverse.com",
-        _ => null,
-    };
+        get
+        {
+#if STARWARD_LINUX
+            // The page and its API are served from one loopback origin (Starward.Linux.Web.HypLoginProxy),
+            // because WebKitGTK cannot keep the real origin the way WebView2 does.
+            return _linuxProxy?.BaseAddress.GetLeftPart(UriPartial.Authority);
+#else
+            return ServerRegion switch
+            {
+                ServerRegion.miHoYo => "https://hyp-api.mihoyo.com",
+                ServerRegion.HoYoverse => "https://sg-hyp-api.hoyoverse.com",
+                _ => null,
+            };
+#endif
+        }
+    }
+
+
+#if STARWARD_LINUX
+
+    private Starward.Linux.Web.HypLoginProxy? _linuxProxy;
+
+#endif
 
 
 
@@ -70,6 +89,12 @@ public sealed partial class HypLoginWindow : WindowBase
 
     public new void Activate()
     {
+#if STARWARD_LINUX
+        // No owner window to attach to and no modal flag to set: on Skia the window is a surface the
+        // compositor owns, so the dialog is simply sized and centred.
+        CenterInScreen(520, 740);
+        base.Activate();
+#else
         User32.SetWindowLong(WindowHandle, User32.WindowLongFlags.GWL_HWNDPARENT, ParentWindowHandle);
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
@@ -82,6 +107,7 @@ public sealed partial class HypLoginWindow : WindowBase
         }
         CenterInScreen(520, 740);
         base.Activate();
+#endif
     }
 
 
@@ -121,6 +147,10 @@ public sealed partial class HypLoginWindow : WindowBase
     {
         try
         {
+#if STARWARD_LINUX
+            _linuxProxy?.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            _linuxProxy = null;
+#endif
             UrlProtocolService.UnregisterHypLoginProtocol();
             _loginTaskSource?.TrySetResult(null);
         }
@@ -130,6 +160,10 @@ public sealed partial class HypLoginWindow : WindowBase
 
     private async void Grid_Loaded(object sender, RoutedEventArgs e)
     {
+        if (Environment.GetEnvironmentVariable("STARWARD_HYPLOGIN_TRACE") is "1")
+        {
+            Console.Error.WriteLine("[hyplogin] Grid_Loaded");
+        }
         await InitializeWebViewAsync();
     }
 
@@ -138,7 +172,16 @@ public sealed partial class HypLoginWindow : WindowBase
     {
         try
         {
+#if STARWARD_LINUX
+            // The Skia host creates the WebKitGTK surface when the control is measured, so it has to be
+            // visible before the core is requested; upstream shows it only once the document has loaded.
+            webview.Visibility = Visibility.Visible;
+#endif
             await webview.EnsureCoreWebView2Async();
+            if (Environment.GetEnvironmentVariable("STARWARD_HYPLOGIN_TRACE") is "1")
+            {
+                Console.Error.WriteLine("[hyplogin] core ready");
+            }
             webview.CoreWebView2.Settings.IsWebMessageEnabled = true;
             webview.CoreWebView2.WebResourceRequested += CoreWebView2_WebResourceRequested;
             webview.CoreWebView2.WebMessageReceived += CoreWebView2_WebMessageReceived;
@@ -146,13 +189,28 @@ public sealed partial class HypLoginWindow : WindowBase
             webview.CoreWebView2.WebResourceResponseReceived += CoreWebView2_WebResourceResponseReceived;
 
             await webview.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(JsScript);
+#if STARWARD_LINUX
+            // The bundle is served by the proxy itself, so there is no resource filter to install.
+            string bundle = Path.Combine(AppContext.BaseDirectory, "Assets", "Web",
+                ServerRegion is ServerRegion.miHoYo ? "hyp_cn" : "hyp_global");
+            _linuxProxy = Starward.Linux.Web.HypLoginProxy.Start(bundle);
+            if (Environment.GetEnvironmentVariable("STARWARD_HYPLOGIN_TRACE") is "1")
+            {
+                Console.Error.WriteLine($"[hyplogin] bundle={bundle} proxy={_linuxProxy.BaseAddress}");
+            }
+#else
             webview.CoreWebView2.AddWebResourceRequestedFilter($"{WebHost}/*", CoreWebView2WebResourceContext.All);
+#endif
 
             string url = $"{WebHost}/index.html{BuildUrlQuery()}";
             webview.CoreWebView2.Navigate(url);
         }
         catch (Exception ex)
         {
+            if (Environment.GetEnvironmentVariable("STARWARD_HYPLOGIN_TRACE") is "1")
+            {
+                Console.Error.WriteLine($"[hyplogin] webview init failed: {ex}");
+            }
             _loginTaskSource?.TrySetException(ex);
         }
     }
@@ -273,6 +331,12 @@ public sealed partial class HypLoginWindow : WindowBase
     private void CoreWebView2_WebMessageReceived(CoreWebView2 sender, CoreWebView2WebMessageReceivedEventArgs args)
     {
         string json = args.TryGetWebMessageAsString();
+#if STARWARD_LINUX
+        if (Environment.GetEnvironmentVariable("STARWARD_HYPLOGIN_TRACE") is "1")
+        {
+            Console.Error.WriteLine($"[hyplogin] message: {json?[..Math.Min(json.Length, 200)]}");
+        }
+#endif
         if (string.IsNullOrWhiteSpace(json))
         {
             return;
@@ -559,6 +623,42 @@ public sealed partial class HypLoginWindow : WindowBase
             localStorage.clear();
             if (window.__swHostInstalled) { return; }
             window.__swHostInstalled = true;
+
+            // Keep the page and its API on one origin. On Windows the page is served from the API host, so
+            // this rewrite is a no-op; on Linux the page comes from loopback (Starward.Linux.Web.HypLoginProxy)
+            // and the API has to follow it, or every call is a cross-origin request the service rejects.
+            (function () {
+                if (window.__swApiRewrite) { return; }
+                window.__swApiRewrite = true;
+                var allowed = ['.mihoyo.com', '.hoyoverse.com', '.tapapis.cn', '.yuanshen.com'];
+                function rewrite(u) {
+                    try {
+                        var url = new URL(u, location.href);
+                        if (url.origin === location.origin) { return u; }
+                        for (var i = 0; i < allowed.length; i++) {
+                            var suffix = allowed[i];
+                            if (url.hostname === suffix.slice(1) || url.hostname.endsWith(suffix)) {
+                                return location.origin + '/_u/' + url.host + url.pathname + url.search;
+                            }
+                        }
+                    } catch (e) { }
+                    return u;
+                }
+                var open = XMLHttpRequest.prototype.open;
+                XMLHttpRequest.prototype.open = function (method, url) {
+                    var args = Array.prototype.slice.call(arguments);
+                    args[1] = rewrite(url);
+                    return open.apply(this, args);
+                };
+                if (window.fetch) {
+                    var realFetch = window.fetch;
+                    window.fetch = function (input, init) {
+                        if (typeof input === 'string') { input = rewrite(input); }
+                        else if (input && input.url) { input = new Request(rewrite(input.url), input); }
+                        return realFetch.call(window, input, init);
+                    };
+                }
+            })();
 
             var listeners = {};
             var pending = {};

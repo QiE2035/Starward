@@ -132,11 +132,40 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
   （日志 `upstream resources merged: … converter=BoolToVisibilityReversedConverter`）。细节见 [`porting-ledger.md`](porting-ledger.md) §2.8「第四个依赖约束」。
   同时探针给 seed 的安装目录补了一个空的 `YuanShen.exe`，让 `IsGameExeExistsAsync` 走“已安装”分支。
 
+## 3.6 登录页（Passport）：整页能在 WebKitGTK 里跑起来，进程随后 abort（2026-12-08）
+
+上游 `HypLoginWindow` 的 WebView2 路径依赖「同一 URL 内替换响应」，WebKitGTK 没有这个能力
+（[`issues/webkitgtk-resource-replacement.md`](issues/webkitgtk-resource-replacement.md)），此前判为平台缺口。
+本轮换了一条等价路：**页面与 API 都由回环同源提供**，于是页面看到的 origin 与它的 API 同源，Cookie / Referer / 安全上下文都不再错位。
+
+- 新增 [`src/Starward.Linux/Web/HypLoginProxy.cs`](../../src/Starward.Linux/Web/HypLoginProxy.cs)：`HttpListener` 起在 `127.0.0.1:<随机端口>`，
+  静态文件从 `Assets/Web/hyp_cn`（或 `hyp_global`）供给，API 走 `HttpClient` + 服务端 `CookieContainer`；
+  `/_u/<host>/<path>` 形式把真实主机名带在路径里（`IsAllowedHost` 只放行 `*.mihoyo.com` / `*.hoyoverse.com` / `*.tapapis.cn`），
+  另有 `/account/`、`/hyp/`、`/common/`、`/sdk/` 的固定映射。转发时丢掉 `Origin`/`Referer`/`Cookie`，`Set-Cookie` 由容器收下。
+- `HypLoginWindow` 的 Linux 缝（三处）：`WebHost` 返回代理地址、`InitializeWebViewAsync` 里先起代理并跳过 `AddWebResourceRequestedFilter`、
+  `Closed` 里释放代理；`Activate()` 跳过 `User32.SetWindowLong(GWL_HWNDPARENT)` 与 `presenter.IsModal` 等 Win32 语义；
+  **WebView 必须在 `EnsureCoreWebView2Async()` 之前置为 `Visible`**，Skia 宿主是在测量时才创建 WebKitGTK surface，
+  折叠状态下 `EnsureCoreWebView2Async` 会静默挂住（上游是等 `DOMContentLoaded` 才显示）。
+- 页面里的绝对 API URL 由 `JsScript` 里的改写补丁接管：`XMLHttpRequest.open` / `fetch` 把 `*.mihoyo.com` 等绝对地址改写成
+  `location.origin + '/_u/<host><path>'`。Windows 上页面本来就来自 API 主机，这段改写是恒等变换，因此不需要条件编译。
+- 真机证据（`STARWARD_PROBE=hyp-login`，`STARWARD_HYPLOGIN_TRACE=1`）：页面加载后打到代理的请求里
+  `getGames`、`getGameConfigs`、`getAgreementVersion`、`getNotification`、`ptolemaios_api/api/getLatestRelease`、
+  `webstatic` 的多语言 JSON、`h5log` 批量上报**全部 200**；桥协议双向可用（34 条 `{"kind":"listen"…}` / `{"kind":"invoke"…}` 消息进来，
+  `clientQuery getSettings` 由上游代码回 `{"language":"zh-cn"}`）。
+- 截图：`screenshots/hyp-login-spa-rendered.png`（819×512）是页面在 WebKitGTK 里画出第一个弹窗（「网络请求异常」——
+  改写补丁生效前的那一版）的实证，用来说明渲染与 `x:Bind` 之外的 Web 层是真的在跑；之后再没截到干净画面，因为进程很快就 abort。
+- 阻塞：页面跑起来 **约 4–5 秒后进程 abort**，日志尾部是
+  `GLib-GObject-CRITICAL **: g_object_remove_toggle_ref: assertion 'G_IS_OBJECT (object)' failed` 紧跟
+  `*** stack smashing detected ***: terminated`；`WEBKIT_DISABLE_DMABUF_RENDERER=1` 与 `WEBKIT_DISABLE_COMPOSITING_MODE=1` 都不改变结果。
+  这是 WebKitGTK 与 Uno X11/Wayland 宿主之间的原生层问题，登录流程因此还走不到扫码/短信那一步；下一步按「先定位最小复现（空页面 + 同宿主）
+  → 再看是否与图片 404 重试或页面体积有关」推进。
+
 **仍然存在的缺陷**：
 
 | 缺陷 | 现象 | 影响 |
 |---|---|---|
 | 输入注入不可复现 | 见上表：本机 GUI 注入拿不到任何 XAML 事件 | 真机交互验收只能走探针；若换机器/换合成器需重测 |
+| 登录页进程 abort | 页面加载后约 4–5 秒 `stack smashing detected`（§3.6） | 登录流程（扫码/短信/密码）尚未接通 |
 
 取证注意（本机，写下来免得再误判）：`xdotool` 坐标是**逻辑**像素，目标物理点必须先除以 1.25；
 `import -window <id>` 常拿到旧帧，两次截图完全相同不代表界面没变；本机没有 `xwd`，
@@ -146,7 +175,8 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
 
 1. 数据库已合并（§3.5），移植侧 `Pages/*` 退役时把 `Starward.Linux.Data.StarwardDatabase` 一并删掉，只留上游 `DatabaseService`。
 2. 下一个目录按依赖顺序取 `GameInstall`：`GameLauncher` 页的启动链路已通（§2 表），验证点是用上游 `GameInstallService` 走一次安装目录识别与校验。
-3. `GameInstall` 目录：选址对话框已按真实 API 跑通（版本/资源/空间/默认路径全对，见 [`porting-ledger.md`](porting-ledger.md) §1 表与 §2.8「第六个缝」）。
+3. 登录页：先定位 §3.6 的 abort（最小复现：空页面 + 同一宿主），再跑扫码登录一次。
+4. `GameInstall` 目录：选址对话框已按真实 API 跑通（版本/资源/空间/默认路径全对，见 [`porting-ledger.md`](porting-ledger.md) §1 表与 §2.8「第六个缝」）。
    还差真实下载/暂停/续传/修复——那是长任务，要单独排。
 4. 每推进一个目录，同步更新 `porting-ledger.md` 的状态列；运行期缺什么按 `patches.md` 口径补依赖或登记平台缺失。
 5. 登录类维持冻结；非登录部分继续。

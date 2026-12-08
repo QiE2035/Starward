@@ -117,12 +117,49 @@ public partial class App : Application
         {
             _ = ShowUpstreamProbePageAsync();
         }
+        else if (probe == "hyp-login")
+        {
+            _ = ShowHypLoginProbeAsync();
+        }
         else if (probe == "upstream-main" || upstreamShell)
         {
             _ = ShowUpstreamMainWindowAsync();
         }
 #endif
     }
+
+    /// <summary>
+    /// Opens the upstream login window on its loopback origin and records every request the page makes,
+    /// so "does the login page work without WebView2's response replacement" has an answer with evidence.
+    /// </summary>
+    private async Task ShowHypLoginProbeAsync()
+    {
+        try
+        {
+            Starward.Linux.Platform.AppDataLayout.EnsureSeeded();
+            Starward.AppConfig.CheckEnviroment();
+            Starward.Linux.Web.HypLoginProxy.Trace = line => Logger.Info($"hyp login page: {line}");
+
+            var window = new Starward.Features.Passport.HypLoginWindow
+            {
+                ServerRegion = Starward.Core.ServerRegion.miHoYo,
+            };
+            window.Activate();
+            Logger.Info("hyp login probe: window activated");
+
+            for (int i = 0; i < 10; i++)
+            {
+                await Task.Delay(2000);
+                var root = window.Content as Microsoft.UI.Xaml.FrameworkElement;
+                Logger.Info($"hyp login probe: t={i} content={window.Content?.GetType().Name} size={root?.ActualWidth}x{root?.ActualHeight} title={window.Title}");
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Error(ex, "hyp login probe failed");
+        }
+    }
+
 
     /// <summary>The rows the panel shows on right-click; ids follow the DBusMenu contract (1-based, 0 is the root).</summary>
     private static MenuItem[] BuildTrayMenu() =>
