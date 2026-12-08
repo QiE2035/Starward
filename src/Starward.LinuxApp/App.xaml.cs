@@ -200,6 +200,138 @@ public partial class App : Application
                 </body></html>
                 """);
 
+            if (mode == "inject")
+            {
+                // Trivial page plus a document-start user script, sized by STARWARD_MIN_INJECT bytes: tests
+                // whether the injection path itself is what corrupts the stack.
+                await File.WriteAllTextAsync(Path.Combine(root, "index.html"),
+                    "<!doctype html><html><head><meta charset='utf-8'><title>inject</title></head>" +
+                    "<body style='background:#123;color:#fff;font:24px sans-serif'><div id=t>inject</div>" +
+                    "<script>let n=0;setInterval(()=>{document.getElementById('t').textContent='tick '+(++n);},250)</script></body></html>");
+                using var injectHost = Starward.Linux.Web.LocalContentHost.Start(root);
+                int size = int.TryParse(Environment.GetEnvironmentVariable("STARWARD_MIN_INJECT"), out int sz) ? sz : 40000;
+                string script = "window.__pad = '" + new string('x', size) + "';";
+                var iv = new Microsoft.UI.Xaml.Controls.WebView2 { Visibility = Microsoft.UI.Xaml.Visibility.Visible };
+                var iw = new Microsoft.UI.Xaml.Window { Content = iv, Title = "Starward inject" };
+                iw.Activate();
+                await iv.EnsureCoreWebView2Async();
+                await iv.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(script);
+                iv.CoreWebView2.Navigate(injectHost.BaseAddress + "index.html");
+                Logger.Info($"webview min: inject navigate with {size} byte script");
+                for (int i = 0; i < 10; i++)
+                {
+                    await Task.Delay(2000);
+                    Logger.Info($"webview min: t={i} alive");
+                }
+                Logger.Info("webview min: inject survived");
+                return;
+            }
+
+            if (mode == "bundleproxy")
+            {
+                // The real bundle served and answered by our proxy, in a bare WebView: no JsScript, no
+                // HypLoginWindow. Isolates our injected page script from the server side.
+                string bundleDir = Path.Combine(AppContext.BaseDirectory, "Assets", "Web", "hyp_cn");
+                await using var proxy = Starward.Linux.Web.HypLoginProxy.Start(bundleDir);
+                var bv = new Microsoft.UI.Xaml.Controls.WebView2 { Visibility = Microsoft.UI.Xaml.Visibility.Visible };
+                var bw = new Microsoft.UI.Xaml.Window { Content = bv, Title = "Starward bundleproxy" };
+                bw.Activate();
+                await bv.EnsureCoreWebView2Async();
+                bv.CoreWebView2.Navigate(proxy.BaseAddress + "index.html");
+                Logger.Info($"webview min: bundleproxy navigate {proxy.BaseAddress}index.html");
+                for (int i = 0; i < 10; i++)
+                {
+                    await Task.Delay(2000);
+                    Logger.Info($"webview min: t={i} alive");
+                }
+                Logger.Info("webview min: bundleproxy survived");
+                return;
+            }
+
+            if (mode == "proxymin")
+            {
+                // Trivial HTML served through our proxy into a WebView: no login bundle involved.
+                await File.WriteAllTextAsync(Path.Combine(root, "index.html"),
+                    "<!doctype html><html><head><meta charset='utf-8'><title>proxymin</title></head>" +
+                    "<body style='background:#123;color:#fff;font:24px sans-serif'><div id=t>proxymin</div>" +
+                    "<script>let n=0;setInterval(()=>{document.getElementById('t').textContent='tick '+(++n);}," +
+                    "250);Promise.all(Array.from({length:__N__},()=>fetch('/hyp/hyp-connect/api/getGames?launcher_id=x').then(r=>r.status)))}" +
+                    "</script></body></html>");
+                if (Environment.GetEnvironmentVariable("STARWARD_MIN_BIG") is "1")
+                {
+                    // Copy the bundle's big scripts, then fetch them repeatedly: tests large response bodies
+                    // through the listener while WebKit is reading them.
+                    string bundleDir = Path.Combine(AppContext.BaseDirectory, "Assets", "Web", "hyp_cn");
+                    foreach (string js in Directory.GetFiles(bundleDir, "*.js"))
+                    {
+                        File.Copy(js, Path.Combine(root, Path.GetFileName(js)), true);
+                    }
+                    string biggest = Directory.GetFiles(root, "*.js")
+                        .OrderByDescending(static x => new FileInfo(x).Length)
+                        .Select(Path.GetFileName)
+                        .First()!;
+                    await File.WriteAllTextAsync(Path.Combine(root, "index.html"),
+                        "<!doctype html><html><head><meta charset='utf-8'><title>big</title></head>" +
+                        "<body style='background:#123;color:#fff;font:24px sans-serif'><div id=t>big</div>" +
+                        $"<script>let n=0;setInterval(()=>{{document.getElementById('t').textContent='tick '+(++n);}},250);" +
+                        $"Promise.all(Array.from({{length:40}},()=>fetch('/{biggest}').then(r=>r.arrayBuffer())));" +
+                        "</script></body></html>");
+                    Logger.Info($"webview min: big mode fetching {biggest} x40");
+                }
+                await using var proxy = Starward.Linux.Web.HypLoginProxy.Start(root);
+                int fetches = int.TryParse(Environment.GetEnvironmentVariable("STARWARD_MIN_FETCH"), out int f) ? f : 20;
+                await File.WriteAllTextAsync(Path.Combine(root, "index.html"),
+                    (await File.ReadAllTextAsync(Path.Combine(root, "index.html"))).Replace("__N__", fetches.ToString()));
+                Logger.Info($"webview min: proxymin with {fetches} fetches");
+                var pv = new Microsoft.UI.Xaml.Controls.WebView2 { Visibility = Microsoft.UI.Xaml.Visibility.Visible };
+                var pw = new Microsoft.UI.Xaml.Window { Content = pv, Title = "Starward proxymin" };
+                pw.Activate();
+                await pv.EnsureCoreWebView2Async();
+                pv.CoreWebView2.Navigate(proxy.BaseAddress + "index.html");
+                Logger.Info($"webview min: proxymin navigate {proxy.BaseAddress}index.html");
+                for (int i = 0; i < 10; i++)
+                {
+                    await Task.Delay(2000);
+                    Logger.Info($"webview min: t={i} alive");
+                }
+                Logger.Info("webview min: proxymin survived");
+                return;
+            }
+
+            if (mode == "proxy")
+            {
+                // Drives the login proxy with plain HTTP and no WebView at all: isolates whether the abort
+                // comes from the listener path rather than from anything the page renders.
+                string bundle = Path.Combine(AppContext.BaseDirectory, "Assets", "Web", "hyp_cn");
+                await using var proxy = Starward.Linux.Web.HypLoginProxy.Start(bundle);
+                using var client = new System.Net.Http.HttpClient();
+                int failures = 0;
+                for (int i = 0; i < 240; i++)
+                {
+                    try
+                    {
+                        using var resp = await client.GetAsync($"{proxy.BaseAddress}index.html");
+                        _ = await resp.Content.ReadAsByteArrayAsync();
+                        using var apiResp = await client.GetAsync($"{proxy.BaseAddress}getGames?launcher_id=jGHBHlcOq1");
+                        _ = await apiResp.Content.ReadAsStringAsync();
+                    }
+                    catch (Exception ex)
+                    {
+                        failures++;
+                        if (failures < 3)
+                        {
+                            Logger.Warn($"webview min: proxy request failed {ex.GetType().Name}");
+                        }
+                    }
+                    if (i % 40 == 39)
+                    {
+                        Logger.Info($"webview min: proxy stress {i + 1}/240, failures={failures}");
+                    }
+                }
+                Logger.Info($"webview min: proxy stress done, failures={failures}");
+                return;
+            }
+
             var host = Starward.Linux.Web.LocalContentHost.Start(root);
             Logger.Info($"webview min: serving {root} at {host.BaseAddress}");
 

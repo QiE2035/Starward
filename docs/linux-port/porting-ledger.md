@@ -491,7 +491,9 @@ Windows 上这条链路靠 `WTSRegisterSessionNotification(WindowHandle, 0)`，S
 | 真机证据 | `STARWARD_PROBE=hyp-login`：`getGames`、`getGameConfigs`、`getAgreementVersion`、`getNotification`、`ptolemaios_api/api/getLatestRelease`、`webstatic` 多语言 JSON、`h5log` 上报全 200；桥协议 34 条消息双向；窗口截图见 `status.md` §3.6 |
 | 请求日志 | `HypLoginProxy.TraceLines` 是 `ConcurrentQueue<string>` + `DrainTrace()`：监听线程只入队，调用方在自己的线程落盘（不是崩溃原因，但别在监听线程里跑应用代码） |
 | `/images/` 兜底 | 页面按 `/images/<biz>/icon_*.png` 要图标，上游一律 404 且无退避重试；代理对 `404 + /images/` 回 1×1 透明 PNG |
-| 未解决 | 进程**随机 abort**（约半数运行，3–5 秒）：崩在 `libcoreclr.so`（`__stack_chk_fail`，肇事线程非主线程），二分矩阵见 `status.md` §3.6——只有「真实页面 + 代理应答」会崩，空页面 / 纯 CSS / 300 KB 桥消息 / 真实页面无代理都干净；`JSC_useJIT=0`、`WEBKIT_DISABLE_DMABUF_RENDERER`、`WEBKIT_DISABLE_COMPOSITING_MODE` 均无效 |
+| 登录结果的取法 | Linux 不订阅 `WebResourceResponseReceived`（per-response 回调在 WebKitGTK 宿主上会把 coreclr 的栈写坏，`__stack_chk_fail`）；改订 `HypLoginProxy.AccountResponse`（仅 `POST` + 路径含 `/account/`），回 UI 线程后与 Windows 共用 `HandleAccountResponseAsync(body)` |
+| 已解决（2026-12-08 第 28 轮） | abort 的真因是 `WebResourceResponseReceived` 订阅：每响应进一次托管回调，穿过 WebKitGTK 绑定时把栈写坏；取消订阅后 3/3 运行活到 20 秒，证据与二分矩阵见 `status.md` §3.6 |
+| 仍未做 | 页面活下来了，但窗口只画白底 + 一条 InfoBar；扫码登录流程本身还没跑通 |
 
 ## 3. 例外表（临时实现）
 

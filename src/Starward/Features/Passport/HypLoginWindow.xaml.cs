@@ -192,16 +192,36 @@ public sealed partial class HypLoginWindow : WindowBase
 #endif
             webview.CoreWebView2.Settings.IsWebMessageEnabled = true;
             webview.CoreWebView2.WebResourceRequested += CoreWebView2_WebResourceRequested;
+#if STARWARD_LINUX
+            // Diagnostic switches: each of these handlers is managed code invoked from native for every
+            // message/response the page produces, so they are the prime suspects for the stack corruption.
+            if (Environment.GetEnvironmentVariable("STARWARD_HYPLOGIN_NOBRIDGE") is not "1")
+#endif
             webview.CoreWebView2.WebMessageReceived += CoreWebView2_WebMessageReceived;
             webview.CoreWebView2.DOMContentLoaded += CoreWebView2_DOMContentLoaded;
+#if STARWARD_LINUX
+            // Not subscribed on Linux: WebView2 hands every response through this managed callback, and on the
+            // WebKitGTK host that path corrupts the stack a few seconds into the page's boot (status.md §3.6).
+            // The same body arrives from the loopback proxy instead, which already sees every account POST.
+#else
             webview.CoreWebView2.WebResourceResponseReceived += CoreWebView2_WebResourceResponseReceived;
+#endif
 
             await webview.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(JsScript);
+#if STARWARD_LINUX
+            // Diagnostic switch: the hub render is what the process dies on, so try it without the effects the
+            // Skia-hosted WebKit has to composite (animations, filters, backdrop blur).
+            if (Environment.GetEnvironmentVariable("STARWARD_HYPLOGIN_NOEFFECTS") is "1")
+            {
+                await webview.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(NoEffectsScript);
+            }
+#endif
 #if STARWARD_LINUX
             // The bundle is served by the proxy itself, so there is no resource filter to install.
             string bundle = Path.Combine(AppContext.BaseDirectory, "Assets", "Web",
                 ServerRegion is ServerRegion.miHoYo ? "hyp_cn" : "hyp_global");
             _linuxProxy = Starward.Linux.Web.HypLoginProxy.Start(bundle);
+            _linuxProxy.AccountResponse += body => DispatcherQueue.TryEnqueue(() => _ = HandleAccountResponseAsync(body));
             if (Environment.GetEnvironmentVariable("STARWARD_HYPLOGIN_TRACE") is "1")
             {
                 Console.Error.WriteLine($"[hyplogin] bundle={bundle} proxy={_linuxProxy.BaseAddress}");
@@ -495,6 +515,23 @@ public sealed partial class HypLoginWindow : WindowBase
             using var stream = await args.Response.GetContentAsync();
             using var reader = new StreamReader(stream.AsStreamForRead(), Encoding.UTF8);
             string body = await reader.ReadToEndAsync();
+            await HandleAccountResponseAsync(body);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Hyp login web response received.");
+        }
+    }
+
+    /// <summary>
+    /// Reads the account response body and, when it carries a logged-in user, hands it to the passport service
+    /// and completes the login task. Shared by both intake paths: WebView2's response callback on Windows, and
+    /// the loopback proxy's account event on Linux.
+    /// </summary>
+    private async Task HandleAccountResponseAsync(string body)
+    {
+        try
+        {
             PassportUserInfoModel? info = GetPassportInfoFromBody(body);
             if (info is not null)
             {
@@ -505,7 +542,7 @@ public sealed partial class HypLoginWindow : WindowBase
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Hyp login web response received.");
+            _logger.LogError(ex, "Hyp login account response.");
         }
     }
 
@@ -625,6 +662,19 @@ public sealed partial class HypLoginWindow : WindowBase
     }
 
 
+
+    /// <summary>
+    /// Removes animations, transitions, filters and backdrop blurs from the login page's own stylesheets.
+    /// Only used to bisect the abort (see status.md §3.6).
+    /// </summary>
+    private const string NoEffectsScript = """
+        (() => {
+            const s = document.createElement('style');
+            s.textContent = `*,*::before,*::after{animation:none!important;transition:none!important;` +
+                `filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}`;
+            document.addEventListener('DOMContentLoaded', () => document.head.appendChild(s));
+        })();
+        """;
 
     private const string JsScript = """
         (function () {

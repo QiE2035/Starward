@@ -38,6 +38,8 @@ public sealed class HypLoginProxy : IAsyncDisposable
         0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
     ];
 
+    private readonly bool _failApi = Environment.GetEnvironmentVariable("STARWARD_HYPLOGIN_FAILAPI") is "1";
+
     private static readonly (string Prefix, string Host)[] UpstreamRoutes =
     [
         ("/account/", "https://passport-api.mihoyo.com"),
@@ -100,6 +102,13 @@ public sealed class HypLoginProxy : IAsyncDisposable
     /// turned out to be a race and is not caused by logging, but the queue keeps that possibility out.
     /// </summary>
     public static System.Collections.Concurrent.ConcurrentQueue<string> TraceLines { get; } = new();
+
+    /// <summary>
+    /// Raised with the body of every account POST the page makes, so the caller can read the login result
+    /// without subscribing to WebView2's per-response callback (which corrupts the stack on this host,
+    /// see status.md §3.6). Fires on a listener thread.
+    /// </summary>
+    public event Action<string>? AccountResponse;
 
     /// <summary>Takes everything logged so far and clears the queue.</summary>
     public static IReadOnlyList<string> DrainTrace()
@@ -301,6 +310,14 @@ public sealed class HypLoginProxy : IAsyncDisposable
             }
         }
 
+        // Diagnostic switch: answering every API call with 500 keeps the page's own scripts running while
+        // withholding the data they render, which separates "page plumbing" from "rendered result".
+        if (_failApi)
+        {
+            Respond(context, 500, "application/json", """{"retcode":-1,"message":"probe"}"""u8.ToArray());
+            return;
+        }
+
         using HttpResponseMessage response = await _client
             .SendAsync(request, HttpCompletionOption.ResponseContentRead, CancellationToken.None)
             .ConfigureAwait(false);
@@ -308,6 +325,14 @@ public sealed class HypLoginProxy : IAsyncDisposable
         byte[] payload = await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
 
         string contentType = response.Content.Headers.ContentType?.ToString() ?? "application/octet-stream";
+
+        if (request.Method == HttpMethod.Post &&
+            path.Contains("/account/", StringComparison.Ordinal) &&
+            payload.Length > 0 &&
+            AccountResponse is not null)
+        {
+            AccountResponse(System.Text.Encoding.UTF8.GetString(payload));
+        }
 
         // The page asks for launcher icons under /images/ and retries each failure without backoff. Upstream
         // answers 404 there, so the workspace-level fallback keeps the page (and the probe log) quiet.
