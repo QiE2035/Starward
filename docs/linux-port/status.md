@@ -132,7 +132,7 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
   （日志 `upstream resources merged: … converter=BoolToVisibilityReversedConverter`）。细节见 [`porting-ledger.md`](porting-ledger.md) §2.8「第四个依赖约束」。
   同时探针给 seed 的安装目录补了一个空的 `YuanShen.exe`，让 `IsGameExeExistsAsync` 走“已安装”分支。
 
-## 3.6 登录页（Passport）：整页能在 WebKitGTK 里跑起来，进程随后 abort（2026-12-08）
+## 3.6 登录页（Passport）：整页能在 WebKitGTK 里跑起来，进程随机 abort（2026-12-08）
 
 上游 `HypLoginWindow` 的 WebView2 路径依赖「同一 URL 内替换响应」，WebKitGTK 没有这个能力
 （[`issues/webkitgtk-resource-replacement.md`](issues/webkitgtk-resource-replacement.md)），此前判为平台缺口。
@@ -154,18 +154,34 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
   `clientQuery getSettings` 由上游代码回 `{"language":"zh-cn"}`）。
 - 截图：`screenshots/hyp-login-spa-rendered.png`（819×512）是页面在 WebKitGTK 里画出第一个弹窗（「网络请求异常」——
   改写补丁生效前的那一版）的实证，用来说明渲染与 `x:Bind` 之外的 Web 层是真的在跑；之后再没截到干净画面，因为进程很快就 abort。
-- 阻塞：页面跑起来 **约 4–5 秒后进程 abort**，日志尾部是
+- 阻塞：进程 **随机 abort**（约一半的运行），日志尾部是
   `GLib-GObject-CRITICAL **: g_object_remove_toggle_ref: assertion 'G_IS_OBJECT (object)' failed` 紧跟
-  `*** stack smashing detected ***: terminated`；`WEBKIT_DISABLE_DMABUF_RENDERER=1` 与 `WEBKIT_DISABLE_COMPOSITING_MODE=1` 都不改变结果。
-  这是 WebKitGTK 与 Uno X11/Wayland 宿主之间的原生层问题，登录流程因此还走不到扫码/短信那一步；下一步按「先定位最小复现（空页面 + 同宿主）
-  → 再看是否与图片 404 重试或页面体积有关」推进。
+  `*** stack smashing detected ***: terminated`。**崩的是我们自己进程的 .NET 线程**，不是 WebKit 的 web process：
+  `coredumpctl` + gdb 回溯是 `__stack_chk_fail ← __fortify_fail ← abort`，帧 4 在 `libcoreclr.so`，肇事线程不是主线程
+  （主线程在 `pthread_cond_timedwait`），即托管/原生边界把栈写坏了。
+- 二分矩阵（都是 `STARWARD_PROBE=webview-min` / `hyp-login` 真机跑，各 20–26 秒）：
+
+  | 场景 | 结果 |
+  |---|---|
+  | 两行 HTML + 计时器（无桥、无图片） | 20 秒干净 |
+  | 只加载登录包的两份 CSS（1.2 MB） | 20 秒干净 |
+  | 桥每 500 ms 发一条 300 KB 的 `postMessage` | 20 秒干净 |
+  | **真实登录包 + 无代理**（API 跨源失败，页面画自己的错误弹窗） | 20 秒干净 |
+  | 真实登录包 + 代理应答（页面走到完整渲染） | **约半数运行 abort** |
+
+  排除掉的因素：`JSC_useJIT=0`、`WEBKIT_DISABLE_DMABUF_RENDERER=1`、`WEBKIT_DISABLE_COMPOSITING_MODE=1`、
+  `/images/` 404 重试（代理改返回透明像素后照崩）、跨线程日志（改成队列 + UI 线程落盘后照崩，且无日志时同样随机崩）。
+  结论：与「页面在拿到 API 数据后走到完整渲染」相关，与 JIT/合成/图片 404/日志无关。
+- 无效的诊断开关：`CoreWebView2Settings.IsScriptEnabled = false` 在 Uno 的 WebKitGTK 实现上**不生效**
+  （关掉后页面仍发出 103 个 API 请求），所以「关脚本再测」这条路走不通。
+- 下一步：按 coredump 的线程号定位是哪段托管代码（`dotnet-dump`/SOS 看该线程的托管栈），或把页面减到「拿到 `getGames` 就停」的最小渲染。
 
 **仍然存在的缺陷**：
 
 | 缺陷 | 现象 | 影响 |
 |---|---|---|
 | 输入注入不可复现 | 见上表：本机 GUI 注入拿不到任何 XAML 事件 | 真机交互验收只能走探针；若换机器/换合成器需重测 |
-| 登录页进程 abort | 页面加载后约 4–5 秒 `stack smashing detected`（§3.6） | 登录流程（扫码/短信/密码）尚未接通 |
+| 登录页进程随机 abort | 约一半运行在 3–5 秒后 `stack smashing detected`，崩在 coreclr（§3.6） | 登录流程（扫码/短信/密码）尚未接通 |
 
 取证注意（本机，写下来免得再误判）：`xdotool` 坐标是**逻辑**像素，目标物理点必须先除以 1.25；
 `import -window <id>` 常拿到旧帧，两次截图完全相同不代表界面没变；本机没有 `xwd`，

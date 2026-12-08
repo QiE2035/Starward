@@ -182,6 +182,14 @@ public sealed partial class HypLoginWindow : WindowBase
             {
                 Console.Error.WriteLine("[hyplogin] core ready");
             }
+#if STARWARD_LINUX
+            // Diagnostic switch: a page without scripts tells whether the abort comes from page execution
+            // or from the host itself (the minimal page probe already shows the host survives).
+            if (Environment.GetEnvironmentVariable("STARWARD_HYPLOGIN_NOJS") is "1")
+            {
+                webview.CoreWebView2.Settings.IsScriptEnabled = false;
+            }
+#endif
             webview.CoreWebView2.Settings.IsWebMessageEnabled = true;
             webview.CoreWebView2.WebResourceRequested += CoreWebView2_WebResourceRequested;
             webview.CoreWebView2.WebMessageReceived += CoreWebView2_WebMessageReceived;

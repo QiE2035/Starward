@@ -121,12 +121,108 @@ public partial class App : Application
         {
             _ = ShowHypLoginProbeAsync();
         }
+        else if (probe == "webview-min")
+        {
+            _ = ShowMinimalWebViewProbeAsync();
+        }
         else if (probe == "upstream-main" || upstreamShell)
         {
             _ = ShowUpstreamMainWindowAsync();
         }
 #endif
     }
+
+    /// <summary>
+    /// Loads a two-element page in a bare WebView2 control and keeps reporting for twenty seconds.
+    /// This is the control case for the login page's abort: if a trivial page also dies, the host is at fault,
+    /// not the page.
+    /// </summary>
+    private async Task ShowMinimalWebViewProbeAsync()
+    {
+        try
+        {
+            string root = Path.Combine(Path.GetTempPath(), "starward-webview-min");
+            Directory.CreateDirectory(root);
+            string mode = Environment.GetEnvironmentVariable("STARWARD_MIN_MODE") ?? "plain";
+            if (mode == "css")
+            {
+                // The login bundle's stylesheets, and nothing else: tells whether plain CSS in WebKitGTK is enough
+                // to trip the abort.
+                string bundle = Path.Combine(AppContext.BaseDirectory, "Assets", "Web", "hyp_cn");
+                foreach (string css in Directory.GetFiles(bundle, "*.css"))
+                {
+                    File.Copy(css, Path.Combine(root, Path.GetFileName(css)), true);
+                }
+                var links = string.Join("\n", Directory.GetFiles(bundle, "*.css")
+                    .Select(x => $"<link rel=\"stylesheet\" href=\"{Path.GetFileName(x)}\">"));
+                await File.WriteAllTextAsync(Path.Combine(root, "index.html"),
+                    $"<!doctype html><html><head><meta charset=\"utf-8\"><title>css</title>{links}</head>" +
+                    "<body><div class=\"mhy-game-list\"><div class=\"mhy-game-item\">css only</div></div></body></html>");
+                Logger.Info($"webview min: css mode with {links.Length} bytes of links");
+            }
+            else if (mode == "bundle")
+            {
+                // The real bundle, served without the API proxy: page markup, CSS and fonts are the same, but
+                // every API call fails cross-origin. Separates "the page itself" from "the proxy plus answers".
+                string bundle = Path.Combine(AppContext.BaseDirectory, "Assets", "Web", "hyp_cn");
+                foreach (string file in Directory.GetFiles(bundle))
+                {
+                    File.Copy(file, Path.Combine(root, Path.GetFileName(file)), true);
+                }
+                Logger.Info($"webview min: bundle mode with {Directory.GetFiles(root).Length} files");
+            }
+            else if (mode == "post")
+            {
+                // Same trivial page plus the WebView2 bridge: isolates whether the script-message path itself
+                // corrupts the process (the login page dies shortly after its first bridge messages).
+                await File.WriteAllTextAsync(Path.Combine(root, "index.html"), """
+                    <!doctype html><html><head><meta charset="utf-8"><title>post</title></head>
+                    <body style="background:#123;color:#fff;font:24px sans-serif">
+                    <div id="t">posting</div>
+                    <script>
+                    let n=0;
+                    setInterval(() => {
+                        n++;
+                        document.getElementById('t').textContent = 'post ' + n;
+                        const pad = 'x'.repeat(300 * 1024);
+                        window.chrome?.webview?.postMessage(JSON.stringify({ kind: 'listen', name: 'tick', n, pad }));
+                    }, 500);
+                    </script></body></html>
+                    """);
+                Logger.Info("webview min: post mode");
+            }
+            else
+            await File.WriteAllTextAsync(Path.Combine(root, "index.html"), """
+                <!doctype html><html><head><meta charset="utf-8"><title>min</title></head>
+                <body style="background:#123;color:#fff;font:24px sans-serif">
+                <div id="t">minimal page</div>
+                <script>let n=0;setInterval(()=>{document.getElementById('t').textContent='tick '+ (++n);},1000);</script>
+                </body></html>
+                """);
+
+            var host = Starward.Linux.Web.LocalContentHost.Start(root);
+            Logger.Info($"webview min: serving {root} at {host.BaseAddress}");
+
+            var webview = new Microsoft.UI.Xaml.Controls.WebView2 { Visibility = Microsoft.UI.Xaml.Visibility.Visible };
+            var window = new Microsoft.UI.Xaml.Window { Content = webview, Title = "Starward webview min" };
+            window.Activate();
+            await webview.EnsureCoreWebView2Async();
+            webview.CoreWebView2.Navigate(host.BaseAddress + "index.html");
+            Logger.Info("webview min: navigate issued");
+
+            for (int i = 0; i < 10; i++)
+            {
+                await Task.Delay(2000);
+                Logger.Info($"webview min: t={i} alive");
+            }
+            Logger.Info("webview min: survived twenty seconds");
+        }
+        catch (Exception ex)
+        {
+            Logger.Error(ex, "webview min probe failed");
+        }
+    }
+
 
     /// <summary>
     /// Opens the upstream login window on its loopback origin and records every request the page makes,
@@ -138,7 +234,7 @@ public partial class App : Application
         {
             Starward.Linux.Platform.AppDataLayout.EnsureSeeded();
             Starward.AppConfig.CheckEnviroment();
-            Starward.Linux.Web.HypLoginProxy.Trace = line => Logger.Info($"hyp login page: {line}");
+            // The proxy only queues lines; draining them here keeps the logger on the UI thread.
 
             var window = new Starward.Features.Passport.HypLoginWindow
             {
@@ -152,6 +248,13 @@ public partial class App : Application
                 await Task.Delay(2000);
                 var root = window.Content as Microsoft.UI.Xaml.FrameworkElement;
                 Logger.Info($"hyp login probe: t={i} content={window.Content?.GetType().Name} size={root?.ActualWidth}x{root?.ActualHeight} title={window.Title}");
+                if (Environment.GetEnvironmentVariable("STARWARD_HYPLOGIN_TRACE") is "1")
+                {
+                    foreach (string line in Starward.Linux.Web.HypLoginProxy.DrainTrace())
+                    {
+                        Logger.Info($"hyp login page: {line}");
+                    }
+                }
             }
         }
         catch (Exception ex)

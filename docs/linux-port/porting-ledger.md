@@ -489,7 +489,9 @@ Windows 上这条链路靠 `WTSRegisterSessionNotification(WindowHandle, 0)`，S
 | 上游缝（`src/Starward/Features/Passport/HypLoginWindow.xaml.cs`） | ① `WebHost` 在 Linux 上返回代理地址；② `InitializeWebViewAsync` 先起代理、跳过 `AddWebResourceRequestedFilter`；③ `Closed` 释放代理；④ `Activate()` 跳过 `User32.SetWindowLong(GWL_HWNDPARENT)` 与 `OverlappedPresenter.IsModal` 等 Win32 语义；⑤ **`webview.Visibility = Visible` 必须提到 `EnsureCoreWebView2Async()` 之前**——Skia 宿主在测量时才建 WebKitGTK surface，折叠状态下 `EnsureCoreWebView2Async` 静默挂住（上游是等 `DOMContentLoaded` 才显示） |
 | 诊断开关 | 环境变量 `STARWARD_HYPLOGIN_TRACE=1` 打开 `[hyplogin]` 的 stderr 日志（`Grid_Loaded` / core ready / proxy 地址 / 桥消息）；上游 `_logger` 在 Linux 上无输出，别指望它 |
 | 真机证据 | `STARWARD_PROBE=hyp-login`：`getGames`、`getGameConfigs`、`getAgreementVersion`、`getNotification`、`ptolemaios_api/api/getLatestRelease`、`webstatic` 多语言 JSON、`h5log` 上报全 200；桥协议 34 条消息双向；窗口截图见 `status.md` §3.6 |
-| 未解决 | 页面加载后约 4–5 秒进程 abort（`g_object_remove_toggle_ref` → `stack smashing detected`），`WEBKIT_DISABLE_DMABUF_RENDERER` / `WEBKIT_DISABLE_COMPOSITING_MODE` 无效 |
+| 请求日志 | `HypLoginProxy.TraceLines` 是 `ConcurrentQueue<string>` + `DrainTrace()`：监听线程只入队，调用方在自己的线程落盘（不是崩溃原因，但别在监听线程里跑应用代码） |
+| `/images/` 兜底 | 页面按 `/images/<biz>/icon_*.png` 要图标，上游一律 404 且无退避重试；代理对 `404 + /images/` 回 1×1 透明 PNG |
+| 未解决 | 进程**随机 abort**（约半数运行，3–5 秒）：崩在 `libcoreclr.so`（`__stack_chk_fail`，肇事线程非主线程），二分矩阵见 `status.md` §3.6——只有「真实页面 + 代理应答」会崩，空页面 / 纯 CSS / 300 KB 桥消息 / 真实页面无代理都干净；`JSC_useJIT=0`、`WEBKIT_DISABLE_DMABUF_RENDERER`、`WEBKIT_DISABLE_COMPOSITING_MODE` 均无效 |
 
 ## 3. 例外表（临时实现）
 

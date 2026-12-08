@@ -29,6 +29,15 @@ namespace Starward.Linux.Web;
 public sealed class HypLoginProxy : IAsyncDisposable
 {
     /// <summary>Path prefixes the page calls, mapped to the host that answers them.</summary>
+    /// <summary>1x1 fully transparent PNG, served in place of the missing launcher icons.</summary>
+    private static readonly byte[] TransparentPixel =
+    [
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+        0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89,
+        0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00, 0x05, 0x00,
+        0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+    ];
+
     private static readonly (string Prefix, string Host)[] UpstreamRoutes =
     [
         ("/account/", "https://passport-api.mihoyo.com"),
@@ -85,7 +94,23 @@ public sealed class HypLoginProxy : IAsyncDisposable
         "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15";
 
     /// <summary>Optional sink for one line per request; the probe subscribes to it for evidence.</summary>
-    public static Action<string>? Trace { get; set; }
+    /// <summary>
+    /// Request log, filled from the listener threads and drained by the caller on its own thread.
+    /// It stays a queue so no app code runs on a listener thread; the abort described in status.md §3.6
+    /// turned out to be a race and is not caused by logging, but the queue keeps that possibility out.
+    /// </summary>
+    public static System.Collections.Concurrent.ConcurrentQueue<string> TraceLines { get; } = new();
+
+    /// <summary>Takes everything logged so far and clears the queue.</summary>
+    public static IReadOnlyList<string> DrainTrace()
+    {
+        var lines = new List<string>();
+        while (TraceLines.TryDequeue(out string? line))
+        {
+            lines.Add(line);
+        }
+        return lines;
+    }
 
     /// <summary>Loopback address the WebView should navigate to, always trailing-slash terminated.</summary>
     public Uri BaseAddress { get; }
@@ -151,7 +176,7 @@ public sealed class HypLoginProxy : IAsyncDisposable
         try
         {
             string path = context.Request.Url?.AbsolutePath ?? "/";
-            Trace?.Invoke($"{context.Request.HttpMethod} {path}");
+            TraceLines.Enqueue($"{context.Request.HttpMethod} {path}");
             if (await TryRespondFromBundleAsync(context, path).ConfigureAwait(false))
             {
                 return;
@@ -279,10 +304,20 @@ public sealed class HypLoginProxy : IAsyncDisposable
         using HttpResponseMessage response = await _client
             .SendAsync(request, HttpCompletionOption.ResponseContentRead, CancellationToken.None)
             .ConfigureAwait(false);
-        Trace?.Invoke($"  upstream {request.RequestUri} -> {(int)response.StatusCode}");
+        TraceLines.Enqueue($"  upstream {request.RequestUri} -> {(int)response.StatusCode}");
         byte[] payload = await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
 
         string contentType = response.Content.Headers.ContentType?.ToString() ?? "application/octet-stream";
+
+        // The page asks for launcher icons under /images/ and retries each failure without backoff. Upstream
+        // answers 404 there, so the workspace-level fallback keeps the page (and the probe log) quiet.
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound && path.StartsWith("/images/", StringComparison.Ordinal))
+        {
+            TraceLines.Enqueue("  images fallback -> transparent pixel");
+            Respond(context, 200, "image/png", TransparentPixel);
+            return;
+        }
+
         Respond(context, (int)response.StatusCode, contentType, payload);
     }
 
