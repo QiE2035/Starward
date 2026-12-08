@@ -412,6 +412,22 @@ Windows 上这是 UAC 提权；Linux 上 .NET 把 `UseShellExecute` 交给 `xdg-
 | `GenshinBeyondGachaPage` | `NullReferenceException` at `Microsoft.UI.Xaml.Controls.Pivot.SynchronizeSelectedItem()` | XAML 里声明 `PivotItem` 并设 `SelectedIndex` 时，`ItemCollectionChanged` 先于 `OnApplyTemplate` 触发，而 `_staticHeader` 在 `OnApplyTemplate` 里才赋值 | fork 的 `Pivot.cs`：方法开头 `if (_staticHeader is null) return;`，并把索引访问改成带 `Children.Count` 的越界保护 |
 | `StygianOnslaughtPage` | `MissingMethodException` / `MethodAccessException` | `CommunityToolkit.WinUI.Controls.Segmented` 的 Uno 资产（8.2.251219）编自 Uno 6：`Background` setter 编成 `FrameworkElement.BackgroundProperty`（该 DP 在 `Control`/`Panel`/`Border` 上），且 `FrameworkTemplateBuilder` 还叫 `Microsoft.UI.Xaml.FrameworkTemplateBuilder`（Uno 7 是 `Uno.UI.FrameworkTemplateBuilder`），四个模板工厂构造函数在 Uno 里是 `internal` 而 WinUI 是公开 | `tools/patch-toolkit-segmented.sh`（`ilpatch --retarget-call` 10 处 + `--retarget-type` 1 处）；fork 把 `FrameworkTemplate`/`ControlTemplate`/`DataTemplate`/`ItemsPanelTemplate` 的 `(object?, FrameworkTemplateBuilder?)` 构造函数改 public |
 
+### 2.10.2 首屏数据面：空状态是设计，不是缺陷（2026-12-08）
+
+同一轮扫描顺手把每页首屏的可见文本收集起来（`sweep …: texts=[…]`）。结论是这些页面**都停在各自应有的空状态**，
+没有一页是「有数据却显示空白」：
+
+| 状态 | 页面 | 首屏文本（节选） |
+|---|---|---|
+| 需要登录态 | `GameRecordPage` | 登录 / 战绩 / 开拓月历 / 模拟宇宙 / 忘却之庭 / 虚构叙事 / 末日幻影 / 异相仲裁 |
+| 需要本地抽卡记录 | `GachaLogPage`、`GenshinBeyondGachaPage` | 祈愿记录·千星奇域颂愿 / 更新记录 / 设置 / 没有抽卡记录 |
+| 需要先取一次数据 | `TravelersDiaryPage`、`TrailblazeCalendarPage`、`ForgottenHallPage`、`PureFictionPage`、`ApocalypticShadowPage`、`SimulatedUniversePage`、`ChallengePeakPage`、`StygianOnslaughtPage`、`InterKnotMonthlyReportPage`、`ShiyuDefensePage`、`DeadlyAssaultPage` | 没有数据 / 刷新（`StygianOnslaughtPage` 只有刷新按钮） |
+| 需要用户输入 | `SelfQueryPage` | 账号记录 / 输入 URL |
+| 空列表但操作可用 | `ScreenshotPage` | 多选 / 批量转换 / 管理截图文件夹（截图目录为空） |
+| 完整可用 | `SettingPage` | 应用设置 / 关于 / 常规 / 下载 / 文件管理 / 游戏截图 / 键盘快捷键 / 手柄增强 / 高级 / 工具箱 + 关于页正文 |
+
+所以「功能页数据面」的实际边界是**登录态与游戏数据**，不是 XAML 或布局：这 17 页的渲染与绑定都已经在上游代码手里跑通了。
+
 ### 2.10.1 设置子页的数据面（2026-12-08）
 
 `STARWARD_PROBE_PAGE=setting-pages` 依次把 `SettingPage` 的九个子页挂进同一个 `Frame`，2.5 s 后收集

@@ -357,7 +357,8 @@ public partial class App : Application
                             await Task.Delay(3000);
                             if (frame.Content is Microsoft.UI.Xaml.FrameworkElement swept)
                             {
-                                Logger.Info($"sweep {target.Name}: navigate={navigated} content={swept.GetType().Name} size={(int)swept.ActualWidth}x{(int)swept.ActualHeight}");
+                                // 文本摘要同时给出数据面：渲染成功但值全空，是两类不同的问题。
+                                Logger.Info($"sweep {target.Name}: navigate={navigated} content={swept.GetType().Name} size={(int)swept.ActualWidth}x{(int)swept.ActualHeight} texts={SummarizeTexts(swept)}");
                             }
                             else
                             {
