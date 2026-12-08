@@ -24,7 +24,7 @@
 |---|---|
 | 上游外壳 `MainWindow`/`MainView` 真机渲染（spike 构建默认入口） | 日志 `upstream main: constructed, windowId=1`、`t=7 root=Grid actual=819.2x512`；横幅轮播 + 游戏切换栏 + miHoYo/HoYoverse 切换可见，`screenshots/upstream-shell.png`；已知输入缺陷见 §3.5 |
 | 上游 `GameSettingPage` 在 Uno head 里渲染并读写设置 | `STARWARD_PROBE=upstream-page`：日志 `navigate returned True`，页面回填 `1920 × 1080` 全屏，`ApplySettingCommand` 写回 `1600 × 900` 窗口化并由 `GameSettingService` 回读一致；截图 `screenshots/upstream-game-setting.png` |
-| 上游 `GameLauncherPage` 在 Uno head 里渲染 | `STARWARD_PROBE=upstream-page STARWARD_PROBE_PAGE=launcher`：日志 `navigate returned True` / `Loaded event fired`，分区下拉、右上设置、右下计时圈与启动按钮均在上游 XAML 里（截图 `screenshots/upstream-game-launcher.png`）；`BackgroundSwitcher` 需要外壳提供 `AppBackground.Current`，资源 0 张图是因为离线 |
+| 上游 `GameLauncherPage` 在 Uno head 里渲染 | `STARWARD_PROBE=upstream-page STARWARD_PROBE_PAGE=launcher`：日志 `navigate returned True` / `Loaded event fired`，分区下拉、右上设置、右下计时圈与「开始游戏」按钮均在上游 XAML 里（截图 `screenshots/upstream-game-launcher.png`）；壁纸区是黑的（`BackgroundSwitcher` 无图可用，离线），见 §3.5 |
 | 上游 `GameSettingService` 读写前缀注册表 | `STARWARD_PROBE=upstream-registry`：读 `1920x1080 fullscreen=True`、写 `2560x1440 fullscreen=False` 并回读一致（`registry seam ok`） |
 | dwproton 真实拉起原神并通过反作弊 | 进程链 `proton → steam.exe → YuanShen.exe → BLPlatform64/game_security_protection.exe`，无 1114/643；`screenshots/m1-genshin-agreement.png` |
 | 运行时端到端单测（`STARWARD_E2E=1`） | `ProtonLaunchIntegrationTests`，首建 prefix 328 MB，冷启动 4–8 s |
@@ -104,20 +104,26 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
 时 `event_x=862,553` → XAML `689.6,442.4`，与 `GetCurrentPoint(null)` 一致；点击 `原神` 卡片（XAML 583.2,375.2）
 后页面切到上游 `GameLauncherPage`（原神背景图、活动/公告/资讯、倒计时与启动按钮），截图 `screenshots/upstream-genshin-view.png`。
 
-**已经收掉的两个问题（2026-12-08）**：
+**已经收掉的三个问题（2026-12-08）**：
 
 - **两套数据库已合并**：`Starward.LinuxApp/App.xaml.cs` 构造里先 `AppDataLayout.EnsureSeeded()`，再把移植侧 helper 指向上游同一个目录
   （`<data>/Starward/userdata`），两边落在同一个 `StarwardDatabase.db`（实测 `user_version=24`、`GameEntry` 行由上游
   `GameEntryService.SetInstallPath` 写入后可直接读出）。上游另有一个 `GameFile.db`（`Starward.GameInstall.GameFileDatabase`），
   那是上游自己的第二个文件，不是移植侧的分叉。
 - 指针输入相关两条见下，是取证误判。
+- **启动按钮只剩齿轮**：根因不在状态机也不在转换器，而是**上游 `App.xaml` 的资源图从未进入 head 的
+  `Application`**——`x:Bind` 生成的代码用 `ResourceResolverSingleton.ResolveResourceStatic("BoolToVisibilityReversedConverter", …)`
+  取转换器，取不到时 `Converter` 为 null，布尔 `false` 被直接赋给 `Visibility`，隐式 bool→Visibility 把面板收成 `Collapsed`。
+  `Starward.LinuxApp/App.xaml.cs` 的 `MergeUpstreamResources()` 把上游资源图的扁平键并进 head 后，按钮文字恢复
+  （日志 `upstream resources merged: … converter=BoolToVisibilityReversedConverter`）。细节见 [`porting-ledger.md`](porting-ledger.md) §2.8「第四个依赖约束」。
+  同时探针给 seed 的安装目录补了一个空的 `YuanShen.exe`，让 `IsGameExeExistsAsync` 走“已安装”分支。
 
-**仍然存在的两个缺陷**：
+**仍然存在的缺陷**：
 
 | 缺陷 | 现象 | 影响 |
 |---|---|---|
 | 会话锁屏信号缺失 | `WTSRegisterSessionNotification` 跳过，`sessionLocked` 恒 false | 锁屏后计时类逻辑不暂停；需接 `org.freedesktop.login1` 的 `Lock`/`Unlock` |
-| 启动按钮停在「未安装」形态 | 齿轮图标而非「启动」：seed 的安装目录里只有 `config.ini`，`IsGameExeExistsAsync` 为 false | 属数据而非渲染；接真实客户端或补 exe 探测后再验 |
+| 启动页壁纸区是黑的 | `BackgroundSwitcher` 依赖 `AppBackground` 的图片/视频素材，离线时 0 张可用，页面只剩纯黑底 + 底部两个按钮 | 属素材与 `Background` 目录未验收；接上 `AppBackground` 的素材加载路径后复验 |
 
 取证注意（本机，写下来免得再误判）：`xdotool` 坐标是**逻辑**像素，目标物理点必须先除以 1.25；
 `import -window <id>` 常拿到旧帧，两次截图完全相同不代表界面没变；本机没有 `xwd`，

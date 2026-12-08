@@ -299,6 +299,19 @@ REG_SZ→`string`，其余类型抛 `NotSupportedException`。`GetValueNames`/`G
 `CommunityToolkit.WinUI.Effects` 的静态构造，而 `AttachedShadowBase` 在 Uno 7 上无法加载（见例外表 E1）。
 这两处 XAML 已去掉阴影（4 个属性 + 2 个资源 + 1 个目标 `Border`），阴影属装饰，不影响布局与命令。
 
+**第四个依赖约束（`App.xaml` 资源图）**：`Application.Resources` 里的转换器、画刷、阴影资源来自上游
+`src/Starward/App.xaml`，而 head 有自己的 `Application` 类，上游那份资源图在 spike 里只是作为 `Page` 编译进
+`Starward.App`，**从来没有被加入到实际运行的那个 `Application` 上**。后果不是“少了个转换器”，而是静默的
+错误布局：生成的 `x:Bind` 代码走
+`BindingOperations.SetBinding(... Converter = (IValueConverter)ResourceResolverSingleton.Instance.ResolveResourceStatic("BoolToVisibilityReversedConverter", ...))`，
+解析不到时 `Converter` 为 null，`false` 被直接赋给 `Visibility`，Uno 的隐式 bool→Visibility 转换把面板收成
+`Collapsed`——`GameLauncherPage` 的启动按钮因此只剩齿轮图标、`TextBlock` 实测 0×0（`GameStateIsInstalling` 此时是 `false`）。
+修法是 `Starward.LinuxApp/App.xaml.cs` 的 `MergeUpstreamResources()`：`new Starward.App()` 让上游资源图完成解析，
+再把**扁平键**逐个并进 head 的 `Application.Resources`（`MergedDictionaries` 不并——上游自带的
+`XamlControlsResources` 与按功能拆的样式字典会盖住 head 的主题字典，整壳被重绘）。此举赛道内验证：
+合并后 `converter=BoolToVisibilityReversedConverter`，按钮文字「开始游戏」正常显示。这条属于**head 侧临时缝**，
+上游 `Starward.App` 接管进程后即消失；未改上游任何文件。
+
 **数据库所有权（2026-12-08 收口）**：上游 `DatabaseService` 与移植侧 `Starward.Linux.Data.StarwardDatabase` 是**同一份 schema
 的两次实现**（迁移列表都是 24 条、`user_version` 一致），分叉点只在文件夹：上游取 `AppConfig.UserDataFolder`
 （`<data>/Starward/userdata`），移植侧原来取 `Paths.DataDirectory`（`<data>/Starward`）。现在 `src/Starward.LinuxApp/App.xaml.cs`

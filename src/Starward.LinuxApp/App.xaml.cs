@@ -298,6 +298,7 @@ public partial class App : Application
                 }
             };
             UnhandledException += (_, e) => Logger.Error(e.Exception, $"upstream probe: unhandled ({e.Message})");
+            MergeUpstreamResources();
 
             var gameId = Starward.Core.HoYoPlay.GameId.FromGameBiz(Starward.Core.GameBiz.hk4e_cn);
             SeedProbeGame(gameId);
@@ -312,6 +313,20 @@ public partial class App : Application
             for (int i = 0; i < 6; i++)
             {
                 await Task.Delay(2000);
+                if (frame.Content is Starward.Features.GameLauncher.GameLauncherPage launcher)
+                {
+                    // The launcher's whole UI is one state machine; log the state and the action text it produced.
+                    var state = typeof(Starward.Features.GameLauncher.GameLauncherPage)
+                        .GetProperty("GameState")?.GetValue(launcher);
+                    var text = typeof(Starward.Features.GameLauncher.GameLauncherPage)
+                        .GetProperty("GameInstallPath")?.GetValue(launcher);
+                    if (i == 2)
+                    {
+                        DumpTextBlocks(launcher);
+                    }
+                    Logger.Info($"upstream probe: launcher state={state} installPath={text} " +
+                        $"langStartGame='{Starward.Language.Lang.LauncherPage_StartGame}' langInstall='{Starward.Language.Lang.LauncherPage_InstallGame}'");
+                }
                 if (frame.Content is Starward.Features.GameSetting.GameSettingPage page)
                 {
                     // OnLoaded runs as async void: if it throws before the flags are set, the page stays empty with no log.
@@ -398,6 +413,9 @@ public partial class App : Application
             cps=mihoyo
             game_version=5.2.0
             """);
+        // A stub executable so the launcher takes the "installed" branch instead of the gear button;
+        // nothing is executed, the file only has to exist for IsGameExeExistsAsync.
+        File.WriteAllText(Path.Combine(installPath, "YuanShen.exe"), "");
         Starward.Features.GameSelector.GameEntryService.SetInstallPath(gameId, "hyp_cn", installPath, false);
         // Write through the upstream service so the page's own read path is exercised end to end (registry seam included).
         Starward.Features.GameSetting.GameSettingService.SetGameResolutionSetting(gameId.GameBiz, new Starward.Features.GameSetting.GraphicsSettings_PCResolution_h431323223
@@ -411,6 +429,72 @@ public partial class App : Application
         var entry = Starward.Features.GameSelector.GameEntryService.GetFromId(gameId);
         var ini = Starward.GameInstall.GameConfigService.GetGameConfigIniAsync(installPath).GetAwaiter().GetResult();
         Logger.Info($"upstream probe: seeded install {installPath} (entry={entry?.InstallPath ?? "null"}, version={ini?.GameVersion?.ToString() ?? "null"}, data={Starward.AppConfig.UserDataFolder})");
+    }
+
+    /// <summary>
+    /// Spike only: walk the visual tree and report every TextBlock, so a missing label can be told apart from a
+    /// label rendered in the background colour.
+    /// </summary>
+    /// Pulls the resource graph declared by upstream App.xaml into the head application.
+    /// The head owns the only instantiated Application, so converters, brushes and styles upstream App.xaml
+    /// declares would otherwise never be resolvable. Remove once the head hands the process to upstream Starward.App.
+    /// </summary>
+    private static void MergeUpstreamResources()
+    {
+#if UPSTREAM_SPIKE
+        try
+        {
+            if (Environment.GetEnvironmentVariable("STARWARD_PROBE_MERGE") == "0")
+            {
+                Logger.Info("upstream resources merge skipped (STARWARD_PROBE_MERGE=0)");
+                return;
+            }
+
+            var upstream = new Starward.App();
+            var target = Current.Resources;
+            // Only the flat keys travel: upstream's own merged dictionaries (its XamlControlsResources and the
+            // per-feature style dictionaries) would otherwise outrank the head's theme dictionary and repaint the
+            // whole shell. Feature dictionaries are already reachable through their own page-level Source lookups.
+            foreach (var key in upstream.Resources.Keys)
+            {
+                if (!target.ContainsKey(key))
+                {
+                    target[key] = upstream.Resources[key];
+                }
+            }
+            Logger.Info($"upstream resources merged: keys={target.Count} " +
+                $"converter={(target.TryGetValue("BoolToVisibilityReversedConverter", out var c) ? c?.GetType().Name : "missing")}");
+        }
+        catch (Exception ex)
+        {
+            Logger.Error(ex, "upstream resources merge failed");
+        }
+#endif
+    }
+
+    private static void DumpTextBlocks(Microsoft.UI.Xaml.DependencyObject root)
+    {
+        void Walk(Microsoft.UI.Xaml.DependencyObject node, int depth)
+        {
+            if (depth > 24) { return; }
+            int count = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(node);
+            for (int i = 0; i < count; i++)
+            {
+                var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(node, i);
+                if (child is Starward.Features.GameLauncher.StartGameButton button)
+                {
+                    Logger.Info($"startgamebutton state={button.GameState} installing={button.GameStateIsInstalling} " +
+                        $"text='{button.StartGameButtonText}' size={button.ActualWidth:F0}x{button.ActualHeight:F0}");
+                }
+                if (child is Microsoft.UI.Xaml.Controls.TextBlock tb && !string.IsNullOrEmpty(tb.Text))
+                {
+                    Logger.Info($"textblock '{tb.Text}' size={tb.ActualWidth:F1}x{tb.ActualHeight:F1} " +
+                        $"vis={tb.Visibility} opacity={tb.Opacity:F2} fg={tb.Foreground}");
+                }
+                Walk(child, depth + 1);
+            }
+        }
+        Walk(root, 0);
     }
 #endif
 }
