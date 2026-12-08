@@ -118,7 +118,7 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
    探针根本没注册事件处理，日志自然 0 条。**探针验证前必须重建 spike**。
 
 复测前置条件：`XDG_RUNTIME_DIR=/run/user/1000`、`WAYLAND_DISPLAY=wayland-1`、`DISPLAY=:0`、
-`XAUTHORITY=/run/user/1000/xauth_wYfiYb`、`DOTNET_ROOT=/tmp/dotnet11`（aspnetcore 覆盖层，`/tmp` 被清后要重建）。
+`XAUTHORITY=/run/user/1000/xauth_wYfiYb`；运行时用系统 dotnet（`DOTNET_ROOT=/usr/share/dotnet`）即可，不再需要 aspnetcore 覆盖层（2026-12-08 20:13 复测：`Microsoft.AspNetCore.App 11.0.0` 已装在系统目录）。
 坐标换算：`kwin-mcp` 用逻辑坐标（物理 / 1.25），XAML 坐标 = 逻辑坐标 − 客户区原点 `(358,170)`。
 
 **已经收掉的三个问题（2026-12-08）**：
@@ -164,7 +164,7 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
 | F5/F6 | `user.reg` 98 节 / 148,955 字节，读入再序列化字节级一致 |
 | F36 | 画面设置：原神三个 DWORD 键、星铁/绝区零共用宽高键 + 全屏键语义不同（1 全屏 / 3 窗口），星铁帧率要同时把画质预设置 0 |
 | F30 | 抽卡链接可从 `<install>/<Game>_Data/webCaches/*/Cache/Cache_Data/data_2` 读出，不依赖 WebView |
-| F37 | 上游 `Grpc.AspNetCore` 需要 `Microsoft.AspNetCore.App` 共享框架；本机只有 `Microsoft.NETCore.App`，探针用 `/tmp/dotnet11` 叠加速运行时（`DOTNET_ROOT` 指向它，且 muxer 必须是复制件而非软链），发布侧需声明该依赖或自包含发布 |
+| F37 | 上游 `Grpc.AspNetCore` 需要 `Microsoft.AspNetCore.App` 共享框架。**2026-12-08 20:13 复测：本机已装 `Microsoft.AspNetCore.App 11.0.0`（`/usr/share/dotnet/shared`，SDK 11.0.100），`DOTNET_ROOT=/usr/share/dotnet`，应用不再需要 `/tmp/dotnet11` 覆盖层**（该覆盖层已删除）。发布侧仍要声明这个依赖或做自包含发布 |
 | F38 | wine 的 `user.reg` 写回必须走「解析 → 改内存 → 原子重写」，`dword:` 值重写前要真解析（惰性字段不触发解析会写成 0）；键名比较只用解析后的反转义结果，别二次反转义 |
 | F39 | Skia 后端上 `DisplayArea` 与 `Microsoft.Graphics.Display.DisplayInformation` 都是生成桩：前者抛异常打断 `OnLoaded`，后者被上游 `try/catch` 吞掉 → 页面静默停在初始值。两处都已在 fork 里实现（P19/P20），语义是「单显示器 + SDR」 |
 | F40 | `ComboBox`/`NumberBox` 只有在页面自己赋值后才显示设置值；页面加载链一断，界面就停在控件默认值，**不要**据此判断绑定坏了 |
