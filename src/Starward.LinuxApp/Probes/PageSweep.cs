@@ -5,6 +5,9 @@
 // Not responsible for: navigation, logging or error handling — App.xaml.cs owns the loop.
 // Update when: an upstream page is added to Features/ and it should join the render sweep.
 
+// The sweep only exists in spike builds: it names upstream types, which the default build does not compile.
+#if UPSTREAM_SPIKE
+
 using System;
 using System.Collections.Generic;
 using Starward.Core;
@@ -61,3 +64,5 @@ internal static class PageSweep
         typeof(Starward.Features.Setting.GamepadControlSetting),
     ];
 }
+
+#endif
