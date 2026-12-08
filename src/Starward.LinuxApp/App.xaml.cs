@@ -230,6 +230,10 @@ public partial class App : Application
                 probes.AddHandler(Microsoft.UI.Xaml.UIElement.PointerPressedEvent,
                     new Microsoft.UI.Xaml.Input.PointerEventHandler((s2, e) =>
                         Logger.Info($"upstream main: pointer pressed {e.GetCurrentPoint(null).Position}")), true);
+                // 键盘探针：指针与键盘分属两条投递链，键盘能进来说明窗口拿到了焦点、只差指针命中测试。
+                probes.AddHandler(Microsoft.UI.Xaml.UIElement.KeyDownEvent,
+                    new Microsoft.UI.Xaml.Input.KeyEventHandler((s2, e) =>
+                        Logger.Info($"upstream main: key down {e.Key}")), true);
             }
 
             for (int i = 0; i < 8; i++)
@@ -307,6 +311,28 @@ public partial class App : Application
             // MainView feeds the background layer through an x:Bind on its own CurrentGameId; the probe hosts
             // AppBackground bare, so the same assignment has to happen here or the page sits on a black canvas.
             Starward.Features.Background.AppBackground.Current.CurrentGameId = gameId;
+            if (Environment.GetEnvironmentVariable("STARWARD_PROBE_PAGE") == "install-dialog")
+            {
+                // GameInstall 验收：上游 InstallGameDialog 是 ContentDialog，靠 XamlRoot 弹出；
+                // 这里只验证「能构造 + 能弹 + 能取到上游控件」，不触发真实下载。
+                Starward.Features.Background.AppBackground.Current.CurrentGameId = gameId;
+                host.Loaded += async (_, _) =>
+                {
+                    try
+                    {
+                        var dialog = new Starward.Features.GameInstall.InstallGameDialog { XamlRoot = host.XamlRoot };
+                        Logger.Info($"upstream probe: install dialog XamlRoot={host.XamlRoot is not null}");
+                        var result = await dialog.ShowAsync();
+                        Logger.Info($"upstream probe: install dialog closed with {result}");
+                    }
+                    catch (Exception ex)
+                    {
+                        Logger.Error(ex, $"upstream probe: install dialog failed ({ex.Message})");
+                    }
+                };
+                Logger.Info("upstream probe: install dialog probe armed");
+                return;
+            }
             bool launcherPage = Environment.GetEnvironmentVariable("STARWARD_PROBE_PAGE") == "launcher";
             Logger.Info($"upstream probe: navigating to {(launcherPage ? "GameLauncherPage" : "GameSettingPage")} with {gameId}");
             bool ok = launcherPage

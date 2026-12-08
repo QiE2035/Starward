@@ -28,7 +28,7 @@
 | Database | 3 | 0 | 1454 | 已纳入编译 | — |
 | Gacha | 32 | 8 | 8866 | 已纳入编译 | — |
 | GameAccount | 4 | 1 | 625 | 已纳入编译 | — |
-| GameInstall | 8 | 4 | 2472 | 已纳入编译 | — |
+| GameInstall | 8 | 4 | 2472 | 已纳入编译 | `InstallGameDialog` 探针可构造并 `ShowAsync`（2026-12-08），内容走「游戏资源不存在」分支，待接真实 API |
 | GameLauncher | 15 | 8 | 5793 | 已纳入编译 | — |
 | GamepadControl | 2 | 1 | 1430 | 已纳入编译 | — |
 | GameRecord | 31 | 16 | 15675 | 已纳入编译 | — |

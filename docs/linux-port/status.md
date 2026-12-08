@@ -98,12 +98,22 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
 `hk4e_cn install path=<data>/userdata/probe-game/hk4e_cn`），说明数据链是通的。
 缝清单见 [`porting-ledger.md`](porting-ledger.md) §2.8。
 
-**输入是好的（2026-12-08 更正）**：先前记的「指针坐标偏移」「指针事件偶发丢失」两条**是取证实物造成的误判**，
-不是代码缺陷。真相是 `xdotool` 的坐标按**逻辑像素**解释、由 Xwayland 乘 1.25 落到物理像素
-（`xdotool mousemove 700 400` → 指针实际在 875,500），而 XI2 事件的坐标是**物理像素的窗口相对值**；
-上游/ Uno 的 `client = 事件坐标 / RasterizationScale` 换算是对的。实测证据：窗口在 (448,213)，指针落在屏幕 (1310,766)
-时 `event_x=862,553` → XAML `689.6,442.4`，与 `GetCurrentPoint(null)` 一致；点击 `原神` 卡片（XAML 583.2,375.2）
-后页面切到上游 `GameLauncherPage`（原神背景图、活动/公告/资讯、倒计时与启动按钮），截图 `screenshots/upstream-genshin-view.png`。
+**输入注入：待复测（2026-12-08 09:35 修订）**：早前记的「`xdotool` 坐标按逻辑像素解释、乘 1.25 落物理像素，
+换算正确、点击 `原神` 卡片能切页」这条**当天晚些时候无法复现**，已降级为「历史测量，需复测」。
+
+复测记录（本轮，逐项实测）：
+
+| 后端 | 注入方式 | 结果 |
+|---|---|---|
+| Wayland（继承 `WAYLAND_DISPLAY=wayland-1`） | `kwin-mcp mouse_click`（EIS，逻辑坐标） | 窗口 `active`，点击 `原神` 卡片与中部区域，`upstream main: pointer pressed` 计数 **0** |
+| Wayland | `xdotool mousemove 403 637 click 1` | 指针落到物理 (503,796) 且在窗口内，计数 **0** |
+| X11（`env -u WAYLAND_DISPLAY`） | `xdotool mousemove 583 375 click 1`，`getactivewindow` 确认是本窗口 | `pointer moved` / `pointer pressed` 均 **0** |
+| X11 | `kwin-mcp keyboard_key Tab` | `upstream main: key down` **0** |
+
+同一个二进制下「探针页」与「上游外壳」都收不到事件，说明不是某一棵可视树的命中测试问题。
+`mouse_drag` 后 `window_geometry` 仍是 `(358,142,819x540)`，排除「拖拽区盖住整窗」。
+结论：**本机上 GUI 注入当前不可用**，验收一律走探针（`STARWARD_INVOKE` 等程序化触发），
+不把「点击发生过」当证据；此条与早前测量冲突，下一轮要用可复现的脚本重测后再定稿。
 
 **已经收掉的三个问题（2026-12-08）**：
 
@@ -111,7 +121,7 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
   （`<data>/Starward/userdata`），两边落在同一个 `StarwardDatabase.db`（实测 `user_version=24`、`GameEntry` 行由上游
   `GameEntryService.SetInstallPath` 写入后可直接读出）。上游另有一个 `GameFile.db`（`Starward.GameInstall.GameFileDatabase`），
   那是上游自己的第二个文件，不是移植侧的分叉。
-- 指针输入相关两条见下，是取证误判。
+- 指针输入的旧结论（坐标偏移、事件丢失）已被上面的复测表取代，不要再引用「换算正确、点击可用」的说法。
 - **启动页壁纸发黑**：`AppBackground.CurrentGameId` 由 `MainView` 的 `x:Bind` 喂入，裸 `Frame` 探针没有任何人赋值，
   `BackgroundImageSource` 恒为 null → 页面坐在黑底上。探针补上同一句赋值后，上游兜底图铺满整页（§2 截图）。
   顺带修掉真实缺陷：上游六处 `@"Assets\..."` 用的是 Windows 分隔符，Linux 上 `File.Exists` 恒 false（见 [`porting-ledger.md`](porting-ledger.md) §2.8）。
@@ -136,7 +146,8 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
 
 1. 数据库已合并（§3.5），移植侧 `Pages/*` 退役时把 `Starward.Linux.Data.StarwardDatabase` 一并删掉，只留上游 `DatabaseService`。
 2. 下一个目录按依赖顺序取 `GameInstall`：`GameLauncher` 页的启动链路已通（§2 表），验证点是用上游 `GameInstallService` 走一次安装目录识别与校验。
-3. `GameLauncherPage` 的壁纸区仍是黑底——`BackgroundSwitcher` 取不到素材，要确认是缓存目录缺图还是 `BackgroundService` 未初始化。
+3. `GameInstall` 目录：`InstallGameDialog` 在探针里能构造并 `ShowAsync`（`install dialog XamlRoot=True`），
+   但内容走的是「游戏资源不存在」分支——探针的假游戏没有真实 `GameResource`，这一步要接真实 HoYoPlay API 才能往下验。
 4. 每推进一个目录，同步更新 `porting-ledger.md` 的状态列；运行期缺什么按 `patches.md` 口径补依赖或登记平台缺失。
 5. 登录类维持冻结；非登录部分继续。
 
