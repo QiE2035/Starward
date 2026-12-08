@@ -182,9 +182,17 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
 - **WebView 里的输入是通的**：`xdotool mousemove --window <child> 980 410 click 1`（点「原神」tile）后页面立刻变——
   弹出「网络请求异常 / 检测到长时间没有服务响应」对话框（`docs/linux-port/screenshots/hyp-login-api-error.png`）。
   即 X11 子窗口收得到指针，之前「输入不可用」的结论只适用于 Uno 表面上的 XAML 控件。
-- **下一个缺口**：点 tile 之后代理**一条 API 请求都没收到**（trace 只有 5 条本地资源 + 一批 `/images/` 404），
-  所以那个对话框是页面侧发起的请求根本没到我们的代理（或到了但被 WebKit 当跨域挡掉）。下一轮从这里接着查：
-  先用 `TRACE=1` 抓 `hyp-connect` / `getAllGameBasicInfo` 这类调用，确认是「没进 `WebResourceRequested`」还是「进了但 CORS 失败」。
+- **hub 的 API 是通的（第 30 轮订正）**：`TRACE=1` 的完整记录里有 115 条代理记录，其中
+  `GET /_u/hyp-api.mihoyo.com/hyp/hyp-connect/api/getGames`、`getGameConfigs`、`getAgreementVersion`、`getNotification`
+  全部 **200**，`webstatic` 的 i18n json 也 200；所以「页面拿不到数据」这条不成立，之前「代理一条 API 都没收到」是我按行过滤看错了。
+- 页面与宿主之间的桥也在工作：`{"kind":"query","action":"getSettings"}` → 用当前语言回 `{"language":"…"}`，
+  `{"kind":"query","action":"getLocalGameInfo"}` → 回 `{}`（两个 query：q2/q3）；另有 15 条 `listen` 与 2 条 `invoke trackBiz`。
+- **剩下的缺口**：点「原神」tile 之后页面不再发任何 API 请求，视图先弹出「网络请求异常」，再点一次就整片空白。
+  已加诊断开关 `STARWARD_HYPLOGIN_REQLOG=1`（订阅 `NavigationStarting` / `NewWindowRequested` / `DOMContentLoaded` 并打 stderr，
+  都是低频事件，不会碰 `WebResourceResponseReceived` 那条会崩的路）：实测**没有**新导航、没有新窗口、DOM 也只加载一次，
+  所以页面没有「跳去另一个站点失败」，是它自己停在这一步等某个东西。
+- 下一步（具体）：用注入脚本把页面里可见的按钮/链接文本报回来（`HostQuery` 的 `resolve` 通道已可用），
+  找到真正的「登录」入口而不是靠猜坐标点 tile；同时把 `getLocalGameInfo` 的回复换成真实本地游戏列表（现在恒 `{}`，可能是页面停住的原因之一）。
 
 **仍然存在的缺陷**：
 
@@ -192,7 +200,8 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
 |---|---|---|
 | 输入注入不可复现 | 见上表：本机 GUI 注入拿不到任何 XAML 事件 | 真机交互验收只能走探针；若换机器/换合成器需重测 |
 | 登录页在 Wayland 原生后端不可见 | `Uno.UI.WebView.X11` 只把 WebKit 画进 X11 子窗口，Wayland 下没有依附点（§3.6） | 强制 X11 后端可绕；Wayland 原生需要自己合成 |
-| 登录页 tile 图片空白 | `webstatic` 图片经代理 404 → 兜底透明像素（§3.6 末段） | 图文混排已正常，图片待补 |
+| 登录页 tile 图片空白 | `webstatic` 的 `/images/…` 经代理 404 → 兜底透明像素（§3.6 末段） | 图文混排已正常，图片待补 |
+| 登录入口点不动 | 点 tile 后页面停住/空白，无新导航、无新窗口、无后续 API（§3.6） | 需要按 DOM 找真正的登录按钮，并补 `getLocalGameInfo` 真实回复 |
 
 取证注意（本机，写下来免得再误判）：`xdotool` 坐标是**逻辑**像素，目标物理点必须先除以 1.25；
 `import -window <id>` 常拿到旧帧，两次截图完全相同不代表界面没变；本机没有 `xwd`，

@@ -209,6 +209,18 @@ public sealed partial class HypLoginWindow : WindowBase
 
             await webview.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(JsScript);
 #if STARWARD_LINUX
+            // Diagnostic switch: shows whether the page leaves the bundle (navigation) or opens a window,
+            // which is where the hub's "network request failed" dialog comes from when nothing is proxied.
+            if (Environment.GetEnvironmentVariable("STARWARD_HYPLOGIN_REQLOG") is "1")
+            {
+                webview.CoreWebView2.NavigationStarting += (_, e) => Console.Error.WriteLine($"[hyplogin] navigate: {e.Uri}");
+                webview.CoreWebView2.NewWindowRequested += (_, e) =>
+                {
+                    Console.Error.WriteLine($"[hyplogin] new window: {e.Uri}");
+                    e.Handled = true;
+                };
+                webview.CoreWebView2.DOMContentLoaded += (_, _) => Console.Error.WriteLine("[hyplogin] dom loaded");
+            }
             // Diagnostic switch: the hub render is what the process dies on, so try it without the effects the
             // Skia-hosted WebKit has to composite (animations, filters, backdrop blur).
             if (Environment.GetEnvironmentVariable("STARWARD_HYPLOGIN_NOEFFECTS") is "1")
