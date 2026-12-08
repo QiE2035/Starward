@@ -299,6 +299,14 @@ REG_SZ→`string`，其余类型抛 `NotSupportedException`。`GetValueNames`/`G
 `CommunityToolkit.WinUI.Effects` 的静态构造，而 `AttachedShadowBase` 在 Uno 7 上无法加载（见例外表 E1）。
 这两处 XAML 已去掉阴影（4 个属性 + 2 个资源 + 1 个目标 `Border`），阴影属装饰，不影响布局与命令。
 
+**数据库所有权（2026-12-08 收口）**：上游 `DatabaseService` 与移植侧 `Starward.Linux.Data.StarwardDatabase` 是**同一份 schema
+的两次实现**（迁移列表都是 24 条、`user_version` 一致），分叉点只在文件夹：上游取 `AppConfig.UserDataFolder`
+（`<data>/Starward/userdata`），移植侧原来取 `Paths.DataDirectory`（`<data>/Starward`）。现在 `src/Starward.LinuxApp/App.xaml.cs`
+构造里先 `AppDataLayout.EnsureSeeded()`、再把 helper 指向 `AppDataLayout.UserDataFolder`，两边落到同一个
+`StarwardDatabase.db`；上游写的行（`GameEntryService.SetInstallPath`）移植侧立刻可读，反之亦然。
+`GameFile.db`（`Starward.GameInstall.GameFileDatabase`）是上游自己的第二个文件，属上游设计，不是移植侧分叉。
+移植侧 helper 的最终归宿是随 `src/Starward.LinuxApp/Pages/*` 一起退役，届时只留上游 `DatabaseService`。
+
 **已知代价**：`sessionLocked` 在这条缝下恒 false，锁屏后计时类逻辑不会暂停；需要在 Linux 侧接
 `org.freedesktop.login1` 的 `Lock`/`Unlock` 信号才能恢复（未开工，记在 `status.md` §3.5 缺陷表）。
 

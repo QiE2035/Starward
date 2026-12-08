@@ -104,11 +104,18 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
 时 `event_x=862,553` → XAML `689.6,442.4`，与 `GetCurrentPoint(null)` 一致；点击 `原神` 卡片（XAML 583.2,375.2）
 后页面切到上游 `GameLauncherPage`（原神背景图、活动/公告/资讯、倒计时与启动按钮），截图 `screenshots/upstream-genshin-view.png`。
 
-**仍然存在的三个缺陷**：
+**已经收掉的两个问题（2026-12-08）**：
+
+- **两套数据库已合并**：`Starward.LinuxApp/App.xaml.cs` 构造里先 `AppDataLayout.EnsureSeeded()`，再把移植侧 helper 指向上游同一个目录
+  （`<data>/Starward/userdata`），两边落在同一个 `StarwardDatabase.db`（实测 `user_version=24`、`GameEntry` 行由上游
+  `GameEntryService.SetInstallPath` 写入后可直接读出）。上游另有一个 `GameFile.db`（`Starward.GameInstall.GameFileDatabase`），
+  那是上游自己的第二个文件，不是移植侧的分叉。
+- 指针输入相关两条见下，是取证误判。
+
+**仍然存在的两个缺陷**：
 
 | 缺陷 | 现象 | 影响 |
 |---|---|---|
-| 两套数据库 | 上游 `DatabaseService.SetDatabase(userDataFolder)` 用 `<data>/userdata/StarwardDatabase.db`，移植侧 `Starward.Linux.Data.StarwardDatabase` 用 `<data>/Starward/StarwardDatabase.db` | 两个真相；“装了游戏却显示未安装”这类偏差的来源。上游库必须成为唯一库，移植侧的临时库随页面退役一起删 |
 | 会话锁屏信号缺失 | `WTSRegisterSessionNotification` 跳过，`sessionLocked` 恒 false | 锁屏后计时类逻辑不暂停；需接 `org.freedesktop.login1` 的 `Lock`/`Unlock` |
 | 启动按钮停在「未安装」形态 | 齿轮图标而非「启动」：seed 的安装目录里只有 `config.ini`，`IsGameExeExistsAsync` 为 false | 属数据而非渲染；接真实客户端或补 exe 探测后再验 |
 
@@ -118,8 +125,8 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
 
 ## 4. 下一步（按顺序）
 
-1. **收掉双数据库**（§3.5）：让上游 `DatabaseService` 成为唯一库，移植侧 `Pages/*` 退役时一并删掉 `Starward.Linux.Data.StarwardDatabase` 的写入路径。
-2. 外壳与交互都已成立（§3.5，点击切换游戏已验证），下一个目录按依赖顺序取 `GameLauncher`/`GameInstall`（共用 `GameEntry`/`GameLauncherService`，探针已验证路径），并把「启动」按钮的 exe 探测补上。
+1. 数据库已合并（§3.5），移植侧 `Pages/*` 退役时把 `Starward.Linux.Data.StarwardDatabase` 一并删掉，只留上游 `DatabaseService`。
+2. 下一个目录按依赖顺序取 `GameInstall`（`GameLauncher` 页已渲染，缺的是「启动」按钮的 exe 探测与安装流程），验证点是用上游 `GameInstallService` 走一次模拟安装目录识别。
 4. 每推进一个目录，同步更新 `porting-ledger.md` 的状态列；运行期缺什么按 `patches.md` 口径补依赖或登记平台缺失。
 5. 登录类维持冻结；非登录部分继续。
 

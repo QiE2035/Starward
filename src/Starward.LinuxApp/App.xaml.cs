@@ -62,7 +62,10 @@ public partial class App : Application
 
         try
         {
-            StarwardDatabase.SetDatabase(Paths.DataDirectory);
+            // One database for both shells: the folder upstream's DatabaseService uses (it reads the
+            // same path back from config.ini), so the port helper and upstream never diverge.
+            Starward.Linux.Platform.AppDataLayout.EnsureSeeded();
+            StarwardDatabase.SetDatabase(Starward.Linux.Platform.AppDataLayout.UserDataFolder);
             Logger.Info($"database ready: {StarwardDatabase.DatabasePath} (schema v{StarwardDatabase.SchemaVersion})");
         }
         catch (Exception ex)
