@@ -34,31 +34,12 @@ public sealed partial class HypLoginWindow : WindowBase
     public ServerRegion ServerRegion { get; set; }
 
 
-    private string? WebHost
+    private string? WebHost => ServerRegion switch
     {
-        get
-        {
-#if STARWARD_LINUX
-            // The page and its API are served from one loopback origin (Starward.Linux.Web.HypLoginProxy),
-            // because WebKitGTK cannot keep the real origin the way WebView2 does.
-            return _linuxProxy?.BaseAddress.GetLeftPart(UriPartial.Authority);
-#else
-            return ServerRegion switch
-            {
-                ServerRegion.miHoYo => "https://hyp-api.mihoyo.com",
-                ServerRegion.HoYoverse => "https://sg-hyp-api.hoyoverse.com",
-                _ => null,
-            };
-#endif
-        }
-    }
-
-
-#if STARWARD_LINUX
-
-    private Starward.Linux.Web.HypLoginProxy? _linuxProxy;
-
-#endif
+        ServerRegion.miHoYo => "https://hyp-api.mihoyo.com",
+        ServerRegion.HoYoverse => "https://sg-hyp-api.hoyoverse.com",
+        _ => null,
+    };
 
 
 
@@ -89,12 +70,6 @@ public sealed partial class HypLoginWindow : WindowBase
 
     public new void Activate()
     {
-#if STARWARD_LINUX
-        // No owner window to attach to and no modal flag to set: on Skia the window is a surface the
-        // compositor owns, so the dialog is simply sized and centred.
-        CenterInScreen(520, 740);
-        base.Activate();
-#else
         User32.SetWindowLong(WindowHandle, User32.WindowLongFlags.GWL_HWNDPARENT, ParentWindowHandle);
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
@@ -107,7 +82,6 @@ public sealed partial class HypLoginWindow : WindowBase
         }
         CenterInScreen(520, 740);
         base.Activate();
-#endif
     }
 
 
@@ -147,10 +121,6 @@ public sealed partial class HypLoginWindow : WindowBase
     {
         try
         {
-#if STARWARD_LINUX
-            _linuxProxy?.DisposeAsync().AsTask().GetAwaiter().GetResult();
-            _linuxProxy = null;
-#endif
             UrlProtocolService.UnregisterHypLoginProtocol();
             _loginTaskSource?.TrySetResult(null);
         }
@@ -160,10 +130,6 @@ public sealed partial class HypLoginWindow : WindowBase
 
     private async void Grid_Loaded(object sender, RoutedEventArgs e)
     {
-        if (Environment.GetEnvironmentVariable("STARWARD_HYPLOGIN_TRACE") is "1")
-        {
-            Console.Error.WriteLine("[hyplogin] Grid_Loaded");
-        }
         await InitializeWebViewAsync();
     }
 
@@ -172,85 +138,21 @@ public sealed partial class HypLoginWindow : WindowBase
     {
         try
         {
-#if STARWARD_LINUX
-            // The Skia host creates the WebKitGTK surface when the control is measured, so it has to be
-            // visible before the core is requested; upstream shows it only once the document has loaded.
-            webview.Visibility = Visibility.Visible;
-#endif
             await webview.EnsureCoreWebView2Async();
-            if (Environment.GetEnvironmentVariable("STARWARD_HYPLOGIN_TRACE") is "1")
-            {
-                Console.Error.WriteLine("[hyplogin] core ready");
-            }
-#if STARWARD_LINUX
-            // Diagnostic switch: a page without scripts tells whether the abort comes from page execution
-            // or from the host itself (the minimal page probe already shows the host survives).
-            if (Environment.GetEnvironmentVariable("STARWARD_HYPLOGIN_NOJS") is "1")
-            {
-                webview.CoreWebView2.Settings.IsScriptEnabled = false;
-            }
-#endif
             webview.CoreWebView2.Settings.IsWebMessageEnabled = true;
             webview.CoreWebView2.WebResourceRequested += CoreWebView2_WebResourceRequested;
-#if STARWARD_LINUX
-            // Diagnostic switches: each of these handlers is managed code invoked from native for every
-            // message/response the page produces, so they are the prime suspects for the stack corruption.
-            if (Environment.GetEnvironmentVariable("STARWARD_HYPLOGIN_NOBRIDGE") is not "1")
-#endif
             webview.CoreWebView2.WebMessageReceived += CoreWebView2_WebMessageReceived;
             webview.CoreWebView2.DOMContentLoaded += CoreWebView2_DOMContentLoaded;
-#if STARWARD_LINUX
-            // Not subscribed on Linux: WebView2 hands every response through this managed callback, and on the
-            // WebKitGTK host that path corrupts the stack a few seconds into the page's boot (status.md §3.6).
-            // The same body arrives from the loopback proxy instead, which already sees every account POST.
-#else
             webview.CoreWebView2.WebResourceResponseReceived += CoreWebView2_WebResourceResponseReceived;
-#endif
 
             await webview.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(JsScript);
-#if STARWARD_LINUX
-            // Diagnostic switch: shows whether the page leaves the bundle (navigation) or opens a window,
-            // which is where the hub's "network request failed" dialog comes from when nothing is proxied.
-            if (Environment.GetEnvironmentVariable("STARWARD_HYPLOGIN_REQLOG") is "1")
-            {
-                webview.CoreWebView2.NavigationStarting += (_, e) => Console.Error.WriteLine($"[hyplogin] navigate: {e.Uri}");
-                webview.CoreWebView2.NewWindowRequested += (_, e) =>
-                {
-                    Console.Error.WriteLine($"[hyplogin] new window: {e.Uri}");
-                    e.Handled = true;
-                };
-                webview.CoreWebView2.DOMContentLoaded += (_, _) => Console.Error.WriteLine("[hyplogin] dom loaded");
-            }
-            // Diagnostic switch: the hub render is what the process dies on, so try it without the effects the
-            // Skia-hosted WebKit has to composite (animations, filters, backdrop blur).
-            if (Environment.GetEnvironmentVariable("STARWARD_HYPLOGIN_NOEFFECTS") is "1")
-            {
-                await webview.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(NoEffectsScript);
-            }
-#endif
-#if STARWARD_LINUX
-            // The bundle is served by the proxy itself, so there is no resource filter to install.
-            string bundle = Path.Combine(AppContext.BaseDirectory, "Assets", "Web",
-                ServerRegion is ServerRegion.miHoYo ? "hyp_cn" : "hyp_global");
-            _linuxProxy = Starward.Linux.Web.HypLoginProxy.Start(bundle);
-            _linuxProxy.AccountResponse += body => DispatcherQueue.TryEnqueue(() => _ = HandleAccountResponseAsync(body));
-            if (Environment.GetEnvironmentVariable("STARWARD_HYPLOGIN_TRACE") is "1")
-            {
-                Console.Error.WriteLine($"[hyplogin] bundle={bundle} proxy={_linuxProxy.BaseAddress}");
-            }
-#else
             webview.CoreWebView2.AddWebResourceRequestedFilter($"{WebHost}/*", CoreWebView2WebResourceContext.All);
-#endif
 
             string url = $"{WebHost}/index.html{BuildUrlQuery()}";
             webview.CoreWebView2.Navigate(url);
         }
         catch (Exception ex)
         {
-            if (Environment.GetEnvironmentVariable("STARWARD_HYPLOGIN_TRACE") is "1")
-            {
-                Console.Error.WriteLine($"[hyplogin] webview init failed: {ex}");
-            }
             _loginTaskSource?.TrySetException(ex);
         }
     }
@@ -371,12 +273,6 @@ public sealed partial class HypLoginWindow : WindowBase
     private void CoreWebView2_WebMessageReceived(CoreWebView2 sender, CoreWebView2WebMessageReceivedEventArgs args)
     {
         string json = args.TryGetWebMessageAsString();
-#if STARWARD_LINUX
-        if (Environment.GetEnvironmentVariable("STARWARD_HYPLOGIN_TRACE") is "1")
-        {
-            Console.Error.WriteLine($"[hyplogin] message: {json?[..Math.Min(json.Length, 200)]}");
-        }
-#endif
         if (string.IsNullOrWhiteSpace(json))
         {
             return;
@@ -527,23 +423,6 @@ public sealed partial class HypLoginWindow : WindowBase
             using var stream = await args.Response.GetContentAsync();
             using var reader = new StreamReader(stream.AsStreamForRead(), Encoding.UTF8);
             string body = await reader.ReadToEndAsync();
-            await HandleAccountResponseAsync(body);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Hyp login web response received.");
-        }
-    }
-
-    /// <summary>
-    /// Reads the account response body and, when it carries a logged-in user, hands it to the passport service
-    /// and completes the login task. Shared by both intake paths: WebView2's response callback on Windows, and
-    /// the loopback proxy's account event on Linux.
-    /// </summary>
-    private async Task HandleAccountResponseAsync(string body)
-    {
-        try
-        {
             PassportUserInfoModel? info = GetPassportInfoFromBody(body);
             if (info is not null)
             {
@@ -554,7 +433,7 @@ public sealed partial class HypLoginWindow : WindowBase
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Hyp login account response.");
+            _logger.LogError(ex, "Hyp login web response received.");
         }
     }
 
@@ -675,60 +554,11 @@ public sealed partial class HypLoginWindow : WindowBase
 
 
 
-    /// <summary>
-    /// Removes animations, transitions, filters and backdrop blurs from the login page's own stylesheets.
-    /// Only used to bisect the abort (see status.md §3.6).
-    /// </summary>
-    private const string NoEffectsScript = """
-        (() => {
-            const s = document.createElement('style');
-            s.textContent = `*,*::before,*::after{animation:none!important;transition:none!important;` +
-                `filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}`;
-            document.addEventListener('DOMContentLoaded', () => document.head.appendChild(s));
-        })();
-        """;
-
     private const string JsScript = """
         (function () {
             localStorage.clear();
             if (window.__swHostInstalled) { return; }
             window.__swHostInstalled = true;
-
-            // Keep the page and its API on one origin. On Windows the page is served from the API host, so
-            // this rewrite is a no-op; on Linux the page comes from loopback (Starward.Linux.Web.HypLoginProxy)
-            // and the API has to follow it, or every call is a cross-origin request the service rejects.
-            (function () {
-                if (window.__swApiRewrite) { return; }
-                window.__swApiRewrite = true;
-                var allowed = ['.mihoyo.com', '.hoyoverse.com', '.tapapis.cn', '.yuanshen.com'];
-                function rewrite(u) {
-                    try {
-                        var url = new URL(u, location.href);
-                        if (url.origin === location.origin) { return u; }
-                        for (var i = 0; i < allowed.length; i++) {
-                            var suffix = allowed[i];
-                            if (url.hostname === suffix.slice(1) || url.hostname.endsWith(suffix)) {
-                                return location.origin + '/_u/' + url.host + url.pathname + url.search;
-                            }
-                        }
-                    } catch (e) { }
-                    return u;
-                }
-                var open = XMLHttpRequest.prototype.open;
-                XMLHttpRequest.prototype.open = function (method, url) {
-                    var args = Array.prototype.slice.call(arguments);
-                    args[1] = rewrite(url);
-                    return open.apply(this, args);
-                };
-                if (window.fetch) {
-                    var realFetch = window.fetch;
-                    window.fetch = function (input, init) {
-                        if (typeof input === 'string') { input = rewrite(input); }
-                        else if (input && input.url) { input = new Request(rewrite(input.url), input); }
-                        return realFetch.call(window, input, init);
-                    };
-                }
-            })();
 
             var listeners = {};
             var pending = {};
