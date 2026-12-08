@@ -380,6 +380,7 @@ public partial class App : Application
                 await Task.Delay(2000);
                 var root = window.Content as Microsoft.UI.Xaml.FrameworkElement;
                 Logger.Info($"hyp login probe: t={i} content={window.Content?.GetType().Name} size={root?.ActualWidth}x{root?.ActualHeight} title={window.Title}");
+                DumpHypVisualTree(window.Content as Microsoft.UI.Xaml.DependencyObject, 0);
                 if (Environment.GetEnvironmentVariable("STARWARD_HYPLOGIN_TRACE") is "1")
                 {
                     foreach (string line in Starward.Linux.Web.HypLoginProxy.DrainTrace())
@@ -392,6 +393,30 @@ public partial class App : Application
         catch (Exception ex)
         {
             Logger.Error(ex, "hyp login probe failed");
+        }
+    }
+
+
+    /// <summary>
+    /// Walks the login window's tree and logs every element's name, size and visibility.
+    /// The window can come up white with only the InfoBar painted, and this says which element is to blame.
+    /// </summary>
+    private static void DumpHypVisualTree(Microsoft.UI.Xaml.DependencyObject? node, int depth)
+    {
+        if (node is null || depth > 4)
+        {
+            return;
+        }
+        if (node is Microsoft.UI.Xaml.FrameworkElement fe)
+        {
+            string extra = node is Microsoft.UI.Xaml.Controls.WebView2 wv ? $" source={wv.Source}" : string.Empty;
+            Logger.Info($"hyp tree {new string(' ', depth * 2)}{node.GetType().Name} name='{fe.Name}' " +
+                $"size={fe.ActualWidth}x{fe.ActualHeight} vis={fe.Visibility}{extra}");
+        }
+        int count = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(node);
+        for (int i = 0; i < count; i++)
+        {
+            DumpHypVisualTree(Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(node, i), depth + 1);
         }
     }
 

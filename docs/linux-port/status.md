@@ -168,15 +168,25 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
 - 诊断开关保留（都在 `HypLoginWindow`，`#if STARWARD_LINUX`）：`STARWARD_HYPLOGIN_NOBRIDGE=1`（不订阅桥）、
   `STARWARD_HYPLOGIN_NORESPHANDLER=1`（不订阅响应回调，即现在的默认行为）、`STARWARD_HYPLOGIN_NOEFFECTS=1`
   （注入去动效样式）、`STARWARD_HYPLOGIN_NOJS`（无效，见下）、`STARWARD_HYPLOGIN_FAILAPI=1`（API 一律 500）。
-- 还没做：进程活下来之后**没截到 SPA 内容**（窗口是白底 + 顶部一条 InfoBar），扫码登录流程本身仍未跑通；
-  这属于下一页的事，不再和 abort 混在一起。
+- **画面为什么是白的（已定性，2026-12-08 第 29 轮）**：`Uno.UI.WebView.X11`（包 `uno.winui.webview.x11/7.0.65`）把 WebKitGTK 的视图画在一个**独立的 X11 子窗口**里
+  （`xwininfo -root -tree` 能看到 `"Uno WebView <n>": ("Starward" "Starward") 1024x580+0+60`，`Override Redirect: yes`，`Map State: IsViewable`），
+  与 Uno 自己的 Skia 表面是两个窗口。所以：
+  - **应用跑在 X11 后端**（`env -u WAYLAND_DISPLAY`）时，那个子窗口真的在屏幕上，`import -window <child>` 能取到内容——本次拿到
+    `docs/linux-port/screenshots/hyp-login-spa.png`（1024×580，深色 hub：miHoYo 标志、右下角窗口按钮、横幅与五个游戏 tile，
+    「崩坏：因缘精灵」带黄色选中框，其余是 星布谷地 / 绝区零 / 崩坏：星穹铁道 / 原神）；
+  - **应用跑在 Wayland 原生后端**时没有 X11 子窗口可依附，WebView 内容**永远不出现**，只有 Uno 表面（白底 + InfoBar）。
+  - `kwin-mcp`/`spectacle` 对**应用窗口**截图只能拿到 Uno 表面，看不出 WebView 内容；要看 WebView 必须 `import -window <child id>`。
+- 这条是平台的硬约束，不是配置项：要么强制 X11 后端（`GDK_BACKEND=x11` / 不设 `WAYLAND_DISPLAY`），要么自己把 WebKitGTK 的 DMABUF 合成进 Skia 表面。
+  登录这项功能在「Wayland 原生」下不可用，已记进 §2 缺陷表。
+- 页面 tile 的图片是空白的（代理把 `webstatic` 图片请求记成 404 → 兜底透明像素），文字与布局都正常。
 
 **仍然存在的缺陷**：
 
 | 缺陷 | 现象 | 影响 |
 |---|---|---|
 | 输入注入不可复现 | 见上表：本机 GUI 注入拿不到任何 XAML 事件 | 真机交互验收只能走探针；若换机器/换合成器需重测 |
-| 登录页画面为空 | 进程不再 abort，但窗口只画白底 + 一条 InfoBar（§3.6 末段） | 扫码登录流程尚未跑通 |
+| 登录页在 Wayland 原生后端不可见 | `Uno.UI.WebView.X11` 只把 WebKit 画进 X11 子窗口，Wayland 下没有依附点（§3.6） | 强制 X11 后端可绕；Wayland 原生需要自己合成 |
+| 登录页 tile 图片空白 | `webstatic` 图片经代理 404 → 兜底透明像素（§3.6 末段） | 图文混排已正常，图片待补 |
 
 取证注意（本机，写下来免得再误判）：`xdotool` 坐标是**逻辑**像素，目标物理点必须先除以 1.25；
 `import -window <id>` 常拿到旧帧，两次截图完全相同不代表界面没变；本机没有 `xwd`，

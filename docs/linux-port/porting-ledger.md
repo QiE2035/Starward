@@ -493,6 +493,7 @@ Windows 上这条链路靠 `WTSRegisterSessionNotification(WindowHandle, 0)`，S
 | `/images/` 兜底 | 页面按 `/images/<biz>/icon_*.png` 要图标，上游一律 404 且无退避重试；代理对 `404 + /images/` 回 1×1 透明 PNG |
 | 登录结果的取法 | Linux 不订阅 `WebResourceResponseReceived`（per-response 回调在 WebKitGTK 宿主上会把 coreclr 的栈写坏，`__stack_chk_fail`）；改订 `HypLoginProxy.AccountResponse`（仅 `POST` + 路径含 `/account/`），回 UI 线程后与 Windows 共用 `HandleAccountResponseAsync(body)` |
 | 已解决（2026-12-08 第 28 轮） | abort 的真因是 `WebResourceResponseReceived` 订阅：每响应进一次托管回调，穿过 WebKitGTK 绑定时把栈写坏；取消订阅后 3/3 运行活到 20 秒，证据与二分矩阵见 `status.md` §3.6 |
+| 后端约束 | `Uno.UI.WebView.X11` 把 WebKit 视图画进**独立 X11 子窗口**（`xwininfo` 可见 `"Uno WebView <n>"`，`Override Redirect: yes`）；Wayland 原生后端没有依附点 → WebView 内容永远不可见。绕法：应用强制 X11 后端（`env -u WAYLAND_DISPLAY`）；根治要自己把 WebKitGTK 的 DMABUF 合成进 Skia 表面 |
 | 仍未做 | 页面活下来了，但窗口只画白底 + 一条 InfoBar；扫码登录流程本身还没跑通 |
 
 ## 3. 例外表（临时实现）
