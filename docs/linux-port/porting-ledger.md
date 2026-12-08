@@ -457,6 +457,23 @@ Windows 上这是 UAC 提权；Linux 上 .NET 把 `UseShellExecute` 交给 `xdg-
 | `--retarget-type <dll> <from> <to>` | 改类型引用的命名空间/名字（`module.GetTypeReferences()`） |
 | `--retarget-call <dll> <From::method> <To::method>` | 改调用目标的 `DeclaringType`（保留调用形态与返回类型） |
 
+## 2.11 会话锁屏信号：`WTSRegisterSessionNotification` → login1（2026-12-08）
+
+上游 `src/Starward/Features/ViewHost/MainWindow.xaml.cs:224` 在 `WM_WTSSESSION_CHANGE` 里收到 `WTS_SESSION_LOCK`
+就给 `AppBackground` / `GameBannerAndPost` 发 `MainWindowStateChangedMessage { SessionLock = true }`（暂停视频背景）。
+Windows 上这条链路靠 `WTSRegisterSessionNotification(WindowHandle, 0)`，Skia 侧没有消息循环，之前只能跳过，
+于是 `sessionLocked` 恒 false。
+
+| 项 | 实现 |
+|---|---|
+| 信号源 | D-Bus `org.freedesktop.login1.Manager` 的 `Lock` / `Unlock` 信号（`loginctl lock-session`、GDM、KDE、swaylock 脚本都会发；契约来自 login1 规范，不看合成器实现） |
+| 实现 | `src/Starward.Linux/Platform/SessionLockMonitor.cs`：`Lazy<Task>` 保证只连一次，`AddMatchAsync(MatchRule)` 各订阅一个信号，事件 `Locked` / `Unlocked`；任何失败只打一行 stderr，不让启动路径抛 |
+| 上游缝 | `src/Starward/Features/ViewHost/MainWindow.xaml.cs` 的 `#if STARWARD_LINUX` 分支：订阅 `Locked` 后发同一条 `MainWindowStateChangedMessage`，再 `_ = SessionLockMonitor.StartAsync()` |
+| 真机证据 | `STARWARD_PROBE=session-lock`（探针启动后监听 15 s）+ `gdbus emit --session --object-path /org/freedesktop/login1 --signal org.freedesktop.login1.Manager.Lock` → 日志依次 `[session] listening` / `[session] lock` / `[session] unlock` / `[session] done` |
+
+注意：用 `gdbus emit` 注入是为了在不锁真实桌面的前提下验证订阅，**真实设备上的发信号方是锁屏程序**；
+这也是验收口径里「按契约订阅、按实测证据记录」的例子。
+
 ## 3. 例外表（临时实现）
 
 | 上游位置 | 做不动的具体原因 | 临时实现 | 回退条件 | 状态 |

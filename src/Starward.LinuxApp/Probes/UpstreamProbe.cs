@@ -27,6 +27,7 @@ internal static class UpstreamProbe
         "upstream-config" => RunConfig(),
         "upstream-db" => RunDatabase(),
         "upstream-registry" => RunRegistry(),
+        "session-lock" => RunSessionLock(),
         _ => null,
     };
 
@@ -135,6 +136,24 @@ internal static class UpstreamProbe
             "Screenmanager Resolution Height_h2627697771"=dword:00000438
             """);
         Console.Error.WriteLine($"[upstream] seeded {prefix}");
+    }
+
+
+    /// <summary>
+    /// Waits for login1's Lock/Unlock on the session bus and prints each one. A real desktop emits them from its
+    /// lock screen; the probe can also inject one with
+    /// <c>gdbus emit --session --object-path /org/freedesktop/login1 --signal org.freedesktop.login1.Manager.Lock</c>,
+    /// which proves the subscription wiring without locking the actual session.
+    /// </summary>
+    private static int RunSessionLock()
+    {
+        SessionLockMonitor.Locked += (_, _) => Console.Error.WriteLine("[session] lock");
+        SessionLockMonitor.Unlocked += (_, _) => Console.Error.WriteLine("[session] unlock");
+        SessionLockMonitor.StartAsync().GetAwaiter().GetResult();
+        Console.Error.WriteLine("[session] listening");
+        System.Threading.Thread.Sleep(TimeSpan.FromSeconds(15));
+        Console.Error.WriteLine("[session] done");
+        return 0;
     }
 }
 #endif

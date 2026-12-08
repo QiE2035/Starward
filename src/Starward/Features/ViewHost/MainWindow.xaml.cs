@@ -60,8 +60,11 @@ public sealed partial class MainWindow : WindowBase
         SetDragRectangles(new RectInt32(0, 0, 100000, (int)(48 * UIScale)));
         SetIcon();
 #if STARWARD_LINUX
-        // WTSRegisterSessionNotification is a Win32 session broadcast; the focus/lock signals here come from
-        // the compositor, so there is nothing to register.
+        // WTSRegisterSessionNotification is a Win32 session broadcast. The Linux side gets the same signal from
+        // login1's Lock/Unlock, delivered by Starward.Linux.Platform.SessionLockMonitor.
+        Starward.Linux.Platform.SessionLockMonitor.Locked += (_, _) =>
+            WeakReferenceMessenger.Default.Send(new MainWindowStateChangedMessage { SessionLock = true, CurrentTime = DateTimeOffset.Now });
+        _ = Starward.Linux.Platform.SessionLockMonitor.StartAsync();
 #else
         WTSRegisterSessionNotification(WindowHandle, 0);
         if (AppWindow.Presenter is OverlappedPresenter presenter)
