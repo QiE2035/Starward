@@ -43,8 +43,9 @@
 | B1 | **WebKitGTK 无法在“不改 URL”的前提下替换响应** | 米哈游登录页只能本地供给，origin 变成回环 → 跨源调 API 失败（`Network Error`）；公告页这类整站反代不受影响 | 已定性为平台能力缺口；上游 issue 草稿在 [`issues/webkitgtk-resource-replacement.md`](issues/webkitgtk-resource-replacement.md)，待提交。登录类功能全部冻结 |
 | B2 | 登录/战绩/抽卡刷新需要真账号 | 8 类功能只能验到“请求链路通、错误映射对” | 冻结，等用户提供账号或明确替代路径 |
 | B3 | Skia 绘制替换只完成编译面 | Win2D 面已由 `src/Starward.LinuxApp/Drawing/` 兼容层顶上（编译 0 错误），但运行期行为只验过设置页这一条链路；截图/HDR/小组件绘制仍需逐个真机验 | 排在运行期验收里逐目录过 |
-| B4 | 上游应用层已全部纳入编译，但只有 `GameSetting` 一个目录真机跑通（读 + 写，§3.4） | 其余 22 个目录按路线 A 口径**都还不算移植完成** | 编译 0 错误（§3.1）；按 §4 顺序逐目录推进 |
+| B4 | 上游应用层已全部纳入编译；真机跑到「能运行」的只有 `GameSetting`（读 + 写，§3.4）、`ViewHost`（外壳，§3.5）、`GameLauncher`（启动链路，`porting-ledger` §2.9）与 `GameInstall`（选址对话框，§2.8 第六个缝） | 其余目录按路线 A 口径**都还不算移植完成**；17 个功能页只验到 XAML 实例化与首次布局（`porting-ledger` §2.10），不证明数据面 | 编译 0 错误（§3.1）；按 §4 顺序逐目录推进 |
 | B5 | `hyg_cn`（官服星布谷地）从未在 dwproton 下拉起过 | 四款验收底线之一，未验证即无法结案 | 本机有 `~/Games/hyg_cn` 1.0.0（官方形状 `config.ini`），上游 `GameId.hyg_cn = ERYDdvf0w8`、数据库表映射齐全，只差真机跑一次 |
+| B6 | X11 WebView provider 只拦截**顶层导航**（`porting-ledger` §2.12） | 依赖 `fetch("https://starward.local/…")` 做宿主握手的页面（过场动画、更新日志）永远停在「无法连接 Starward」 | 按裁决冻结：WebView 全线暂不推进；补法方向记在 §2.12 |
 
 ## 3.1 2026-12-08 实测：全量纳入编译已通过
 
@@ -98,22 +99,27 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
 `hk4e_cn install path=<data>/userdata/probe-game/hk4e_cn`），说明数据链是通的。
 缝清单见 [`porting-ledger.md`](porting-ledger.md) §2.8。
 
-**输入注入：待复测（2026-12-08 09:35 修订）**：早前记的「`xdotool` 坐标按逻辑像素解释、乘 1.25 落物理像素，
-换算正确、点击 `原神` 卡片能切页」这条**当天晚些时候无法复现**，已降级为「历史测量，需复测」。
+**输入注入：可用（2026-12-08 18:00 复测更正）**：早前两版结论（「`xdotool` 换算正确、点击可切页」与「本机 GUI 注入不可用」）
+都不作数，两次都是测量方法出错，不是后端缺陷。
 
-复测记录（本轮，逐项实测）：
-
-| 后端 | 注入方式 | 结果 |
+| 方式 | 原理 | 实测结果（2026-12-08 18:00） |
 |---|---|---|
-| Wayland（继承 `WAYLAND_DISPLAY=wayland-1`） | `kwin-mcp mouse_click`（EIS，逻辑坐标） | 窗口 `active`，点击 `原神` 卡片与中部区域，`upstream main: pointer pressed` 计数 **0** |
-| Wayland | `xdotool mousemove 403 637 click 1` | 指针落到物理 (503,796) 且在窗口内，计数 **0** |
-| X11（`env -u WAYLAND_DISPLAY`） | `xdotool mousemove 583 375 click 1`，`getactivewindow` 确认是本窗口 | `pointer moved` / `pointer pressed` 均 **0** |
-| X11 | `kwin-mcp keyboard_key Tab` | `upstream main: key down` **0** |
+| `kwin-mcp`（KWin EIS，逻辑坐标） | 合成器侧注入 | ✔ `session_connect(wayland_display="wayland-1", dbus_address="unix:path=/run/user/1000/bus")` → `mouse_click(900,560)`，探针立刻打印 `pointer pressed 541.6,389.6` |
+| `dotool`（uinput，内核设备层） | 与合成器无关 | ✔ `printf 'click left\n' | dotool`，同一探针计数 1 → 2 |
+| `xdotool`（XTest，X11 协议） | 与窗口同处 Xwayland | ✔ `mousemove 900 500 click 1` → `pointer pressed 541.6,329.6`（前提：`DISPLAY=:0` + `XAUTHORITY=/run/user/1000/xauth_wYfiYb`） |
 
-同一个二进制下「探针页」与「上游外壳」都收不到事件，说明不是某一棵可视树的命中测试问题。
-`mouse_drag` 后 `window_geometry` 仍是 `(358,142,819x540)`，排除「拖拽区盖住整窗」。
-结论：**本机上 GUI 注入当前不可用**，验收一律走探针（`STARWARD_INVOKE` 等程序化触发），
-不把「点击发生过」当证据；此条与早前测量冲突，下一轮要用可复现的脚本重测后再定稿。
+**「计数为 0」的两个真因（都是取证侧，不是应用侧）**：
+
+0. 应用**不是** Wayland 原生窗口：Uno 7.0.65 只有 X11 宿主（`Uno.UI.Runtime.X11.X11ApplicationHost`），窗口挂在 Xwayland 上
+   （`xwininfo` 里是 `0x1600002 "Starward upstream probe" 1024x640+448+213`）。旧结论把它当 Wayland 客户端，才推出「xdotool 永远点不到」。
+1. 本会话的 shell 里 `WAYLAND_DISPLAY` / `DISPLAY` / `XAUTHORITY` 曾被清空（`echo` 出来为空），`kwin-mcp session_connect`
+   因此直接报 `No Wayland display available`——那是「工具连不上桌面」，不是「注入无效」；显式传 `wayland_display` 与 `dbus_address` 即恢复。
+2. 为验证默认构建跑过一次**不带** `-p:EnableUpstreamSpike=true` 的 `dotnet build`，把 `bin` 里的 spike 二进制覆盖成移植侧外壳，
+   探针根本没注册事件处理，日志自然 0 条。**探针验证前必须重建 spike**。
+
+复测前置条件：`XDG_RUNTIME_DIR=/run/user/1000`、`WAYLAND_DISPLAY=wayland-1`、`DISPLAY=:0`、
+`XAUTHORITY=/run/user/1000/xauth_wYfiYb`、`DOTNET_ROOT=/tmp/dotnet11`（aspnetcore 覆盖层，`/tmp` 被清后要重建）。
+坐标换算：`kwin-mcp` 用逻辑坐标（物理 / 1.25），XAML 坐标 = 逻辑坐标 − 客户区原点 `(358,170)`。
 
 **已经收掉的三个问题（2026-12-08）**：
 
@@ -121,7 +127,7 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
   （`<data>/Starward/userdata`），两边落在同一个 `StarwardDatabase.db`（实测 `user_version=24`、`GameEntry` 行由上游
   `GameEntryService.SetInstallPath` 写入后可直接读出）。上游另有一个 `GameFile.db`（`Starward.GameInstall.GameFileDatabase`），
   那是上游自己的第二个文件，不是移植侧的分叉。
-- 指针输入的旧结论（坐标偏移、事件丢失）已被上面的复测表取代，不要再引用「换算正确、点击可用」的说法。
+- 指针输入的两版旧结论（坐标偏移/事件丢失、注入不可用）都已被上面的复测表取代，两个方向的旧说法都不要再引用。
 - **启动页壁纸发黑**：`AppBackground.CurrentGameId` 由 `MainView` 的 `x:Bind` 喂入，裸 `Frame` 探针没有任何人赋值，
   `BackgroundImageSource` 恒为 null → 页面坐在黑底上。探针补上同一句赋值后，上游兜底图铺满整页（§2 截图）。
   顺带修掉真实缺陷：上游六处 `@"Assets\..."` 用的是 Windows 分隔符，Linux 上 `File.Exists` 恒 false（见 [`porting-ledger.md`](porting-ledger.md) §2.8）。
@@ -162,12 +168,14 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
 | F38 | wine 的 `user.reg` 写回必须走「解析 → 改内存 → 原子重写」，`dword:` 值重写前要真解析（惰性字段不触发解析会写成 0）；键名比较只用解析后的反转义结果，别二次反转义 |
 | F39 | Skia 后端上 `DisplayArea` 与 `Microsoft.Graphics.Display.DisplayInformation` 都是生成桩：前者抛异常打断 `OnLoaded`，后者被上游 `try/catch` 吞掉 → 页面静默停在初始值。两处都已在 fork 里实现（P19/P20），语义是「单显示器 + SDR」 |
 | F40 | `ComboBox`/`NumberBox` 只有在页面自己赋值后才显示设置值；页面加载链一断，界面就停在控件默认值，**不要**据此判断绑定坏了 |
-| F49 | Uno 的 `CoreWebView2.Profile` 是**能力接口转发**（`ISupportsWebViewProfile`）：X11 provider 不实现它时，上游 `CutsceneResourceWindow` 的 `Profile.PreferredColorScheme = …` 抛 `NotImplementedException`、被 `catch` 后 `Close()`，窗口一闪就关（`_logger` 在 Linux 无输出，只能靠 `Console.Error` 才能看到）。fork 已补（P29），窗口可常驻 |
+| F49 | Uno 的 `CoreWebView2.Profile` 是**能力接口转发**（`ISupportsWebViewProfile`）：X11 provider 不实现它时，上游 `CutsceneResourceWindow` 的 `Profile.PreferredColorScheme = …` 抛 `NotImplementedException`、被 `catch` 后 `Close()`，窗口一闪就关。定位时以为「`_logger` 在 Linux 无输出」，实际是上游 Serilog file sink 没落盘（见 F52），改用 `Console.Error` 才看到堆栈。fork 已补（P29），窗口可常驻 |
 | F50 | X11 provider 的 `WebResourceRequested` **只改写顶层导航**（`TryRewriteForInterception` 由 `ProcessNavigation` 调），页面 JS 发出的 `fetch("https://starward.local/…")` 不会进回环服务器 → 依赖该请求做宿主握手的页面（如过场动画页）永远显示「无法连接 Starward」。要做子资源拦截得走 `webkit_web_context_register_uri_scheme` 或 `send-request` 信号 |
 | F46 | 会话锁屏在 Linux 上由 login1 的 `Lock`/`Unlock` 信号取代 `WTSRegisterSessionNotification`：`SessionLockMonitor` 订阅后用上游同一条 `MainWindowStateChangedMessage{SessionLock=true}` 通知（`porting-ledger.md` §2.11，真机以 `gdbus emit` 注入验证） |
 | F42 | 设置页九个子页在不登录的情况下全部读到真实值（版本、数据文件夹、截图目录、语言、下载限速、UIGF 版本），路径统一落在 `<data>/Starward/userdata` 之下；`AdvancedSetting` 显示「已是安装版」是上游非便携分支的固定文案，不是缺陷（证据 `porting-ledger.md` §2.10.1） |
 | F47 | 「本地构建的 `Uno.UI.WebView.X11.dll` 会让 WebView 整片白屏」**不成立（2026-12-08 撤回）**：同一台机器上 Debug 与 Release 两种自建件都能渲染本地页面（色数 240、与官方原件同）与远程页面，当日的白屏发生在登录 SPA 上、无法复现为构建问题。`tools/build-uno-fork.sh` 仍不默认重建这个程序集，但需要改它时必须 Release 构建并登记投放（P29） |
-| F44 | WebKitGTK 的视图画在独立的 X11 子窗口（`"Uno WebView <n>"`，`Override Redirect: yes`）里：`import -window <子窗口 id>` 才能取到画面，应用跑 Wayland 原生后端时没有依附点、内容不可见 |
-| F45 | 2026-12-08 曾按「回环同源代理」方向对登录页做过一轮取证（代理、桥诊断、点击试验），经用户裁定后**全部回滚**：代理代码、登录页 Linux 缝、探针分支、§3.6 与 `porting-ledger` §2.12 均已删除；登录类功能继续按 R8.1/R8.5 冻结 |
+| F44 | WebKitGTK 的视图画在独立的 X11 子窗口（`"Uno WebView <n>"`，`Override Redirect: yes`）里：`import -window <子窗口 id>` 才能取到画面。应用本身也是 X11（Xwayland）客户端，所以这个子窗口始终有依附点（旧文写的「Wayland 原生后端时没有依附点」不成立，Uno 7.0.65 没有 Wayland 宿主） |
+| F45 | 2026-12-08 曾按「回环同源代理」方向对登录页做过一轮取证（代理、桥诊断、点击试验），经用户裁定后**全部回滚**：代理代码、登录页 Linux 缝、探针分支、当时的 §3.6 与 `porting-ledger` 登录章均已删除（现 `porting-ledger` §2.12 是 2026-12-08 晚新增的 WebView provider 缺口章，与登录无关）；登录类功能继续按 R8.1/R8.5 冻结 |
 | F48 | 第三方「Uno 资产」是编自 Uno 6 的预编译 XAML，Uno 7 的类型改名/降可见性都会在**运行期**才炸（`FrameworkElement.BackgroundProperty` 不存在、`FrameworkTemplateBuilder` 移命名空间、模板工厂构造函数由公开变 internal）。定位靠 `ilpatch --find-type`，修法靠 `--retarget-call` / `--retarget-type` + fork 放开可见性（P22–P24） |
 | F27/F28 | Tmds `MessageWriter` 是带偏移的 ref struct，传参即丢正文；`av` 节点必须先写 variant 签名 |
+| F51 | GUI 注入可用：`kwin-mcp`（KWin EIS，逻辑坐标）、`dotool`（uinput，账号需在 `input` 组、`/dev/uinput` 可写）、`xdotool`（XTest，需 `DISPLAY` 与 `XAUTHORITY`）三条都能把指针事件送进 XAML 树（实测 `pointer pressed 541.6,389.6` 与 `541.6,329.6`）；应用是 Xwayland 客户端，不是 Wayland 原生窗口。历史上两版相反结论都是取证错误：shell 缺 `WAYLAND_DISPLAY`/`XAUTHORITY`，以及默认构建覆盖了 spike 二进制 |
+| F52 | 上游 Serilog 的 file sink 指向 `<CacheFolder>/log/Starward_<yyMMdd>.log`（`src/Starward/AppConfig.ServiceProvider.cs:57-64`），我们没替换它；真机上该目录被创建但**文件为空**——sink 静默失败（Serilog 默认吞掉 sink 异常，需开 `Serilog.Debugging.SelfLog` 才能看到）。不要据此说「上游没有日志」 |

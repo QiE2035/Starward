@@ -372,10 +372,18 @@ Windows 上这是 UAC 提权；Linux 上 .NET 把 `UseShellExecute` 交给 `xdg-
 （探针在主线程执行 `ClickStartGameButtonCommand`）→ 进程链 `wineserver → winedevice.exe → YuanShen.exe`，
 真实客户端 7.2.0 弹用户协议（`screenshots/upstream-launcher-genshin-7.2.0.png`）。
 
-**测试工具事实（不要再用 xdotool）**：应用是 Wayland 原生窗口，`xdotool` 落在 Xwayland 上，永远点不到它
-（`getactivewindow` 回一个 1×1 的 `2097152`）。真机点击走 kwin-mcp：`session_connect` → `window_geometry`（逻辑坐标，
-1024×640 物理 = 819×512 逻辑，缩放 1.25）→ `focus_window` → `mouse_click`；探针能在 XAML 坐标上收到
-`pointer pressed` / `tapped`。
+**测试工具事实（2026-12-08 18:05 更正）**：应用**不是** Wayland 原生窗口——Uno 7.0.65 只有 X11 宿主
+（`Uno.UI.Runtime.X11.X11ApplicationHost`），窗口挂在 Xwayland 上（`xwininfo` 里是
+`0x1600002 "Starward upstream probe" 1024x640+448+213`）。所以三条注入路径都能用，前提是环境变量齐全
+（`DISPLAY=:0`、`XAUTHORITY=/run/user/1000/xauth_wYfiYb`、`XDG_RUNTIME_DIR=/run/user/1000`、`WAYLAND_DISPLAY=wayland-1`）：
+
+- `xdotool`（XTest）：`mousemove 900 500 click 1` → 探针 `pointer pressed 541.6,329.6`；
+- `kwin-mcp`（KWin EIS，逻辑坐标）：`session_connect(wayland_display="wayland-1", dbus_address="unix:path=/run/user/1000/bus")`
+  → `window_geometry`（1024×640 物理 = 819×512 逻辑，缩放 1.25）→ `focus_window` → `mouse_click` → `pointer pressed 541.6,389.6`；
+- `dotool`（uinput，账号需在 `input` 组、`/dev/uinput` 可写）：`printf 'click left\n' | dotool` 同样生效，与合成器无关。
+
+另一条前置条件：跑的必须是**带 `-p:EnableUpstreamSpike=true` 构建的**探针二进制，默认构建会覆盖 `bin`，
+起的是移植侧外壳、没有事件处理，日志必然 0 条。历史上「xdotool 永远点不到」「GUI 注入不可用」两版结论都是这么来的。
 
 ## 2.10 逐页扫描：功能页在 Skia 侧的可实例化范围（2026-12-08）
 
@@ -489,7 +497,7 @@ Windows 上这条链路靠 `WTSRegisterSessionNotification(WindowHandle, 0)`，S
 没有 per-view 开关，所以页面配色不会变——这是后端限制，不是占位实现。
 
 要做子资源拦截，得在 provider 里挂 `webkit_web_context_register_uri_scheme` 或 WebKit 的 `send-request` 信号，
-属于 provider 级改动（当前登记为 `status.md` 阻塞表里的 WebView 一项）。
+属于 provider 级改动（登记为 `status.md` §3 阻塞表 B6，按裁决冻结）。
 
 ## 3. 例外表（临时实现）
 
