@@ -311,6 +311,37 @@ public partial class App : Application
             // MainView feeds the background layer through an x:Bind on its own CurrentGameId; the probe hosts
             // AppBackground bare, so the same assignment has to happen here or the page sits on a black canvas.
             Starward.Features.Background.AppBackground.Current.CurrentGameId = gameId;
+            if (Environment.GetEnvironmentVariable("STARWARD_PROBE_PAGE") == "setting-pages")
+            {
+                // 数据面取证：设置页的九个子页各自读真实值（路径、版本、磁盘、语言、热键），
+                // 逐页挂上去后把可见文本收成一行，用来判断「渲染出来了但值是空的」这类问题。
+                host.Loaded += async (_, _) =>
+                {
+                    foreach (var settingPage in Starward.LinuxApp.Probes.PageSweep.SettingPages)
+                    {
+                        try
+                        {
+                            bool navigated = frame.Navigate(settingPage);
+                            await Task.Delay(2500);
+                            if (frame.Content is Microsoft.UI.Xaml.FrameworkElement hosted)
+                            {
+                                Logger.Info($"setting {settingPage.Name}: navigate={navigated} size={(int)hosted.ActualWidth}x{(int)hosted.ActualHeight} texts={SummarizeTexts(hosted)}");
+                            }
+                            else
+                            {
+                                Logger.Info($"setting {settingPage.Name}: navigate={navigated} content=null");
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            Logger.Error(ex, $"setting {settingPage.Name}: failed ({ex.Message})");
+                        }
+                    }
+                    Logger.Info("setting pages done");
+                };
+                Logger.Info($"upstream probe: setting pages armed with {Starward.LinuxApp.Probes.PageSweep.SettingPages.Count} pages");
+                return;
+            }
             if (Environment.GetEnvironmentVariable("STARWARD_PROBE_PAGE") == "sweep")
             {
                 // 逐目录取证：把 PageSweep.Targets 里的上游页面依次挂进同一个 Frame，
@@ -618,6 +649,33 @@ public partial class App : Application
         {
             Logger.Error(ex, "background: state dump failed");
         }
+    }
+
+
+    /// <summary>
+    /// Collects the distinct non empty labels a page shows, up to a dozen of them. Rendering success and
+    /// data presence are different questions; this answers the second one without dumping the whole tree.
+    /// </summary>
+    private static string SummarizeTexts(Microsoft.UI.Xaml.DependencyObject root)
+    {
+        var texts = new System.Collections.Generic.List<string>();
+        void Walk(Microsoft.UI.Xaml.DependencyObject node, int depth)
+        {
+            if (depth > 24 || texts.Count >= 12) { return; }
+            int count = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(node);
+            for (int i = 0; i < count; i++)
+            {
+                var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(node, i);
+                if (child is Microsoft.UI.Xaml.Controls.TextBlock tb && !string.IsNullOrWhiteSpace(tb.Text) && tb.ActualWidth > 0)
+                {
+                    var text = tb.Text.Trim();
+                    if (!texts.Contains(text)) { texts.Add(text); }
+                }
+                Walk(child, depth + 1);
+            }
+        }
+        Walk(root, 0);
+        return "[" + string.Join(" | ", texts) + "]";
     }
 
     private static void DumpTextBlocks(Microsoft.UI.Xaml.DependencyObject root)

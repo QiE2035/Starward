@@ -43,4 +43,21 @@ internal static class PageSweep
         new("ShiyuDefensePage", typeof(Starward.Features.GameRecord.ZZZ.ShiyuDefensePage), GameBiz.nap_cn),
         new("DeadlyAssaultPage", typeof(Starward.Features.GameRecord.ZZZ.DeadlyAssaultPage), GameBiz.nap_cn),
     };
+
+    /// <summary>
+    /// The nine sub pages SettingPage switches between. They are hosted one at a time to check that the
+    /// settings surfaces read real values (paths, versions, drives) instead of just materializing.
+    /// </summary>
+    public static IReadOnlyList<Type> SettingPages { get; } =
+    [
+        typeof(Starward.Features.Setting.AboutSetting),
+        typeof(Starward.Features.Setting.GeneralSetting),
+        typeof(Starward.Features.Setting.DownloadSetting),
+        typeof(Starward.Features.Setting.FileManageSetting),
+        typeof(Starward.Features.Setting.ScreenshotSetting),
+        typeof(Starward.Features.Setting.AdvancedSetting),
+        typeof(Starward.Features.Setting.ToolboxSetting),
+        typeof(Starward.Features.Setting.HotkeySetting),
+        typeof(Starward.Features.Setting.GamepadControlSetting),
+    ];
 }

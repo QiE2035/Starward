@@ -412,6 +412,27 @@ Windows 上这是 UAC 提权；Linux 上 .NET 把 `UseShellExecute` 交给 `xdg-
 | `GenshinBeyondGachaPage` | `NullReferenceException` at `Microsoft.UI.Xaml.Controls.Pivot.SynchronizeSelectedItem()` | XAML 里声明 `PivotItem` 并设 `SelectedIndex` 时，`ItemCollectionChanged` 先于 `OnApplyTemplate` 触发，而 `_staticHeader` 在 `OnApplyTemplate` 里才赋值 | fork 的 `Pivot.cs`：方法开头 `if (_staticHeader is null) return;`，并把索引访问改成带 `Children.Count` 的越界保护 |
 | `StygianOnslaughtPage` | `MissingMethodException` / `MethodAccessException` | `CommunityToolkit.WinUI.Controls.Segmented` 的 Uno 资产（8.2.251219）编自 Uno 6：`Background` setter 编成 `FrameworkElement.BackgroundProperty`（该 DP 在 `Control`/`Panel`/`Border` 上），且 `FrameworkTemplateBuilder` 还叫 `Microsoft.UI.Xaml.FrameworkTemplateBuilder`（Uno 7 是 `Uno.UI.FrameworkTemplateBuilder`），四个模板工厂构造函数在 Uno 里是 `internal` 而 WinUI 是公开 | `tools/patch-toolkit-segmented.sh`（`ilpatch --retarget-call` 10 处 + `--retarget-type` 1 处）；fork 把 `FrameworkTemplate`/`ControlTemplate`/`DataTemplate`/`ItemsPanelTemplate` 的 `(object?, FrameworkTemplateBuilder?)` 构造函数改 public |
 
+### 2.10.1 设置子页的数据面（2026-12-08）
+
+`STARWARD_PROBE_PAGE=setting-pages` 依次把 `SettingPage` 的九个子页挂进同一个 `Frame`，2.5 s 后收集
+「可见且宽度 > 0、去重后前 12 条」文本（`SummarizeTexts`）。这回答的是「渲染出来了但值是空的」那类问题：
+
+| 子页 | 真机读到的值（`XDG_DATA_HOME=/tmp/up-set`） |
+|---|---|
+| `AboutSetting` | 当前版本 `0.1.0`、检查更新、项目主页/反馈问题/更新记录/隐私策略/赞助开发者 |
+| `GeneralSetting` | 语言「跟随系统」、关闭窗口选项「最小化到系统托盘 / 完全退出」、系统功能提示（透明效果、动画效果） |
+| `DownloadSetting` | 速度限制 `0 KB/s`（0 = 不限速） |
+| `FileManageSetting` | 数据文件夹 `/tmp/up-set/Starward/userdata`、备份数据库、删除所有设置、日志、缓存 |
+| `ScreenshotSetting` | 截图目录 `/tmp/up-set/Starward/userdata/Screenshots`、格式和质量、色彩管理、快捷键说明 |
+| `AdvancedSetting` | 「已是安装版或运行在移动存储设备中，无需转换」——`ShowPortableMigration = AppConfig.IsPortable && !IsAppInRemovableStorage`，Linux 上没有 `Starward.exe`/`version.ini` 同级文件，所以走的就是非便携分支（`AppConfig.Configuration.cs:37`、`:63`） |
+| `ToolboxSetting` | 抽卡记录导入导出 UIGF v4.2、绝区零抽卡物品图片、图片浏览器 |
+| `HotkeySetting` | 打开主窗口/游戏截图快捷键、单键快捷键需要管理员权限的说明 |
+| `GamepadControlSetting` | 手柄增强（已禁用/已启用）、模拟输入、按键映射、Xbox 协议提示 |
+
+结论：设置面**不依赖登录态，数据全部为真实值**，且路径全部落在 `AppDataLayout` 给出的 `<data>/Starward/userdata` 之下——
+这与 §2.8 的数据库所有权一致。`AdvancedSetting` 的「已是安装版」是上游非便携分支的固定文案，Linux 上不会出现
+「转换为安装版」按钮，属语义合适的降级，不登记为例外。
+
 `tools/ilpatch` 本轮新增的能力（以后查「第三方预编译 XAML 引用了 Uno 已改名/降可见性的东西」直接用）：
 
 | 模式 | 用途 |
