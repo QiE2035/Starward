@@ -52,7 +52,7 @@
 
 | 依赖 | 规模 | 分布 | Linux 方案 |
 |---|---|---|---|
-| `WebView2` | 183 处 | Gacha 25、GameRecord 52、Passport 30、Update 26、GameLauncher 21、GameInstall 17、ViewHost 12 | 保留 WebView（Uno X11 provider + P1–P10 补丁）；登录类冻结 |
+| `WebView2` | 183 处 | Gacha 25、GameRecord 52、Passport 30、Update 26、GameLauncher 21、GameInstall 17、ViewHost 12 | 保留 WebView（Uno X11 provider + P1–P10、P29）；provider 渲染已实测，子资源拦截缺口见 §2.12；登录类冻结 |
 | Win2D / Canvas | ~200 处 | Codec、Widget、Screenshot、Background、GameSetting | SkiaSharp 自绘，只实现实际用到的 effect |
 | `Vanara.PInvoke` | 分散 | Overlay 3、Screenshot 7、Setting 4、Codec 1、GameSelector 1、UrlProtocol 1 | 逐点换 libc / XDG / portal，不留 P/Invoke 壳 |
 | `DispatcherQueue` | ~30 处 | 多个页面 | Uno 有同名 API，改名即可 |
@@ -473,6 +473,23 @@ Windows 上这条链路靠 `WTSRegisterSessionNotification(WindowHandle, 0)`，S
 
 注意：用 `gdbus emit` 注入是为了在不锁真实桌面的前提下验证订阅，**真实设备上的发信号方是锁屏程序**；
 这也是验收口径里「按契约订阅、按实测证据记录」的例子。
+
+## 2.12 WebView provider 的两个实测缺口（2026-12-08）
+
+2026-12-08 早先关于 WebView 的结论（白屏、自建件不可用）起飞于一次被撤下的登录页取证，全部作废后重测。
+现在的证据分两层：**provider 本身**与**上游消费者**。
+
+| 层 | 结论 | 证据 |
+|---|---|---|
+| provider 渲染 | 正常 | `STARWARD_PROBE=webview-retest STARWARD_PROBE_PAGE=local`：本地页中文 + 每 500 ms 的 JS 计时都画出来（截图色数 240，背景 `#102030`）；`STARWARD_PROBE_PAGE=filter` 打开真实过场动画页（`starward-static.scighost.com`），整页版式与中文均正确。包内官方 `Uno.UI.WebView.X11.dll` 与本地 Debug/Release 构建件结果一致 |
+| 上游消费者 | 打开即关 → 已修（P29） | 未实现 `ISupportsWebViewProfile` 时，`CutsceneResourceWindow` 在 `Profile.PreferredColorScheme = …` 抛 `NotImplementedException`，被 `catch` 吞掉后 `Close()`；补上之后窗口常驻（标题「过场动画资源管理」） |
+| 上游消费者 | 页面仍显示「无法连接 Starward」 | 该页用 `fetch("https://starward.local/…")` 与宿主握手；X11 provider 的 `WebResourceRequested` 只在 `ProcessNavigation` 里改写 URI，**子资源请求不进回环服务器**，握手必然超时 |
+
+`PreferredColorScheme` 的实现语义：值会被存下并回读，但 WebKitGTK 的 `prefers-color-scheme` 跟随进程 GTK 主题、
+没有 per-view 开关，所以页面配色不会变——这是后端限制，不是占位实现。
+
+要做子资源拦截，得在 provider 里挂 `webkit_web_context_register_uri_scheme` 或 WebKit 的 `send-request` 信号，
+属于 provider 级改动（当前登记为 `status.md` 阻塞表里的 WebView 一项）。
 
 ## 3. 例外表（临时实现）
 

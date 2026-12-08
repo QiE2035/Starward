@@ -31,7 +31,7 @@
 | 运行时端到端单测（`STARWARD_E2E=1`） | `ProtonLaunchIntegrationTests`，首建 prefix 328 MB，冷启动 4–8 s |
 | 安装栈（上游 `Starward.GameInstall` 原样引用） | 真机跑通下载阶段：`2974 chunk files, network 146,431,312,377 bytes`，35 s 落盘 331 MB |
 | 托盘（StatusNotifierItem + DBusMenu 右键菜单） | `busctl --user` 可见 `org.kde.StatusNotifierItem-<pid>-1`，菜单 8 行，Event 能唤出窗口/退出 |
-| WebView 渲染（Skia + X11 provider） | 页面 + 中文字体 + JS 正常；NVIDIA 上需关 DMABUF 渲染器（已自动处理） |
+| WebView 渲染（Skia + X11 provider） | **2026-12-08 重测（自建件事故之后）**：本地页（中文 + 定时 JS）与远程页（`starward-static.scighost.com` 过场动画页）都正常渲染，用包内官方原件与自建件结果一致；NVIDIA 上需关 DMABUF 渲染器（已自动处理） |
 | WebView 消息面（`chrome.webview` 桥） | 页面注入 `window.chrome.webview`，双向 JSON 通 |
 | 注册表读写（`user.reg`） | 读入再序列化**字节级一致**；写后用 `wine reg query` 回验一致 |
 | 手柄按键映射 | `Silk.NET.SDL` 枚举到真实 device；evdev 事件解码有真机用例 |
@@ -162,10 +162,12 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
 | F38 | wine 的 `user.reg` 写回必须走「解析 → 改内存 → 原子重写」，`dword:` 值重写前要真解析（惰性字段不触发解析会写成 0）；键名比较只用解析后的反转义结果，别二次反转义 |
 | F39 | Skia 后端上 `DisplayArea` 与 `Microsoft.Graphics.Display.DisplayInformation` 都是生成桩：前者抛异常打断 `OnLoaded`，后者被上游 `try/catch` 吞掉 → 页面静默停在初始值。两处都已在 fork 里实现（P19/P20），语义是「单显示器 + SDR」 |
 | F40 | `ComboBox`/`NumberBox` 只有在页面自己赋值后才显示设置值；页面加载链一断，界面就停在控件默认值，**不要**据此判断绑定坏了 |
-| F43 | 会话锁屏在 Linux 上由 login1 的 `Lock`/`Unlock` 信号取代 `WTSRegisterSessionNotification`：`SessionLockMonitor` 订阅后用上游同一条 `MainWindowStateChangedMessage{SessionLock=true}` 通知（`porting-ledger.md` §2.11，真机以 `gdbus emit` 注入验证） |
+| F49 | Uno 的 `CoreWebView2.Profile` 是**能力接口转发**（`ISupportsWebViewProfile`）：X11 provider 不实现它时，上游 `CutsceneResourceWindow` 的 `Profile.PreferredColorScheme = …` 抛 `NotImplementedException`、被 `catch` 后 `Close()`，窗口一闪就关（`_logger` 在 Linux 无输出，只能靠 `Console.Error` 才能看到）。fork 已补（P29），窗口可常驻 |
+| F50 | X11 provider 的 `WebResourceRequested` **只改写顶层导航**（`TryRewriteForInterception` 由 `ProcessNavigation` 调），页面 JS 发出的 `fetch("https://starward.local/…")` 不会进回环服务器 → 依赖该请求做宿主握手的页面（如过场动画页）永远显示「无法连接 Starward」。要做子资源拦截得走 `webkit_web_context_register_uri_scheme` 或 `send-request` 信号 |
+| F46 | 会话锁屏在 Linux 上由 login1 的 `Lock`/`Unlock` 信号取代 `WTSRegisterSessionNotification`：`SessionLockMonitor` 订阅后用上游同一条 `MainWindowStateChangedMessage{SessionLock=true}` 通知（`porting-ledger.md` §2.11，真机以 `gdbus emit` 注入验证） |
 | F42 | 设置页九个子页在不登录的情况下全部读到真实值（版本、数据文件夹、截图目录、语言、下载限速、UIGF 版本），路径统一落在 `<data>/Starward/userdata` 之下；`AdvancedSetting` 显示「已是安装版」是上游非便携分支的固定文案，不是缺陷（证据 `porting-ledger.md` §2.10.1） |
-| F43 | 本地自行构建的 `Uno.UI.WebView.X11.dll` 会让 WebView 整片白屏（同一二进制换回包内官方原件即恢复）；`tools/build-uno-fork.sh` 因此只构建 fork 里真改过的程序集，这个不建、也不投放 |
+| F47 | 「本地构建的 `Uno.UI.WebView.X11.dll` 会让 WebView 整片白屏」**不成立（2026-12-08 撤回）**：同一台机器上 Debug 与 Release 两种自建件都能渲染本地页面（色数 240、与官方原件同）与远程页面，当日的白屏发生在登录 SPA 上、无法复现为构建问题。`tools/build-uno-fork.sh` 仍不默认重建这个程序集，但需要改它时必须 Release 构建并登记投放（P29） |
 | F44 | WebKitGTK 的视图画在独立的 X11 子窗口（`"Uno WebView <n>"`，`Override Redirect: yes`）里：`import -window <子窗口 id>` 才能取到画面，应用跑 Wayland 原生后端时没有依附点、内容不可见 |
 | F45 | 2026-12-08 曾按「回环同源代理」方向对登录页做过一轮取证（代理、桥诊断、点击试验），经用户裁定后**全部回滚**：代理代码、登录页 Linux 缝、探针分支、§3.6 与 `porting-ledger` §2.12 均已删除；登录类功能继续按 R8.1/R8.5 冻结 |
-| F41 | 第三方「Uno 资产」是编自 Uno 6 的预编译 XAML，Uno 7 的类型改名/降可见性都会在**运行期**才炸（`FrameworkElement.BackgroundProperty` 不存在、`FrameworkTemplateBuilder` 移命名空间、模板工厂构造函数由公开变 internal）。定位靠 `ilpatch --find-type`，修法靠 `--retarget-call` / `--retarget-type` + fork 放开可见性（P22–P24） |
+| F48 | 第三方「Uno 资产」是编自 Uno 6 的预编译 XAML，Uno 7 的类型改名/降可见性都会在**运行期**才炸（`FrameworkElement.BackgroundProperty` 不存在、`FrameworkTemplateBuilder` 移命名空间、模板工厂构造函数由公开变 internal）。定位靠 `ilpatch --find-type`，修法靠 `--retarget-call` / `--retarget-type` + fork 放开可见性（P22–P24） |
 | F27/F28 | Tmds `MessageWriter` 是带偏移的 ref struct，传参即丢正文；`av` 节点必须先写 variant 签名 |

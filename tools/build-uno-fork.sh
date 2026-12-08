@@ -18,8 +18,10 @@ X11_PKG=$HOME/.nuget/packages/uno.winui.runtime.x11/7.0.65/lib/net11.0
 
 dotnet build "$FORK/src/Uno.UI/Uno.UI.csproj" -f net11.0 -c Debug -v q --nologo
 dotnet build "$FORK/src/Uno.WinRT/Uno.WinRT.Generic.csproj" -f net11.0 -c Debug -v q --nologo
-# Uno.UI.WebView.X11 is deliberately NOT rebuilt: the fork has no change in it, and a locally built copy
-# paints nothing at all (white WebView) where the shipped package copy renders the page. Keep the package one.
+# The X11 WebView provider is its own assembly (package uno.winui.webview.x11). It is built in Release because
+# that is the configuration this fork has been verified in on the device; the earlier "a locally built copy paints
+# nothing" note was wrong — see patches.md P29 and status.md F47.
+dotnet build "$FORK/src/AddIns/Uno.UI.WebView.X11/Uno.UI.WebView.X11.csproj" -f net11.0 -c Release -v q --nologo
 dotnet build "$FORK/src/Uno.UI.Composition/Uno.UI.Composition.csproj" -f net11.0 -c Debug -v q --nologo
 # The X11 backend is its own assembly (package uno.winui.runtime.x11), so pointer/host changes live here.
 dotnet build "$FORK/src/Uno.UI.Runtime.X11/Uno.UI.Runtime.X11.csproj" -f net11.0 -c Debug -v q --nologo
@@ -29,6 +31,7 @@ dotnet build "$FORK/src/SourceGenerators/Uno.UI.SourceGenerators/Uno.UI.SourceGe
 
 UNO_DLL=$FORK/src/Uno.UI/bin/Uno.UI/Debug/net11.0/Uno.UI.dll
 WINRT_DLL=$FORK/src/Uno.WinRT/bin/Uno.WinRT.Generic/Debug/net11.0/Uno.WinRT.dll
+WEBVIEW_DLL=$FORK/src/AddIns/Uno.UI.WebView.X11/bin/Uno.UI.WebView.X11/Release/net11.0/Uno.UI.WebView.X11.dll
 COMPOSITION_DLL=$FORK/src/Uno.UI.Composition/bin/Uno.UI.Composition/Debug/net11.0/Uno.UI.Composition.dll
 X11_DLL=$FORK/src/Uno.UI.Runtime.X11/bin/Debug/net11.0/Uno.UI.Runtime.X11.dll
 GENERATOR_DLL=$FORK/src/SourceGenerators/Uno.UI.SourceGenerators/bin/Debug/netstandard2.0/Uno.UI.SourceGenerators.dll
@@ -37,10 +40,7 @@ WINRT_RUNTIME=$HOME/.nuget/packages/uno.winrt/7.0.65/uno-runtime/net11.0/generic
 
 cp "$UNO_DLL" "$APP/"
 cp "$WINRT_DLL" "$APP/"
-# Guard against a stale locally built copy sitting in the output: the package original always wins here.
-if [[ -f $WEBVIEW_PKG/Uno.UI.WebView.X11.dll.upstream ]]; then
-  cp "$WEBVIEW_PKG/Uno.UI.WebView.X11.dll.upstream" "$APP/Uno.UI.WebView.X11.dll"
-fi
+cp "$WEBVIEW_DLL" "$APP/"
 cp "$COMPOSITION_DLL" "$APP/"
 cp "$X11_DLL" "$APP/"
 
@@ -56,10 +56,8 @@ if [[ ${1:-} == --package ]]; then
     [[ -f $WINRT_RUNTIME.upstream ]] || cp "$WINRT_RUNTIME" "$WINRT_RUNTIME.upstream"
     cp "$WINRT_DLL" "$WINRT_RUNTIME"
   fi
-  # A locally built WebView.X11 renders nothing, so the package keeps the upstream original.
-  if [[ -f $WEBVIEW_PKG/Uno.UI.WebView.X11.dll.upstream ]]; then
-    cp "$WEBVIEW_PKG/Uno.UI.WebView.X11.dll.upstream" "$WEBVIEW_PKG/Uno.UI.WebView.X11.dll"
-  fi
+  [[ -f $WEBVIEW_PKG/Uno.UI.WebView.X11.dll.upstream ]] || cp "$WEBVIEW_PKG/Uno.UI.WebView.X11.dll" "$WEBVIEW_PKG/Uno.UI.WebView.X11.dll.upstream"
+  cp "$WEBVIEW_DLL" "$WEBVIEW_PKG/Uno.UI.WebView.X11.dll"
   cp "$COMPOSITION_DLL" "$UNO_PKG/Uno.UI.Composition.dll"
   [[ -f $X11_PKG/Uno.UI.Runtime.X11.dll.upstream ]] || cp "$X11_PKG/Uno.UI.Runtime.X11.dll" "$X11_PKG/Uno.UI.Runtime.X11.dll.upstream"
   cp "$X11_DLL" "$X11_PKG/Uno.UI.Runtime.X11.dll"

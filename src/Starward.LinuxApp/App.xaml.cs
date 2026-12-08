@@ -117,6 +117,11 @@ public partial class App : Application
         {
             _ = ShowUpstreamProbePageAsync();
         }
+        else if (probe == "webview-retest")
+        {
+            _ = Probes.WebViewRetestProbe.RunAsync(
+                Environment.GetEnvironmentVariable("STARWARD_PROBE_PAGE") ?? "cutscene");
+        }
         else if (probe == "upstream-main" || upstreamShell)
         {
             _ = ShowUpstreamMainWindowAsync();
