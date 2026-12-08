@@ -26,21 +26,21 @@
 | CloudGame | 2 | 1 | 313 | 已纳入编译 | — |
 | Codec | 8 | 0 | 2207 | 已纳入编译 | — |
 | Database | 3 | 0 | 1454 | 已纳入编译 | — |
-| Gacha | 32 | 8 | 8866 | 已纳入编译 | — |
+| Gacha | 32 | 8 | 8866 | 已纳入编译 | 页面已渲染（§2.10） |
 | GameAccount | 4 | 1 | 625 | 已纳入编译 | — |
 | GameInstall | 8 | 4 | 2472 | 已纳入编译 | 真机验收（2026-12-08）：`InstallGameDialog` 走真实 HoYoPlay API——版本 7.2.0、游戏资源 122.84 GB、语音 13.54 GB、所需空间 140.04 GB、可用空间 433.00 GB，默认路径 `/home/qie2035/Games/HoYoGame/miHoYo/Genshin Impact Game`；真实下载/更新/修复未跑 |
 | GameLauncher | 15 | 8 | 5793 | 已纳入编译 | — |
 | GamepadControl | 2 | 1 | 1430 | 已纳入编译 | — |
-| GameRecord | 31 | 16 | 15675 | 已纳入编译 | — |
+| GameRecord | 31 | 16 | 15675 | 已纳入编译 | 页面已渲染（§2.10） |
 | GameSelector | 15 | 7 | 4770 | 已纳入编译 | — |
 | GameSetting | 5 | 2 | 1650 | 能运行 | 页面：`STARWARD_PROBE=upstream-page` 真机渲染并回填设置（`screenshots/upstream-game-setting.png`）；读写：页面自己的 `ApplySettingCommand` 把 `1600x900`+窗口化写进 `<data>/prefixes/hk4e_cn/pfx/user.reg`，探针回读一致。两个把关的 Skia 侧桩（`DisplayArea`、`Microsoft.Graphics.Display`）见 §2.7 |
 | Overlay | 3 | 1 | 359 | 已纳入编译 | — |
 | Passport | 5 | 1 | 1600 | 已纳入编译 | — |
 | PlayTime | 12 | 2 | 2484 | 已纳入编译 | — |
 | RPC | 3 | 0 | 305 | 已纳入编译 | — |
-| Screenshot | 16 | 7 | 8439 | 已纳入编译 | — |
-| SelfQuery | 3 | 1 | 1492 | 已纳入编译 | — |
-| Setting | 14 | 11 | 4019 | 已纳入编译 | — |
+| Screenshot | 16 | 7 | 8439 | 已纳入编译 | 页面已渲染（§2.10） |
+| SelfQuery | 3 | 1 | 1492 | 已纳入编译 | 页面已渲染（§2.10） |
+| Setting | 14 | 11 | 4019 | 已纳入编译 | 页面已渲染（§2.10） |
 | Update | 8 | 1 | 2376 | 已纳入编译 | — |
 | UrlProtocol | 2 | 1 | 213 | 已纳入编译 | — |
 | ViewHost | 12 | 6 | 2172 | 能运行 | 上游 `MainWindow`（+`MainView`、`GameSwitcher`、`ContentDialog` 宿主）在真机渲染整套外壳：横幅轮播、游戏切换栏、miHoYo/HoYoverse 切换、搜索与「…」、教学提示条，截图 `screenshots/upstream-shell.png`；spike 构建里已是**默认入口**。平台缝见 §2.8 |
@@ -376,6 +376,49 @@ Windows 上这是 UAC 提权；Linux 上 .NET 把 `UseShellExecute` 交给 `xdg-
 （`getactivewindow` 回一个 1×1 的 `2097152`）。真机点击走 kwin-mcp：`session_connect` → `window_geometry`（逻辑坐标，
 1024×640 物理 = 819×512 逻辑，缩放 1.25）→ `focus_window` → `mouse_click`；探针能在 XAML 坐标上收到
 `pointer pressed` / `tapped`。
+
+## 2.10 逐页扫描：功能页在 Skia 侧的可实例化范围（2026-12-08）
+
+`src/Starward.LinuxApp/Probes/PageSweep.cs` 固化了 17 个功能页，探针 `STARWARD_PROBE_PAGE=sweep` 逐页
+`Frame.Navigate(type, GameId.FromGameBiz(biz))` 后采样 3 s，用来回答「哪个目录的页面真的能建起来」。
+这一步证明的是 **XAML 实例化 + 首次布局**：17 页全部 `navigate=True`、`size=819x512`（逻辑窗口客户区）。
+**它不证明数据面**：统计类页面要登录态、截图页要游戏在跑、抽卡页要 WebView 登录，都还没验，所以目录状态仍记
+「已纳入编译」，不升「能运行」。
+
+| # | 页面 | 目录 | 结果 |
+|---|---|---|---|
+| 1 | `GachaLogPage` | Gacha | 渲染 819×512 |
+| 2 | `GenshinBeyondGachaPage` | Gacha | 渲染 819×512（曾因子路径 `Pivot` 的 NRE 失败，见下） |
+| 3 | `SelfQueryPage` | SelfQuery | 渲染 819×512 |
+| 4 | `TravelersDiaryPage` | GameRecord | 渲染 819×512 |
+| 5 | `ScreenshotPage` | Screenshot | 渲染 819×512 |
+| 6 | `SettingPage` | Setting | 渲染 819×512 |
+| 7 | `GameRecordPage` | GameRecord | 渲染 819×512 |
+| 8 | `TrailblazeCalendarPage` | GameRecord | 渲染 819×512 |
+| 9 | `ForgottenHallPage` | GameRecord | 渲染 819×512 |
+| 10 | `PureFictionPage` | GameRecord | 渲染 819×512 |
+| 11 | `ApocalypticShadowPage` | GameRecord | 渲染 819×512 |
+| 12 | `SimulatedUniversePage` | GameRecord | 渲染 819×512 |
+| 13 | `ChallengePeakPage` | GameRecord | 渲染 819×512 |
+| 14 | `StygianOnslaughtPage` | GameRecord | 渲染 819×512（曾因 `Segmented` 的样式失败，见下） |
+| 15 | `InterKnotMonthlyReportPage` | GameRecord | 渲染 819×512 |
+| 16 | `ShiyuDefensePage` | GameRecord | 渲染 819×512 |
+| 17 | `DeadlyAssaultPage` | GameRecord | 渲染 819×512 |
+
+首轮有 2 页失败，各自暴露一个平台缺口，都已修掉（台账 P22–P24）：
+
+| 页面 | 异常 | 根因 | 修法 |
+|---|---|---|---|
+| `GenshinBeyondGachaPage` | `NullReferenceException` at `Microsoft.UI.Xaml.Controls.Pivot.SynchronizeSelectedItem()` | XAML 里声明 `PivotItem` 并设 `SelectedIndex` 时，`ItemCollectionChanged` 先于 `OnApplyTemplate` 触发，而 `_staticHeader` 在 `OnApplyTemplate` 里才赋值 | fork 的 `Pivot.cs`：方法开头 `if (_staticHeader is null) return;`，并把索引访问改成带 `Children.Count` 的越界保护 |
+| `StygianOnslaughtPage` | `MissingMethodException` / `MethodAccessException` | `CommunityToolkit.WinUI.Controls.Segmented` 的 Uno 资产（8.2.251219）编自 Uno 6：`Background` setter 编成 `FrameworkElement.BackgroundProperty`（该 DP 在 `Control`/`Panel`/`Border` 上），且 `FrameworkTemplateBuilder` 还叫 `Microsoft.UI.Xaml.FrameworkTemplateBuilder`（Uno 7 是 `Uno.UI.FrameworkTemplateBuilder`），四个模板工厂构造函数在 Uno 里是 `internal` 而 WinUI 是公开 | `tools/patch-toolkit-segmented.sh`（`ilpatch --retarget-call` 10 处 + `--retarget-type` 1 处）；fork 把 `FrameworkTemplate`/`ControlTemplate`/`DataTemplate`/`ItemsPanelTemplate` 的 `(object?, FrameworkTemplateBuilder?)` 构造函数改 public |
+
+`tools/ilpatch` 本轮新增的能力（以后查「第三方预编译 XAML 引用了 Uno 已改名/降可见性的东西」直接用）：
+
+| 模式 | 用途 |
+|---|---|
+| `--find-type <dll\|dir> <fullName>` | 扫 `TypeReferences`，找出哪个程序集引用了某个类型，避免在十六进制里猜 |
+| `--retarget-type <dll> <from> <to>` | 改类型引用的命名空间/名字（`module.GetTypeReferences()`） |
+| `--retarget-call <dll> <From::method> <To::method>` | 改调用目标的 `DeclaringType`（保留调用形态与返回类型） |
 
 ## 3. 例外表（临时实现）
 

@@ -311,6 +311,38 @@ public partial class App : Application
             // MainView feeds the background layer through an x:Bind on its own CurrentGameId; the probe hosts
             // AppBackground bare, so the same assignment has to happen here or the page sits on a black canvas.
             Starward.Features.Background.AppBackground.Current.CurrentGameId = gameId;
+            if (Environment.GetEnvironmentVariable("STARWARD_PROBE_PAGE") == "sweep")
+            {
+                // 逐目录取证：把 PageSweep.Targets 里的上游页面依次挂进同一个 Frame，
+                // 每页记「navigate 是否成功 / 内容类型 / 实际尺寸」，异常逐页捕获，一页炸不带走整轮。
+                host.Loaded += async (_, _) =>
+                {
+                    foreach (var target in Starward.LinuxApp.Probes.PageSweep.Targets)
+                    {
+                        var sweepGameId = Starward.Core.HoYoPlay.GameId.FromGameBiz(target.Biz);
+                        try
+                        {
+                            bool navigated = frame.Navigate(target.PageType, sweepGameId);
+                            await Task.Delay(3000);
+                            if (frame.Content is Microsoft.UI.Xaml.FrameworkElement swept)
+                            {
+                                Logger.Info($"sweep {target.Name}: navigate={navigated} content={swept.GetType().Name} size={(int)swept.ActualWidth}x{(int)swept.ActualHeight}");
+                            }
+                            else
+                            {
+                                Logger.Info($"sweep {target.Name}: navigate={navigated} content=null");
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            Logger.Error(ex, $"sweep {target.Name}: failed ({ex.Message})");
+                        }
+                    }
+                    Logger.Info("sweep done");
+                };
+                Logger.Info($"upstream probe: sweep armed with {Starward.LinuxApp.Probes.PageSweep.Targets.Count} pages");
+                return;
+            }
             if (Environment.GetEnvironmentVariable("STARWARD_PROBE_PAGE") == "install-dialog")
             {
                 // GameInstall 验收：上游 InstallGameDialog 是 ContentDialog，靠 XamlRoot 弹出；

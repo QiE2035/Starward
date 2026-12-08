@@ -1,0 +1,52 @@
+diff --git a/src/Uno.UI/UI/Xaml/ControlTemplate.cs b/src/Uno.UI/UI/Xaml/ControlTemplate.cs
+index ea1f0cc1..8ecf9b94 100644
+--- a/src/Uno.UI/UI/Xaml/ControlTemplate.cs
++++ b/src/Uno.UI/UI/Xaml/ControlTemplate.cs
+@@ -17,7 +17,7 @@ namespace Microsoft.UI.Xaml.Controls
+ 		/// </summary>
+ 		/// <param name="owner">The owner of the ControlTemplate</param>
+ 		/// <param name="factory">The factory to be called to build the template content</param>
+-		internal ControlTemplate(object? owner, FrameworkTemplateBuilder? factory)
++		public ControlTemplate(object? owner, FrameworkTemplateBuilder? factory)
+ 			: base(owner, factory)
+ 		{
+ 		}
+diff --git a/src/Uno.UI/UI/Xaml/Controls/ItemsPanelTemplate.cs b/src/Uno.UI/UI/Xaml/Controls/ItemsPanelTemplate.cs
+index 8c3c99e3..ba7d1a42 100644
+--- a/src/Uno.UI/UI/Xaml/Controls/ItemsPanelTemplate.cs
++++ b/src/Uno.UI/UI/Xaml/Controls/ItemsPanelTemplate.cs
+@@ -18,7 +18,7 @@ namespace Microsoft.UI.Xaml.Controls
+ 		/// </summary>
+ 		/// <param name="owner">The owner of the ItemsPanelTemplate</param>
+ 		/// <param name="factory">The factory to be called to build the template content</param>
+-		internal ItemsPanelTemplate(object? owner, FrameworkTemplateBuilder? factory)
++		public ItemsPanelTemplate(object? owner, FrameworkTemplateBuilder? factory)
+ 			: base(owner, factory)
+ 		{
+ 		}
+diff --git a/src/Uno.UI/UI/Xaml/DataTemplate.cs b/src/Uno.UI/UI/Xaml/DataTemplate.cs
+index a79105f5..2ca88411 100644
+--- a/src/Uno.UI/UI/Xaml/DataTemplate.cs
++++ b/src/Uno.UI/UI/Xaml/DataTemplate.cs
+@@ -17,7 +17,7 @@ namespace Microsoft.UI.Xaml
+ 		/// </summary>
+ 		/// <param name="owner">The owner of the DataTemplate</param>
+ 		/// <param name="factory">The factory to be called to build the template content</param>
+-		internal DataTemplate(object? owner, FrameworkTemplateBuilder? factory)
++		public DataTemplate(object? owner, FrameworkTemplateBuilder? factory)
+ 			: base(owner, factory)
+ 		{
+ 		}
+diff --git a/src/Uno.UI/UI/Xaml/FrameworkTemplate.cs b/src/Uno.UI/UI/Xaml/FrameworkTemplate.cs
+index ae67e149..76621695 100644
+--- a/src/Uno.UI/UI/Xaml/FrameworkTemplate.cs
++++ b/src/Uno.UI/UI/Xaml/FrameworkTemplate.cs
+@@ -36,7 +36,7 @@ namespace Microsoft.UI.Xaml
+ 		protected FrameworkTemplate()
+ 			=> throw new NotSupportedException("Use the factory constructors");
+ 
+-		internal FrameworkTemplate(object? owner, FrameworkTemplateBuilder? factory)
++		public FrameworkTemplate(object? owner, FrameworkTemplateBuilder? factory)
+ 		{
+ 			InitializeBinder();
+ 

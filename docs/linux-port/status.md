@@ -150,6 +150,7 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
    还差真实下载/暂停/续传/修复——那是长任务，要单独排。
 4. 每推进一个目录，同步更新 `porting-ledger.md` 的状态列；运行期缺什么按 `patches.md` 口径补依赖或登记平台缺失。
 5. 登录类维持冻结；非登录部分继续。
+6. 功能页的**数据面**逐目录补验：17 页已全部渲染（2026-12-08 扫描，见 [`porting-ledger.md`](porting-ledger.md) §2.10），但统计/截图/抽卡页都要登录态或游戏在跑才能出数；下一轮从 `Setting`、`Screenshot` 这类不依赖登录的页面开始补验真实数据。
 
 ## 5. 现行实测事实索引
 
@@ -171,4 +172,5 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
 | F38 | wine 的 `user.reg` 写回必须走「解析 → 改内存 → 原子重写」，`dword:` 值重写前要真解析（惰性字段不触发解析会写成 0）；键名比较只用解析后的反转义结果，别二次反转义 |
 | F39 | Skia 后端上 `DisplayArea` 与 `Microsoft.Graphics.Display.DisplayInformation` 都是生成桩：前者抛异常打断 `OnLoaded`，后者被上游 `try/catch` 吞掉 → 页面静默停在初始值。两处都已在 fork 里实现（P19/P20），语义是「单显示器 + SDR」 |
 | F40 | `ComboBox`/`NumberBox` 只有在页面自己赋值后才显示设置值；页面加载链一断，界面就停在控件默认值，**不要**据此判断绑定坏了 |
+| F41 | 第三方「Uno 资产」是编自 Uno 6 的预编译 XAML，Uno 7 的类型改名/降可见性都会在**运行期**才炸（`FrameworkElement.BackgroundProperty` 不存在、`FrameworkTemplateBuilder` 移命名空间、模板工厂构造函数由公开变 internal）。定位靠 `ilpatch --find-type`，修法靠 `--retarget-call` / `--retarget-type` + fork 放开可见性（P22–P24） |
 | F27/F28 | Tmds `MessageWriter` 是带偏移的 ref struct，传参即丢正文；`av` 节点必须先写 variant 签名 |

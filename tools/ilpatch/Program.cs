@@ -142,6 +142,125 @@ if (args.Length < 2)
     return 2;
 }
 
+if (args[0] == "--find-type")
+{
+    // Locate which assemblies reference a given type, so a rename in Uno's API can be traced to the
+    // third-party builds that were compiled against the old name.
+    var searchPath = args[1];
+    var wanted = args[2];
+    var files = Directory.Exists(searchPath)
+        ? Directory.EnumerateFiles(searchPath, "*.dll").ToArray()
+        : new[] { searchPath };
+    foreach (var file in files)
+    {
+        try
+        {
+            using var scanned = AssemblyDefinition.ReadAssembly(file, new ReaderParameters { AssemblyResolver = new DefaultAssemblyResolver() });
+            var hits = 0;
+            foreach (var module in scanned.Modules)
+            {
+                foreach (var reference in module.GetTypeReferences())
+                {
+                    if (reference.FullName == wanted)
+                    {
+                        hits++;
+                    }
+                }
+            }
+            if (hits > 0)
+            {
+                Console.WriteLine($"{Path.GetFileName(file)}\t{hits}");
+            }
+        }
+        catch (Exception)
+        {
+            // Native or obfuscated assemblies are simply skipped.
+        }
+    }
+    return 0;
+}
+
+if (args[0] == "--retarget-type")
+{
+    // Rename a type reference, for when Uno moved a type between namespaces and a third-party build
+    // still points at the old name (e.g. Microsoft.UI.Xaml.FrameworkTemplateBuilder -> Uno.UI's).
+    var typePath = args[1];
+    var fromName = args[2];
+    var toName = args[3];
+    var typeResolver = new DefaultAssemblyResolver();
+    AddDependencySearchDirectories(typeResolver, typePath);
+    using var typeAsm = AssemblyDefinition.ReadAssembly(typePath, new ReaderParameters { ReadWrite = true, AssemblyResolver = typeResolver });
+    var renamed = 0;
+    foreach (var module in typeAsm.Modules)
+    {
+        foreach (var reference in module.GetTypeReferences())
+        {
+            if (reference.FullName == fromName)
+            {
+                reference.Namespace = toName[..toName.LastIndexOf('.')];
+                reference.Name = toName[(toName.LastIndexOf('.') + 1)..];
+                renamed++;
+            }
+        }
+    }
+    typeAsm.Write();
+    Console.WriteLine($"renamed {renamed} type reference(s) {fromName} -> {toName} in {typePath}");
+    return 0;
+}
+
+if (args[0] == "--retarget-call")
+{
+    // Uno's rebuild of a WinUI library sometimes emits a call to a property that only exists on a
+    // narrower type (e.g. a Setter for Background on a Control being compiled as
+    // FrameworkElement.get_BackgroundProperty). Point the call at the type that really declares it.
+    var retargetPath = args[1];
+    var fromParts = args[2].Split("::");
+    var toParts = args[3].Split("::");
+    var retargetResolver = new DefaultAssemblyResolver();
+    AddDependencySearchDirectories(retargetResolver, retargetPath);
+    retargetResolver.AddSearchDirectory(AppContext.BaseDirectory);
+    using var retargetAsm = AssemblyDefinition.ReadAssembly(retargetPath, new ReaderParameters { ReadWrite = true, AssemblyResolver = retargetResolver });
+    var retargeted = 0;
+    foreach (var module in retargetAsm.Modules)
+    {
+        foreach (var type in module.GetTypes())
+        {
+            foreach (var method in type.Methods)
+            {
+                if (!method.HasBody)
+                {
+                    continue;
+                }
+                foreach (var instruction in method.Body.Instructions)
+                {
+                    if ((instruction.OpCode.Code == Mono.Cecil.Cil.Code.Call || instruction.OpCode.Code == Mono.Cecil.Cil.Code.Callvirt)
+                        && instruction.Operand is MethodReference called
+                        && called.DeclaringType.FullName == fromParts[0]
+                        && called.Name == fromParts[1])
+                    {
+                        // Build the reference by hand: the replacement lives in the same dependency as the
+                        // original (e.g. Uno.UI), so the original's scope is already the right assembly.
+                        var declaringType = new TypeReference(toParts[0][..toParts[0].LastIndexOf('.')], toParts[0][(toParts[0].LastIndexOf('.') + 1)..], module, called.DeclaringType.Scope);
+                        var replacement = new MethodReference(toParts[1], called.ReturnType, declaringType)
+                        {
+                            HasThis = called.HasThis,
+                        };
+                        foreach (var parameter in called.Parameters)
+                        {
+                            replacement.Parameters.Add(new ParameterDefinition(parameter.ParameterType));
+                        }
+                        instruction.Operand = replacement;
+                        retargeted++;
+                    }
+                }
+            }
+        }
+    }
+    retargetAsm.Write();
+    Console.WriteLine($"retargeted {retargeted} call(s) {args[2]} -> {args[3]} in {retargetPath}");
+    return 0;
+}
+
 var path = args[0];
 var target = args[1];
 var resolver = new DefaultAssemblyResolver();
