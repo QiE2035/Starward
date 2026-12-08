@@ -179,6 +179,12 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
 - 这条是平台的硬约束，不是配置项：要么强制 X11 后端（`GDK_BACKEND=x11` / 不设 `WAYLAND_DISPLAY`），要么自己把 WebKitGTK 的 DMABUF 合成进 Skia 表面。
   登录这项功能在「Wayland 原生」下不可用，已记进 §2 缺陷表。
 - 页面 tile 的图片是空白的（代理把 `webstatic` 图片请求记成 404 → 兜底透明像素），文字与布局都正常。
+- **WebView 里的输入是通的**：`xdotool mousemove --window <child> 980 410 click 1`（点「原神」tile）后页面立刻变——
+  弹出「网络请求异常 / 检测到长时间没有服务响应」对话框（`docs/linux-port/screenshots/hyp-login-api-error.png`）。
+  即 X11 子窗口收得到指针，之前「输入不可用」的结论只适用于 Uno 表面上的 XAML 控件。
+- **下一个缺口**：点 tile 之后代理**一条 API 请求都没收到**（trace 只有 5 条本地资源 + 一批 `/images/` 404），
+  所以那个对话框是页面侧发起的请求根本没到我们的代理（或到了但被 WebKit 当跨域挡掉）。下一轮从这里接着查：
+  先用 `TRACE=1` 抓 `hyp-connect` / `getAllGameBasicInfo` 这类调用，确认是「没进 `WebResourceRequested`」还是「进了但 CORS 失败」。
 
 **仍然存在的缺陷**：
 
