@@ -345,6 +345,30 @@ Linux 上直接 `DllNotFoundException`。已按 `#if STARWARD_LINUX` 给两处�
 **已知代价**：`sessionLocked` 在这条缝下恒 false，锁屏后计时类逻辑不会暂停；需要在 Linux 侧接
 `org.freedesktop.login1` 的 `Lock`/`Unlock` 信号才能恢复（未开工，记在 `status.md` §3.5 缺陷表）。
 
+**窗口几何（2026-12-09）**：上游 `WindowBase.CenterInScreen` 用 `AppWindow.MoveAndResize` 摆窗口，Skia 下这颗方法原本是
+`[Uno.NotImplemented]` 空操作（fork 已补，见 `patches.md` **P30**）。补完之后还有一个**单位问题**：
+`w = width * UIScale`，而 `UIScale` 读 `Content?.XamlRoot?.RasterizationScale`；Skia 宿主要在第一次布局后才给出缩放，
+构造期读到 1，于是 1200 DIP 的窗口被当成 1200 物理像素 → 真机上是 960 DIP（量出来 `actual=960x540.8 scale=1.25 appWindow=1200x676`）。
+缝：`CenterInScreen` 在 `#if STARWARD_LINUX` 下若 `Content is FrameworkElement && pending.XamlRoot is null`，挂一次
+`Loaded` 后重入本方法，等缩放就位再摆。修后 `actual=1200x676 scale=1.25 appWindow=1500x845`，kwin-mcp 读到
+`frame (168,94,1200x704)`。
+
+**图片尺寸（2026-12-09）**：上游 `sc:CachedImage`（`src/Starward/Controls/CachedImage.cs`，继承 `Scighost.WinUI.ImageEx`）
+在模板 `Grid Width="120" Height="120"` 里只给 `Width="120"`、`Height` 交给内容；WinUI 用解码后的位图尺寸决定高度，
+而 Skia 侧 `Image` 的自然尺寸是 0 → 一批 tile 实测 `120x0`（不显示）。本地 `src/Starward.Compat/ImageEx/ImageEx.cs`
+补两件事：位图解码后按 `PixelWidth/PixelHeight` 把宽高比落成显式 `Height`（`AdoptBitmapAspect`，含「首次布局前宽度为 0
+就等 `SizeChanged`」与「缓存文件同步解码、`ImageOpened` 早于挂监听」两条路径），以及在 `OnApplyTemplate` 里重试
+`UpdateImage()`（虚拟化容器可能在首次 `Loaded` 之后才应用模板，原实现只认 `Loaded`）。修后同批 tile 实测 `120x67`，
+真机截图里底部游戏缩略图正常显示。
+
+**模糊（2026-12-09，实测结论：可用）**：`AcrylicBrush` 在 Skia 下 `AlwaysUseFallback=False`、`BackgroundSource=Backdrop`
+（`src/Uno.UI/UI/Xaml/Media/AcrylicBrush/AcrylicBrush.cs`），走 `Microsoft.UI.Composition.AcrylicMaterialBrush`
+→ `SkiaDrawingSession.DrawEffectBackdrop`（`src/Uno.UI.Composition.Skia/Composition/Uno/Drawing/SkiaDrawingSession.cs:79`）。
+A/B 取证用 `STARWARD_PROBE_PAGE=acrylic`：棋盘背景上同尺寸两块，左边 `AcrylicBrush`、右边 `SolidColorBrush`，
+左边棋盘格化成平滑渐变、右边保持锐利边界 → 模糊确实在跑。上游观感偏实心，是 `CustomAcrylicBrush` 的
+`TintOpacity=0.6` 与深色缩略图叠加的结果，不是移植缺失。
+
+
 ## 2.9 游戏启动链路：`UseShellExecute + runas` 在 Linux 上等于什么都没做（2026-12-08）
 
 **现象**：上游 `GameLauncherPage` 的「开始游戏」点下去毫无反应，没有异常、没有日志、没有进程。

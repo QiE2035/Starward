@@ -1,0 +1,60 @@
+commit 3ece144ecf6720518cd2766eb0001e1d93ff9c05
+Author: 企鹅2035 <qie2035@qq.com>
+Date:   2026-12-09 08:53:40 +0800
+
+    feat(skia): move and resize a window in one step
+    
+    Upstream Starward centres its windows with AppWindow.MoveAndResize; the Skia stub raised
+    NotImplemented and left every window at the host default size. X11 has no combined
+    request, so it is Move followed by Resize.
+
+diff --git a/src/Uno.WinRT/Generated/3.0.0.0/Microsoft.UI.Windowing/AppWindow.cs b/src/Uno.WinRT/Generated/3.0.0.0/Microsoft.UI.Windowing/AppWindow.cs
+index 88eb21a8..1ba1b8de 100644
+--- a/src/Uno.WinRT/Generated/3.0.0.0/Microsoft.UI.Windowing/AppWindow.cs
++++ b/src/Uno.WinRT/Generated/3.0.0.0/Microsoft.UI.Windowing/AppWindow.cs
+@@ -84,15 +84,15 @@ public partial class AppWindow
+ 	}
+ #endif
+ 	// Skipping already declared method Microsoft.UI.Windowing.AppWindow.Move(Windows.Graphics.PointInt32)
+-#if __ANDROID__ || __IOS__ || __TVOS__ || __WASM__ || __SKIA__ || __NETSTD_REFERENCE__
+-	[global::Uno.NotImplemented("__ANDROID__", "__IOS__", "__TVOS__", "__WASM__", "__SKIA__", "__NETSTD_REFERENCE__")]
++#if __ANDROID__ || __IOS__ || __TVOS__ || __WASM__ || __NETSTD_REFERENCE__
++	[global::Uno.NotImplemented("__ANDROID__", "__IOS__", "__TVOS__", "__WASM__", "__NETSTD_REFERENCE__")]
+ 	public void MoveAndResize(global::Windows.Graphics.RectInt32 rect)
+ 	{
+ 		global::Windows.Foundation.Metadata.ApiInformation.TryRaiseNotImplemented("Microsoft.UI.Windowing.AppWindow", "MoveAndResize(RectInt32 rect)");
+ 	}
+ #endif
+-#if __ANDROID__ || __IOS__ || __TVOS__ || __WASM__ || __SKIA__ || __NETSTD_REFERENCE__
+-	[global::Uno.NotImplemented("__ANDROID__", "__IOS__", "__TVOS__", "__WASM__", "__SKIA__", "__NETSTD_REFERENCE__")]
++#if __ANDROID__ || __IOS__ || __TVOS__ || __WASM__ || __NETSTD_REFERENCE__
++	[global::Uno.NotImplemented("__ANDROID__", "__IOS__", "__TVOS__", "__WASM__", "__NETSTD_REFERENCE__")]
+ 	public void MoveAndResize(global::Windows.Graphics.RectInt32 rect, global::Microsoft.UI.Windowing.DisplayArea displayarea)
+ 	{
+ 		global::Windows.Foundation.Metadata.ApiInformation.TryRaiseNotImplemented("Microsoft.UI.Windowing.AppWindow", "MoveAndResize(RectInt32 rect, DisplayArea displayarea)");
+diff --git a/src/Uno.WinRT/Microsoft/UI/Windowing/AppWindow.cs b/src/Uno.WinRT/Microsoft/UI/Windowing/AppWindow.cs
+index c1f0ae47..b7d49d02 100644
+--- a/src/Uno.WinRT/Microsoft/UI/Windowing/AppWindow.cs
++++ b/src/Uno.WinRT/Microsoft/UI/Windowing/AppWindow.cs
+@@ -182,6 +182,21 @@ partial class AppWindow
+ 	/// <param name="size">The height and width of the window in screen coordinates.</param>
+ 	public void Resize(SizeInt32 size) => _nativeAppWindow.Resize(size);
+ 
++#if __SKIA__
++	/// <summary>
++	/// Moves and resizes the window in one step. X11 has no combined request, so this is the two calls it
++	/// does have; sizes and positions are in physical pixels, matching <see cref="Resize"/>.
++	/// </summary>
++	public void MoveAndResize(RectInt32 rect)
++	{
++		Move(new PointInt32(rect.X, rect.Y));
++		Resize(new SizeInt32(rect.Width, rect.Height));
++	}
++
++	/// <summary>Same as <see cref="MoveAndResize(RectInt32)"/>; the display argument adds no constraint here.</summary>
++	public void MoveAndResize(RectInt32 rect, DisplayArea displayArea) => MoveAndResize(rect);
++#endif
++
+ 	/// <summary>
+ 	/// Applies the specified presenter to the window.
+ 	/// </summary>
