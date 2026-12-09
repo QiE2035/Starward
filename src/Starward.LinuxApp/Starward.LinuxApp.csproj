@@ -21,6 +21,7 @@
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 		<UnoFeatures>Skia;Toolkit;WebView;MediaPlayerElement</UnoFeatures>
 		<ApplicationManifest>app.manifest</ApplicationManifest>
+		<EnableUpstreamSpike>true</EnableUpstreamSpike>
 	</PropertyGroup>
 
 	<ItemGroup>

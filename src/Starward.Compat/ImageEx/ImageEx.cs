@@ -21,6 +21,16 @@ public partial class ImageEx : Control
         Loaded += (_, _) => UpdateImage();
     }
 
+    /// <summary>
+    /// The template parts are only looked up in Loaded, but a virtualizing panel can apply the template after the
+    /// first Loaded pass; without this the control stays blank until its source changes again.
+    /// </summary>
+    protected override void OnApplyTemplate()
+    {
+        base.OnApplyTemplate();
+        UpdateImage();
+    }
+
     public static readonly DependencyProperty SourceProperty = DependencyProperty.Register(
         nameof(Source), typeof(object), typeof(ImageEx), new PropertyMetadata(null, OnSourceChanged));
 
@@ -127,6 +137,13 @@ public partial class ImageEx : Control
             if (resolved is BitmapImage bitmap)
             {
                 HookBitmap(bitmap, token);
+                // A cached file decodes synchronously, so ImageOpened can fire before the handler above is attached.
+                // Adopt right here when the size is already known, and let the event cover the asynchronous case.
+                AdoptBitmapAspect(bitmap);
+                // The bitmap reports its pixel size only once it is painted; the control's own ImageOpened runs
+                // after that, which is the earliest moment the aspect can be read reliably.
+                image.ImageOpened -= InnerImageOpened;
+                image.ImageOpened += InnerImageOpened;
             }
             else
             {
@@ -140,6 +157,15 @@ public partial class ImageEx : Control
         {
             VisualStateManager.GoToState(this, "Failed", false);
             ImageExFailed?.Invoke(this, ex);
+        }
+    }
+
+    private void InnerImageOpened(object sender, RoutedEventArgs e)
+    {
+        if (sender is Image { Source: BitmapImage bitmap } image)
+        {
+            image.ImageOpened -= InnerImageOpened;
+            AdoptBitmapAspect(bitmap);
         }
     }
 
@@ -170,7 +196,9 @@ public partial class ImageEx : Control
             return;
         }
 
+        var decoded = _hookedBitmap;
         UnhookBitmap();
+        AdoptBitmapAspect(decoded);
         RaiseOpened();
     }
 
@@ -184,6 +212,38 @@ public partial class ImageEx : Control
         UnhookBitmap();
         VisualStateManager.GoToState(this, "Failed", false);
         ImageExFailed?.Invoke(this, new InvalidOperationException("The image could not be decoded."));
+    }
+
+    /// <summary>
+    /// WinUI lets an Image size itself from the decoded bitmap when the parent leaves the height to content.
+    /// The Skia image pipeline reports a natural size of 0, so a tile that only sets Width collapses to nothing.
+    /// Adopting the aspect as an explicit height reproduces the Windows layout once the frame is decoded.
+    /// </summary>
+    private void AdoptBitmapAspect(BitmapImage? bitmap)
+    {
+        if (bitmap is null || bitmap.PixelWidth <= 0 || bitmap.PixelHeight <= 0 || !double.IsNaN(Height))
+        {
+            return;
+        }
+        double width = !double.IsNaN(Width) ? Width : ActualWidth;
+        if (width <= 0)
+        {
+            // The parent row has not laid this control out yet (the source often arrives before the first
+            // measure). Take the width from the first layout pass instead of guessing one.
+            void AdoptOnSized(object? sender, SizeChangedEventArgs e)
+            {
+                SizeChanged -= AdoptOnSized;
+                if (double.IsNaN(Height) && e.NewSize.Width > 0 && bitmap.PixelWidth > 0)
+                {
+                    Height = e.NewSize.Width * bitmap.PixelHeight / bitmap.PixelWidth;
+                    InvalidateMeasure();
+                }
+            }
+            SizeChanged += AdoptOnSized;
+            return;
+        }
+        Height = width * bitmap.PixelHeight / bitmap.PixelWidth;
+        InvalidateMeasure();
     }
 
     private void RaiseOpened()

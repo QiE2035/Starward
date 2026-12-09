@@ -127,6 +127,21 @@ public abstract partial class WindowBase : Window
     {
         width = width <= 0 ? null : width;
         height = height <= 0 ? null : height;
+#if STARWARD_LINUX
+        // UIScale reads RasterizationScale off the XamlRoot. Windows has a window before the content exists,
+        // so the value is already right there; the Skia host only learns its scale from the first layout, and
+        // until then the fallback of 1 leaves a HiDPI window a fifth too small. Defer this one round.
+        if (width is not null && Content is FrameworkElement pending && pending.XamlRoot is null)
+        {
+            void CenterOnLoaded(object sender, RoutedEventArgs e)
+            {
+                pending.Loaded -= CenterOnLoaded;
+                CenterInScreen(width, height);
+            }
+            pending.Loaded += CenterOnLoaded;
+            return;
+        }
+#endif
         Microsoft.UI.WindowId windowId = MainWindowId.Value == 0 ? AppWindow.Id : MainWindowId;
         DisplayArea display = DisplayArea.GetFromWindowId(windowId, DisplayAreaFallback.Nearest);
         double scale = UIScale;

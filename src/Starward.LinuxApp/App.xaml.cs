@@ -246,7 +246,10 @@ public partial class App : Application
                 await Task.Delay(2000);
                 if (window.Content is Microsoft.UI.Xaml.FrameworkElement root)
                 {
-                    Logger.Info($"upstream main: t={i} root={root.GetType().Name} actual={root.ActualWidth}x{root.ActualHeight}");
+                    var probeWindow = root.XamlRoot;
+                    var size = window.AppWindow.Size;
+                    Logger.Info($"upstream main: t={i} root={root.GetType().Name} actual={root.ActualWidth}x{root.ActualHeight} scale={probeWindow?.RasterizationScale} appWindow={size.Width}x{size.Height}");
+                    if (i == 3) { DumpImages(root, "shell"); }
                 }
                 if (i == 1)
                 {
@@ -414,6 +417,66 @@ public partial class App : Application
                 Logger.Info("upstream probe: install dialog probe armed");
                 return;
             }
+            if (Environment.GetEnvironmentVariable("STARWARD_PROBE_PAGE") == "acrylic")
+            {
+                // A/B 取证：同一张壁纸，左边 AcrylicBrush（与上游 CustomAcrylicBrush 同参数），右边纯 FallbackColor。
+                // 用来分清「模糊没生效」与「背景本身是纯色、模糊看不出来」这两种完全不同的结论。
+                host.Loaded += async (_, _) =>
+                {
+                    await Task.Delay(800);
+                    var abRoot = new Microsoft.UI.Xaml.Controls.Grid();
+                    // A checkerboard is the honest test: a crisp pattern outside the panel that turns into a smooth
+                    // gradient inside it proves the backdrop is blurred, not merely tinted.
+                    var checker = new Microsoft.UI.Xaml.Controls.Grid();
+                    for (int cy = 0; cy < 14; cy++)
+                    {
+                        var line = new Microsoft.UI.Xaml.Controls.StackPanel
+                        {
+                            Orientation = Microsoft.UI.Xaml.Controls.Orientation.Horizontal,
+                        };
+                        for (int cx = 0; cx < 30; cx++)
+                        {
+                            line.Children.Add(new Microsoft.UI.Xaml.Shapes.Rectangle
+                            {
+                                Width = 40,
+                                Height = 40,
+                                Fill = new Microsoft.UI.Xaml.Media.SolidColorBrush(
+                                    (cx + cy) % 2 == 0 ? Microsoft.UI.Colors.Tomato : Microsoft.UI.Colors.SteelBlue),
+                            });
+                        }
+                        checker.Children.Add(line);
+                    }
+                    abRoot.Children.Add(checker);
+
+                    var acrylic = new Microsoft.UI.Xaml.Media.AcrylicBrush
+                    {
+                        FallbackColor = Windows.UI.Color.FromArgb(0xF5, 0x2C, 0x2C, 0x2C),
+                        TintColor = Windows.UI.Color.FromArgb(0xFF, 0xF0, 0xF0, 0xF0),
+                        TintOpacity = 0.6,
+                    };
+                    Logger.Info($"acrylic ab: brush alwaysUseFallback={acrylic.AlwaysUseFallback} tintOpacity={acrylic.TintOpacity} backgroundSource={acrylic.BackgroundSource}");
+
+                    var row = new Microsoft.UI.Xaml.Controls.StackPanel
+                    {
+                        Orientation = Microsoft.UI.Xaml.Controls.Orientation.Horizontal,
+                        HorizontalAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Center,
+                        VerticalAlignment = Microsoft.UI.Xaml.VerticalAlignment.Center,
+                        Spacing = 32,
+                    };
+                    row.Children.Add(AcrylicSwatch(acrylic, "AcrylicBrush TintOpacity=0.6"));
+                    row.Children.Add(AcrylicSwatch(
+                        new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(0xF5, 0x2C, 0x2C, 0x2C)),
+                        "solid FallbackColor"));
+                    abRoot.Children.Add(row);
+
+                    host.Children.Clear();
+                    host.Children.Add(abRoot);
+                    Logger.Info("acrylic ab: panelled");
+                };
+                Logger.Info("upstream probe: acrylic ab armed");
+                return;
+            }
+
             bool launcherPage = Environment.GetEnvironmentVariable("STARWARD_PROBE_PAGE") == "launcher";
             Logger.Info($"upstream probe: navigating to {(launcherPage ? "GameLauncherPage" : "GameSettingPage")} with {gameId}");
             bool ok = launcherPage
@@ -484,6 +547,11 @@ public partial class App : Application
                     {
                         DumpTextBlocks(launcher);
                         DumpBackground();
+                        DumpImages(launcher, "launcher");
+                    }
+                    if (i == 5)
+                    {
+                        DumpImages(launcher, "launcher+10s");
                     }
                     Logger.Info($"upstream probe: launcher state={state} installPath={text} " +
                         $"langStartGame='{Starward.Language.Lang.LauncherPage_StartGame}' langInstall='{Starward.Language.Lang.LauncherPage_InstallGame}'");
@@ -682,6 +750,90 @@ public partial class App : Application
         }
         Walk(root, 0);
         return "[" + string.Join(" | ", texts) + "]";
+    }
+
+    /// <summary>
+    /// Logs every image-bearing element with the three things that decide whether it is visible: the source it
+    /// resolved to, the size layout gave it, and the opacity its template set. Template parts start at opacity 0
+    /// and are revealed by a visual state, so a state that was never applied looks exactly like a missing image.
+    /// </summary>
+    /// <summary>
+    /// Spike only: one A/B swatch for the acrylic probe — same size, same label, brush chosen by the caller.
+    /// </summary>
+    private static Microsoft.UI.Xaml.Controls.Border AcrylicSwatch(Microsoft.UI.Xaml.Media.Brush brush, string label)
+    {
+        var border = new Microsoft.UI.Xaml.Controls.Border
+        {
+            Width = 240,
+            Height = 320,
+            CornerRadius = new Microsoft.UI.Xaml.CornerRadius(12),
+            Background = brush,
+        };
+        border.Child = new Microsoft.UI.Xaml.Controls.TextBlock
+        {
+            Text = label,
+            Margin = new Microsoft.UI.Xaml.Thickness(12),
+            Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.White),
+        };
+        return border;
+    }
+
+    private static void DumpImages(Microsoft.UI.Xaml.DependencyObject root, string tag)
+    {
+        int plain = 0, exCount = 0, hidden = 0;
+
+        void Report(Microsoft.UI.Xaml.Controls.Image image, string owner)
+        {
+            string source = image.Source switch
+            {
+                null => "null",
+                Microsoft.UI.Xaml.Media.Imaging.BitmapImage bitmap when bitmap.UriSource is not null => bitmap.UriSource.ToString(),
+                var other => other.GetType().Name,
+            };
+            if (image.Opacity < 0.05 || image.Visibility != Microsoft.UI.Xaml.Visibility.Visible) { hidden++; }
+            string pixels = image.Source is Microsoft.UI.Xaml.Media.Imaging.BitmapImage bmp
+                ? $" pixels={bmp.PixelWidth}x{bmp.PixelHeight}" : "";
+            Logger.Info($"image[{tag}] owner={owner} src={source} size={image.ActualWidth:F0}x{image.ActualHeight:F0} " +
+                $"opacity={image.Opacity:F2} vis={image.Visibility} stretch={image.Stretch}{pixels}");
+        }
+
+        void Walk(Microsoft.UI.Xaml.DependencyObject node, int depth)
+        {
+            if (depth > 24) { return; }
+            int count = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(node);
+            for (int i = 0; i < count; i++)
+            {
+                var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(node, i);
+                if (child is Microsoft.UI.Xaml.Controls.Image plainImage)
+                {
+                    plain++;
+                    Report(plainImage, "Image");
+                }
+                if (child is Scighost.WinUI.ImageEx.ImageEx ex)
+                {
+                    exCount++;
+                    string state = "none";
+                    if (Microsoft.UI.Xaml.VisualStateManager.GetVisualStateGroups(ex) is { Count: > 0 } groups)
+                    {
+                        var group = groups[0];
+                        state = group.CurrentState?.Name ?? "(no current state)";
+                    }
+                    Logger.Info($"image[{tag}] ImageEx src={ex.Source} size={ex.ActualWidth:F0}x{ex.ActualHeight:F0} " +
+                        $"want={ex.Width}x{ex.Height} vis={ex.Visibility} state={state}");
+                    // The template part is the only thing that paints; report it even when the control looks fine.
+                    int inner = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(ex);
+                    for (int j = 0; j < inner; j++)
+                    {
+                        var part = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(ex, j);
+                        if (part is Microsoft.UI.Xaml.Controls.Image templateImage) { Report(templateImage, "ImageEx>Image"); }
+                    }
+                }
+                Walk(child, depth + 1);
+            }
+        }
+
+        Walk(root, 0);
+        Logger.Info($"image[{tag}] total plain={plain} imageEx={exCount} not-painted={hidden}");
     }
 
     private static void DumpTextBlocks(Microsoft.UI.Xaml.DependencyObject root)
