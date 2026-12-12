@@ -19,7 +19,14 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Starward.Linux\Starward.Linux.csproj" />
-    <ProjectReference Include="..\..\src\Starward.Linux.Codec\Starward.Linux.Codec.csproj" />
+    <Reference Include="Starward.Codec">
+      <HintPath>..\..\third_party\Starward.Codec\0.5.2\Starward.Codec.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 编解码夹具：JXL / AVIF 各一张，用来证明系统库这条链路真的解得出像素。 -->
+    <None Include="fixtures\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

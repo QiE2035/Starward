@@ -1,4 +1,5 @@
 using System;
+using Starward.Linux.Codec;
 using Starward.Linux.Interop;
 using Uno.UI.Hosting;
 
@@ -9,6 +10,9 @@ public static class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        // Codec 只发布 Windows 目标框架，DllImport 名字需要映射到系统库；必须早于任何解码调用。
+        CodecNativeLibraries.Register();
+
         // Must run before Uno's host starts: WebKit reads this at initialisation.
         WebViewEnvironment.EnsureRenderer();
 
@@ -28,4 +32,3 @@ public static class Program
         host.Run();
     }
 }
-

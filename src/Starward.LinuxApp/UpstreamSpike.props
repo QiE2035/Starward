@@ -40,8 +40,13 @@
 		<PackageReference Include="Vanara.PInvoke.User32" Version="5.0.8" />
 		<PackageReference Include="H.InputSimulator" Version="1.5.0" />
 		<PackageReference Include="Grpc.AspNetCore" Version="2.85.0" />
-		<!-- Starward.Codec has no Linux build in the package; the local port keeps the namespace. -->
-		<ProjectReference Include="$(MSBuildThisFileDirectory)..\Starward.Linux.Codec\Starward.Linux.Codec.csproj" />
+		<!-- Starward.Codec 0.5.2 ships only a Windows TFM, so a PackageReference cannot restore it here; the
+		     original net10.0-windows7.0 assembly is referenced from third_party/ instead of a decompiled rebuild.
+		     It is pure managed and reaches jxl/avif/lcms2/uhdr through DllImport, which Linux resolves below. -->
+		<Reference Include="Starward.Codec">
+			<HintPath>$(MSBuildThisFileDirectory)..\..\third_party\Starward.Codec\0.5.2\Starward.Codec.dll</HintPath>
+			<Private>true</Private>
+		</Reference>
 		<!-- Resource strings live in their own project; upstream references it directly. -->
 		<ProjectReference Include="$(MSBuildThisFileDirectory)..\Starward.Language\Starward.Language.csproj" />
 		<PackageReference Include="MiniExcel" Version="2.0.1" />
