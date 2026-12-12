@@ -226,6 +226,40 @@ public class CanvasBitmap : ICanvasImage, global::Windows.Graphics.Effects.IGrap
         return colors;
     }
 
+    /// <summary>
+    /// Replaces the pixels with a decoded frame, scaling it to this bitmap's size.
+    /// </summary>
+    /// <remarks>
+    /// Responsible for: copying a BGRA frame (the layout libvlc hands out) into this bitmap.
+    /// Not responsible for: decoding — the caller owns the video decoder.
+    /// Update when: another pixel format needs to be accepted.
+    /// </remarks>
+    public void SetPixelBytes(byte[] pixels, int width, int height)
+    {
+        ArgumentNullException.ThrowIfNull(pixels);
+        if (width <= 0 || height <= 0)
+        {
+            return;
+        }
+        int expected = width * height * 4;
+        if (pixels.Length < expected)
+        {
+            throw new ArgumentException($"need {expected} bytes for {width}x{height} BGRA, got {pixels.Length}", nameof(pixels));
+        }
+        var info = new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
+        using var frame = new SKBitmap();
+        unsafe
+        {
+            fixed (byte* pointer = pixels)
+            {
+                frame.InstallPixels(info, (IntPtr)pointer, info.RowBytes);
+            }
+        }
+        using var canvas = new SKCanvas(_bitmap);
+        canvas.DrawBitmap(frame, SKRect.Create(_bitmap.Width, _bitmap.Height));
+        canvas.Flush();
+    }
+
     public Task SaveAsync(string fileName) => SaveAsync(fileName, CanvasBitmapFileFormat.Auto);
 
     public Task SaveAsync(string fileName, CanvasBitmapFileFormat fileFormat, float quality = 0.9f) =>

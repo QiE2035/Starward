@@ -21,6 +21,8 @@
     <PackageReference Include="Tmds.DBus.Protocol" Version="0.95.2" />
     <PackageReference Include="SkiaSharp" Version="4.156.0" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="4.156.0" />
+    <!-- 视频壁纸：直接驱动系统的 libvlc（Uno 的 MediaPlayer 在 Skia 下拿不到帧） -->
+    <PackageReference Include="LibVLCSharp" Version="3.9.7.1" />
     <!-- The X11 host backend: Uno.Sdk adds it to application projects, this is a library. -->
     <PackageReference Include="Uno.WinUI.Runtime.X11" Version="7.0.65" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />

@@ -24,7 +24,7 @@
 
 | 功能目录 | .cs | .xaml | 行数 | 纳入编译 | 例外 |
 |---|---|---|---|---|---|
-| Background | 9 | 5 | 3063 | 能运行 | 壁纸解码改 `BitmapImage.SetSourceAsync` + Skia 取色（§2.8，2026-12-13）；视频背景待 P5 |
+| Background | 9 | 5 | 3063 | 能运行 | 壁纸解码改 `BitmapImage.SetSourceAsync` + Skia 取色（§2.8，2026-12-13）；视频背景改 libvlc 解码 + `WriteableBitmap` 上屏，真机会动（§2.15，2026-12-13） |
 | CloudGame | 2 | 1 | 313 | 已纳入编译 | — |
 | Codec | 8 | 0 | 2207 | 已纳入编译 | 依赖改引原版 dll + 系统库（§2.5，2026-12-13）；JXL/AVIF 真图解码已验证，UltraHDR 缺库时降级不崩 |
 | Database | 3 | 0 | 1454 | 已纳入编译 | — |
@@ -599,114 +599,46 @@ Windows 上这条链路靠 `WTSRegisterSessionNotification(WindowHandle, 0)`，S
 
 待定案的逐个结论在 P4 验收时落到本表，不留"以后再判"。
 
-## 2.14 head 提供的类型（上游依赖倒置，删 head 前必须处理）
+## 2.14 head 提供的类型（已随 head 一起消失）
 
-上游代码直接引用了 head 里的类型，这些是 `R3.1` 落地前必须迁走的**最后一批**：
+P3 删掉 head 之后，上游对这些类型的反向依赖一并消失：
 
-| 上游文件 | 引用 | 迁到 |
+| 上游文件 | 原来引用的 head 类型 | 现在 |
 |---|---|---|
-| `src/Starward/Features/Codec/HDR10GammaEffect.cs` | `using Starward.Linux.Drawing`（`Matrix5x4Factory`、`EffectColorMatrix`） | `src/Starward.Linux/Drawing/` |
+| `src/Starward/Features/Codec/HDR10GammaEffect.cs` | `Starward.Linux.Drawing.Matrix5x4Factory`、`EffectColorMatrix` | 实现已在 `src/Starward.Linux/Drawing/`，引用路径不变（命名空间本就是 `Starward.Linux.Drawing`） |
 | `src/Starward/Features/Screenshot/ImageViewWindow2.xaml.cs` | 同上 | 同上 |
 
-检查方法（删 head 前跑一遍，必须为空）：`grep -rn "Starward\.LinuxApp" src/Starward src/Starward.Core src/Starward.GameInstall src/Starward.Language`。
+检查方法（必须为空）：`grep -rn "Starward\.LinuxApp" src/`。
+
+## 2.15 视频壁纸（libvlc 解码 + WriteableBitmap 上屏）
+
+上游用 `Windows.Media.Playback.MediaPlayer` + `CopyFrameToVideoSurface` 拿帧，再用 Win2D 的 `CanvasImageSource` 当 `Image.Source`。这两步在 Linux 上都不成立：
+
+| 环节 | 上游做法 | Linux 事实 | 我们的做法 |
+|---|---|---|---|
+| 解码 | `MediaPlayer`（Media Foundation） | Uno 的 Skia 后端把 `CopyFrameToVideoSurface` 实现成 `TryRaiseNotImplemented`（`src/Uno.WinRT/Generated/3.0.0.0/Windows.Media.Playback/MediaPlayer.cs:403`），**永远拿不到帧** | `src/Starward.Linux/Video/VideoWallpaperPlayer.cs`：`LibVLCSharp` 驱动系统 libvlc，`SetVideoCallbacks` 回调里把 BGRA 帧拷出来；画面压到 1280 边、`chroma="RV32"` |
+| 上屏 | `Image.Source = CanvasImageSource` | Win2D 的 `CanvasImageSource` 在 Uno 里只是个 `ImageSource` 子类，XAML 渲染管线不认识，**一帧都画不出来**（实测：帧回调每秒 30+ 次、界面纹丝不动） | `AppBackground.xaml` 加一个 `Image x:Name="VideoOutput"`，每帧写 `WriteableBitmap.PixelBuffer` 后 `Invalidate()`；`src/Starward.Linux/Drawing/CanvasBitmap.cs` 的 `SetPixelBytes` 只给缩略图/截图那条链用 |
+
+证据（2026-12-13 本机实测）：绝区零游戏页壁纸连拍两张相隔 2 s 的截图，`compare -metric AE` = 143654（11.3% 像素变化），画面是逐渐推近的动画；解码器单测 `tests/Starward.Tests/Background/VideoWallpaperPlayerTests.cs` 用 `fixtures/video/sample.webm`（2 s、320×180、35 KB）断言「≥3 种不同帧、宽度压到 1280 以内」。截图 `screenshots/game-page-video-background-zzz.png`。
+
+**顺带删掉的 Windows 残留**：`src/Starward/Features/Codec/VP9Helper.cs`（Windows VP9 Video Extensions 的注册表检测与 MF 变换注册）整删；`BackgroundViewPage.xaml` 里「建议安装 VP9 视频扩展」的提示行一并删掉——libvlc 自带 VP9/Vorbis。
 
 ## 3. 例外表（临时实现）
 
 | 上游位置 | 做不动的具体原因 | 临时实现 | 回退条件 | 状态 |
 |---|---|---|---|---|
-| `Features/Passport/HypLoginWindow.xaml(.cs)` | WebKitGTK 无法在同一 URL 内替换响应，页面 origin 必变，HYP 登录页的同源 API 调用随之失效（证据：`webkitgtk-issue.md`） | `src/Starward.LinuxApp/Pages/HypLoginPage.xaml(.cs)` | WebKitGTK 提供响应替换能力，或改用原生 HYP 客户端后由该客户端承担 | 临时 |
+| `Features/Passport/HypLoginWindow.xaml(.cs)` | WebKitGTK 无法在同一 URL 内替换响应，页面 origin 必变，HYP 登录页的同源 API 调用随之失效（证据：`webkitgtk-issue.md`） | 无临时实现：`src/Starward/Features/Passport/HypLoginWindow.xaml.cs` 保持上游原样，登录入口冻结 | WebKitGTK 提供响应替换能力，或改用原生 HYP 客户端后由该客户端承担 | 临时 |
 | `Features/Overlay/*` | Linux 无游戏内网页覆盖层等价实现（gamescope/MangoHud 只是帧率叠加） | 无 | 平台出现等价能力 | 平台缺失（已在验收表 🚫） |
 | `Features/Codec/*`（Win2D 绘制部分） | Win2D 为 Windows 专属 | `src/Starward.Linux/Imaging/*`（SkiaSharp） | 无（绘制后端替换属长期方案，须按文件登记替换明细） | 临时 |
 | `Features/Screenshot/*`（Win2D 绘制部分） | 同上 | `src/Starward.Linux/Imaging/*` | 同上 | 临时 |
-| `Features/Widget/WidgetComServer.cs` | 通过 COM 注册 widget provider 类并由系统唤醒，非 Windows 平台没有该激活模型 | `src/Starward.LinuxApp/Widget/WidgetComServer.cs`（`Start()` 返回 false，`ResetTimer()` 空转） | Linux 出现桌面小组件宿主 | 平台缺失 |
-| `Microsoft.Windows.Widgets.Providers`（WinAppSDK 小组件 API） | 只有 Windows 提供 | `src/Starward.LinuxApp/Widget/WidgetProvidersShim.cs`（同名类型，`WidgetManager` 恒返回空表、更新丢弃） | 同上 | 平台缺失 |
-| `Features/Screenshot/ScrollViewerExtensions.cs` | 直接读 WinRT 私有接口（`7cc9bcb8-…`）的原始 vtable，WinRT 之外不存在 | `src/Starward.LinuxApp/Screenshot/ScrollViewerExtensions.cs`（恒 false、设置空转） | 出现受支持的“缩放时忽略滚轮”手段 | 临时 |
-| `Starward.Codec.VP9Decoder`（Media Foundation 变换注册） | MF 变换只在 Windows 存在 | `src/Starward.Linux.Codec/VP9Decoder/VP9Decoder.cs`（四个入口返回 `E_NOTIMPL`，VP9/视频背景不可用） | 有 libvpx/Skia 版解码器 | 平台缺失 |
-| `Microsoft.Windows.Storage.Pickers`（WinAppSDK 1.7 文件选择器） | WinAppSDK 专属命名空间，Uno 未提供 | `src/Starward.LinuxApp/Storage/Pickers.cs`（转发到 Uno 的 `Windows.Storage.Pickers`，经 portal 弹窗；忽略 `WindowId`，不做所属窗口模态） | Uno 提供原生实现 | 临时 |
+| `Features/Widget/WidgetComServer.cs` | 通过 COM 注册 widget provider 类并由系统唤醒，非 Windows 平台没有该激活模型 | `src/Starward.Linux/Widget/WidgetComServer.cs`（`Start()` 返回 false，`ResetTimer()` 空转） | Linux 出现桌面小组件宿主 | 平台缺失 |
+| `Microsoft.Windows.Widgets.Providers`（WinAppSDK 小组件 API） | 只有 Windows 提供 | `src/Starward.Linux/Widget/WidgetProvidersShim.cs`（同名类型，`WidgetManager` 恒返回空表、更新丢弃） | 同上 | 平台缺失 |
+| `Features/Screenshot/ScrollViewerExtensions.cs` | 直接读 WinRT 私有接口（`7cc9bcb8-…`）的原始 vtable，WinRT 之外不存在 | `src/Starward.Linux/Screenshot/ScrollViewerExtensions.cs`（恒 false、设置空转） | 出现受支持的“缩放时忽略滚轮”手段 | 临时 |
+| `Microsoft.Windows.Storage.Pickers`（WinAppSDK 1.7 文件选择器） | WinAppSDK 专属命名空间，Uno 未提供 | `src/Starward.Linux/Storage/Pickers.cs`（转发到 Uno 的 `Windows.Storage.Pickers`，经 GTK/portal 弹窗；忽略 `WindowId`，不做所属窗口模态） | Uno 提供原生实现 | 临时 |
 | `Features/GameLauncher/GameLauncherPage.xaml`、`Features/GameInstall/PreDownloadButton.xaml`（文字阴影） | `cu:AttachedDropShadow` 在 Uno 7 上**运行时不可加载**：`CommunityToolkit.WinUI.Extensions` 8.2/8.3 的 `net9.0` 构建引用 `Microsoft.UI.Xaml.IDependencyObjectStoreProvider` 与 `DependencyObjectStore`，这两个类型在 Uno 7 已被删除（`ilspycmd -l i` 为空）；8.2 与 8.3 都一样，升版本不解决 | **2026-12-12 改为元素级补偿**：删掉 4 处 `cu:Effects.Shadow` 与两处 `AttachedDropShadow` 资源（含 `Border_TextShadowTarget`），四个位置写 `Shadow="{ThemeResource ThemeShadow}" Translation="0,2,8"`（上游 `App.xaml:26` 已有该资源）。差异：上游是字形投影、现在是元素轮廓投影 | CommunityToolkit 发布面向 Uno 7 的构建 | 临时（例外 E1）。元素级补偿已落地、页面加载无误，但两条提示行要特定状态才可见，实际投影未截到（`status.md` §4 P1 行） |
-| `Microsoft.Graphics.Canvas.Brushes` | Win2D 命名空间，Uno 无同名空间 | `src/Starward.LinuxApp/Drawing/CanvasBrushes.cs`（只声明空命名空间，上游只用 XAML 画刷） | 上游用到具体 Win2D 画刷类型 | 临时 |
+| `Microsoft.Graphics.Canvas.Brushes` | Win2D 命名空间，Uno 无同名空间 | `src/Starward.Linux/Drawing/CanvasBrushes.cs`（只声明空命名空间，上游只用 XAML 画刷） | 上游用到具体 Win2D 画刷类型 | 临时 |
 
-## 4. 现有临时页面清单（路线 B 产物，只用于验证平台层）
+## 4. 临时页面清单（已清空）
 
-| 我们手写的页面 | 对应的上游功能 | 处置 |
-|---|---|---|
-| `Pages/LauncherPage.xaml(.cs)` | `Features/GameLauncher` | 待上游页面替换 |
-| `Pages/GachaPage.xaml(.cs)` | `Features/Gacha` | 待上游页面替换 |
-| `Pages/GameRecordPage.xaml(.cs)` | `Features/GameRecord` | 待上游页面替换（登录搁置期间保留只读角色/便笺） |
-| `Pages/SettingsPage.xaml(.cs)` | `Features/Setting` | 待上游页面替换 |
-| `Pages/NoticesPage.xaml(.cs)` | `Features/GameLauncher`（公告面板） | 待上游页面替换 |
-| `Pages/SelfQueryPage.xaml(.cs)` | `Features/SelfQuery` | 待上游页面替换 |
-| `Pages/HypLoginPage.xaml(.cs)` | `Features/Passport` | 例外表第 1 行，登录搁置期间冻结 |
-| `Pages/WebViewProbePage.xaml(.cs)` | 无（探针） | 保留为诊断工具 |
-| `Pages/EnvironmentPage.xaml(.cs)` | `Features/Setting`（运行环境区） | 待上游页面替换 |
+P3 删掉 head 时，`src/Starward.LinuxApp/Pages/*`（8 个手写页面与探针页）一并删除，路线 B 产物归零；界面全部由上游 `src/Starward/Features/**` 提供。
 
-**2026-12-08 03:13 第 10 轮：370 行**。新增：
-
-| 改动 | 作用 |
-|---|---|
-| `tools/mkfacade` + `tools/make-uno-facade.sh` + `src/Starward.LinuxApp/facade/Uno.dll` | 生成 `Uno` 类型转发门面，`CS0012 CoreDispatcher/Color` 一类 60 个错误清零（CommunityToolkit 的 `net9.0` 口味按 Uno 6 的门面名编译） |
-| `CanvasTextLayout.LineMetrics` + `CanvasLineMetrics` | 控件文本绘制按行取基线 |
-| `CanvasGradientStop`（`Microsoft.Graphics.Canvas.Brushes` 命名空间）| 卡面渐变色标 |
-
-**剩余 148 行的主簇**：`ControlStoryboardAction` → `DependencyObject` 60（生成器解析到 HotDesign 的设计时 `Microsoft.Xaml.Interactivity`，与 Uno 的 `DependencyObject` 不同族）、`double → uint` 20、`CanvasDevice → IDirect3DDevice` 10、`CreateDrawingSession` 单参 8。
-
-**`ControlStoryboardAction` 一族（60 行）的定性**（2026-12-08 03:16，本机实测）：
-
-- Uno 版 `Microsoft.Xaml.Interactivity.dll`（包 `Uno.Microsoft.Xaml.Behaviors.Interactivity.WinUI` 3.0.3）里 `Behavior`、`ControlStoryboardAction` 的基类都是 **`System.Object`**（用 dnfile 读 TypeDef 的 `Extends` 确认），不是 WinUI 里那样继承 `DependencyObject`。
-- 而 Uno 的 XAML 生成器给 `Interactivity:Interaction.Behaviors` 生成的代码写的是 `Actions = { new ControlStoryboardAction { … } }`，`Actions` 的类型是 `DependencyObjectCollection<DependencyObject>` → 永远转不进去。
-- 最小复现（`src/Starward.LinuxApp/_probe.cs`，验完即删）：`var a = new Microsoft.Xaml.Interactivity.ControlStoryboardAction(); Microsoft.UI.Xaml.DependencyObject d = a;` → `CS0029`。
-- 定性：这是**依赖缺口**（Uno 侧的行为库与自己的生成器不自洽），不是上游代码问题。修法方向是给该程序集打 IL 补丁、把 `Behavior`/`TriggerAction` 的基类改成 `Microsoft.UI.Xaml.DependencyObject`（并让 `.ctor` 改调基类构造），登记为 P15；不打这个补丁，这 60 行不会消失。
-
-**第 11 轮（2026-12-08 03:28，本机实测：spike 454 → 254；第 12 轮末 196）**
-
-- 依赖补丁 **P15**：`tools/ilpatch --rebase-behaviors` 把 `Microsoft.Xaml.Interactivity.dll` 里 `Behavior`/`Behavior<T>`/`Trigger`/`Trigger<T>` 及所有实现 `IAction`/`IBehavior`/`ITrigger` 的类的基类从 `System.Object` 改挂到 `Microsoft.UI.Xaml.DependencyObject`，实例构造改调基类构造；`tools/patch-interactivity.sh` 原地打补丁（先备份 `.upstream`）。8 个类型被重挂，`ControlStoryboardAction` 一族 60 行清零。
-- Win2D 表面继续补齐（`src/Starward.LinuxApp/Drawing/`）：`BitmapSize`（uint 域，`SizeInPixels` 的返回类型，上游 `uint w = bitmap.SizeInPixels.Width` 依赖它）、`ShadowEffect` + `DrawImage(effect, Vector2 offset)`、`CanvasTextFormat.LineSpacingBaseline`/`CanvasLineSpacingMode`、`CanvasTextLayout.GetCaretPosition`、`CanvasSwapChain.CreateDrawingSession(Color)`、`CanvasDevice.DeviceLost` 改成 `TypedEventHandler<CanvasDevice, object>`（上游处理器就是这个签名）。
-- `Microsoft.Windows.Storage.Pickers.PickerLocationId` 公开枚举（原 shim 只在文件内 `using` 别名，上游 `PickerLocationId.ComputerFolder` CS0103）。
-- `UpstreamSpike.props` 的 `<Page>` 去掉 `Features\Widget\**` 排除项：Widget 的 XAML 现在参与编译，`GridView_Backgrounds` 一类“生成器没生成字段”的错误消失（净减 8）。
-- Codec 反编译源的重复 BOM（`\ufeff` 两层）会让 C# 报非法字符，批量去 BOM 后 `Starward.Linux.Codec` 0 错。
-- 生成器遗留问题：`Features/Widget/PointsPanel.xaml` 上 Uno 的 XAML 生成器抛 `Sequence contains more than one matching element`（`XamlFileGenerator.cs:1041`），登记 **P16**；它的 XAML 当前靠 `<Page Remove>` 之外的路径绕过，未修。
-
-**第 12 轮（2026-12-08 03:34，本机实测：254 → 196）**
-
-- `SkiaEffect` 实现 `IDisposable`（Win2D 的效果都是 `using var`），`CanvasTextFormat` 亦然；`CanvasCommandList` 补 `IGraphicsEffectSource`；`CanvasDrawingSession` 增 `DrawImage(SkiaEffect)` 与 `DrawImage(SkiaEffect, Vector2)` 两个重载（阴影按偏移绘制）。
-- `CanvasDevice` 实现 `Windows.Graphics.DirectX.Direct3D11.IDirect3DDevice`（Win2D 的 `CanvasDevice` 在 Windows 上就是这个接口的实现者，`Trim()` 在 Skia 侧是空实现）。截图链路里 16 行“参数无法从 CanvasDevice 转 IDirect3DDevice”由此消失——**编译通了不等于能截屏**，运行期仍走 portal（P6）。
-- `UpstreamSpike.props` 的 `<Page>` 真正去掉了 `Features\Widget\**` 排除项（上一轮改的字符串没匹配上，排除项还在；本轮用计数确认 `removed 1` 后才生效），Widget 的 XAML 由此参与编译。
-- 结论仍成立：编译面在收敛，但 `Screenshot` 一族（约 42 行）即便编译通过也需要运行期的 portal 替代，属 P6 口径。
-
-**第 13 轮（2026-12-08 03:38，本机实测：196 → 178）**
-
-- WinRT 的 `As<T>()` COM 投射在 Linux 没有实现：新增 `src/Starward.LinuxApp/Compat/WinRtCastExtensions.cs`（命名空间 `WinRT`，csproj 里 `<Using Include="WinRT" />`），能转就转、转不了抛 `NotSupportedException` 并说明 Linux 走 SkiaSharp 读像素。**这是平台缝隙，不是替代实现**：上游的 `IMemoryBufferByteAccess` 路径在 Linux 上根本没有 COM 后端，验收时按“平台缺失”登记，替代路径是 SkiaSharp 位图直读。
-- **P17**：`CommunityToolkit.WinUI.Extensions` 的 `AttachedShadowBase` 同样从 `System.Object` 起家（WinUI 里是 `DependencyObject`），导致 `AttachedDropShadow` 进不了 XAML 生成器的 `DependencyObject` 位置。`tools/ilpatch --rebase-type <dll> <types> <extraSearchDir>` 新增通用重挂模式（并按 NuGet 缓存与构建输出补搜索路径，否则 Cecil 写不出去：`Failed to resolve assembly: 'Uno.UI.Dispatching'`），`tools/patch-toolkit-shadow.sh` 原地打补丁并留 `.upstream`。
-- 教训：Cecil 改写需要能解析被引用程序集；`Uno.UI.Dispatching.dll` 不在 `uno.winui` 包里，只在构建输出目录与 hotdesign 工具目录里，所以重挂脚本必须把 `src/Starward.LinuxApp/bin/Debug/net11.0-desktop` 传给解析器。
-
-**第 14 轮（2026-12-08 03:42，本机实测：178 → 148，全量测试 396 通过）**
-
-- HLSL 向量语义补齐（`src/Starward.LinuxApp/Drawing/ComputeSharpShim.cs`）：`float2`/`float3`/`float4` 现在支持标量在左、在右的 `+ - * /`，向量间 `+ - * /`，以及一元取负 —— 上游着色器的算式原来是按 HLSL 写的，C# 侧只给了乘法。
-- `CanvasTextFormat` 的 `FontStretch` 改成 `Windows.UI.Text.FontStretch`、`WordWrapping` 改成 `CanvasWordWrapping`（原来我图省事用了 `int`/`bool`，与 Win2D 的类型不符，上游赋值处直接 CS0266/CS0029）。
-- `CanvasTextLayout` **真正实现了换行**：按宽度贪心断行（拉丁文优先在空格后断，CJK 无空格时按字符断），`DrawBoundsWidth` 取最长行、`ayoutBoundsIncludingTrailingWhitespace` 与 `LineMetrics` 都按实际行数给出，`Draw` 逐行按 `LineSpacing`/`LineSpacingBaseline` 落基线。此前它只测单行——编译能过但渲染是错的，这类“表面完整、行为缺失”的垫片要单独登记。
-
-**第 15–16 轮（2026-12-08 04:17，本机实测：148 → 32）**
-
-- `PixelShaderEffect<T>` 的形状纠正：Win2D 的 `PixelShaderEffect` **不带泛型**，泛型的那个只在 `ComputeSharp.D2D1.WinUI`。原来我在两个命名空间都放了泛型版，上游文件同时 `using` 两者就 CS0104。实现改为 `Microsoft.Graphics.Canvas.Effects.SkiaPixelShaderEffect<T>`（抽象基类），ComputeSharp 侧继承。
-- `CanvasGeometry : ICanvasImage`（Win2D 里几何体能当图层裁剪源），工厂方法补上 `device` 首参重载；`ICanvasImage` 现在继承 `IGraphicsEffectSource`（Win2D 的形状）。
-- 文本枚举从 `Microsoft.Graphics.Canvas` 挪到 `Microsoft.Graphics.Canvas.Text`（`CanvasWordWrapping`、`CanvasLineSpacingMode`、`CanvasDrawTextOptions`），`CanvasLineSpacingMode.FontSize` 更正为 Win2D 的 `Uniform`。
-- 新增 Win2D 效果：`CropEffect`、`ScaleEffect`、`GammaTransferEffect`（含 `RedDisable`/`GreenDisable`/`BlueDisable`/`AlphaDisable`），`HistogramEffect` 补 `NumBins`/`ChannelSelect`，`ColorMatrixEffect` 补 `ClampOutput`。
-- `CanvasBitmap`/`CanvasRenderTarget` 实现 `IDirect3DSurface`（Win2D 的位图就是 surface），`CanvasImageSource` 继承 `Microsoft.UI.Xaml.Media.ImageSource`。
-- 依赖缺口补丁（fork `~/projects/github/uno`）：`GraphicsCaptureItem` 补 `As<T>()` 两种形态与 `TryCreateFromWindowId(Windows.UI.WindowId)` 重载（全部 `[Uno.NotImplemented]` 桩），`Windows.Graphics.DisplayId` 补 `(ulong)` 构造。**这些是编译面形状，运行期截图仍走 portal（P6）**。
-- `WinRT.MarshalInspectable<T>` 垫片：`FromManaged` 在 Linux 抛 `NotSupportedException`（没有 widget host 可交付 inspectable），不返回伪造句柄。
-- 教训：`GlobalUsings` 里 `<Using Include="ComputeSharp" />` 是上游 Windows 构建由包 props 提供的，shim 必须同样注入；`float3` 之类在 `ImageSaver` 里无 `using` 也能编译就是这个原因。
-
-**第 17 轮（2026-12-08 04:31，本机实测：`EnableUpstreamSpike=true` 编译 **0 错误**）**
-
-上游应用层全部纳入编译：274 个 `.cs` + 88 个 `.xaml`（23 个功能目录 + 4 个基类），此前 846 行错误已清零。本表的「纳入编译」列由此整体翻面。
-
-这一档只证明**编译通过**，不证明能运行：以下三类在运行期仍需平台实现，均已在 `patches.md` / `status.md` 登记——
-
-- 截图与 HDR 亮度采样（`ScreenCaptureService`、`GenshinHDRLuminanceSettingDialog`）编译走了 `IDirect3DSurface` 形状，运行期由 `org.freedesktop.portal.Screenshot` 承担（P6）。
-- 托盘窗口（`Features/ViewHost/SystemTrayWindow.xaml.cs`）要 `System.Drawing.Icon` + Vanara 的 `LoadIcon`，Linux 侧由 `src/Starward.Linux/Tray/StatusNotifierItemHost.cs` 承担。
-- 小组件宿主（`Features/Widget/**`）实现的是 `Microsoft.Windows.Widgets.Providers` 接口，Linux 没有宿主进程，`WidgetManager.GetWidgetInfos()` 恒空。
-
-本轮同时暴露并修掉两个依赖侧缺陷（都已进 fork）：
-
-- **P18**：x:Bind 解析器不接受负数字面量（`ElementWeaknessVisibility(x, -1)`），报 `Invalid identifier character -`。修 `XBindExpressionParser.CoreParser.cs` 的 `ParseXBindArgument`。
-- **生成器投放**：`Uno.UI.SourceGenerators.dll` 以 analyzer 形式随 `uno.winui` 包发布，不在 `Uno.UI.dll` 里；`tools/build-uno-fork.sh --package` 现在一并构建并投放它（原件留 `.upstream`），否则改了生成器源码也不生效。

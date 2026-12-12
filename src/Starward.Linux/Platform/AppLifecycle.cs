@@ -1,7 +1,7 @@
 // AppLifecycle —— 让上游代码在 Linux 上请求「退出整个应用」。
 //
 // 负责：把上游 `App.Exit()` 的语义转成一次请求，由持有窗口与托盘的一方真正执行退出。
-// 不负责：窗口/托盘的清理顺序（那是 Starward.LinuxApp.App 的事）。
+// 不负责：窗口/托盘的清理顺序（那是应用入口 Starward.Program 的事）。
 // 更新时机：上游出现新的全局退出入口时。
 //
 // 为什么需要：上游 `Features/ViewHost/MainWindow.xaml.cs` 的关闭逻辑调 `App.Current.Exit()`，

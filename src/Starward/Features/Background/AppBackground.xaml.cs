@@ -11,11 +11,13 @@ using Starward.Core.HoYoPlay;
 using Starward.Features.Codec;
 using Starward.Features.ViewHost;
 using Starward.Helpers;
+using Starward.Linux.Video;
 using System;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading;
 using System.Threading.Tasks;
 using Windows.ApplicationModel.DataTransfer;
@@ -419,11 +421,16 @@ public sealed partial class AppBackground : UserControl
     #region Video
 
 
-    private MediaPlayer? _mediaPlayer;
+    /// <summary>
+    /// 视频壁纸的解码器。
+    /// </summary>
+    /// <remarks>
+    /// 不用 <see cref="MediaPlayer"/>：Uno 在 Skia 下把 <c>CopyFrameToVideoSurface</c> 实现成
+    /// <c>NotImplementedException</c>，拿不到任何一帧，画面只能停在静图。这里直接用 libvlc 解码成 BGRA。
+    /// </remarks>
+    private VideoWallpaperPlayer? _videoWallpaper;
 
-    private CanvasRenderTarget? _videoSurface;
-
-    private CanvasImageSource? _videoImageSource;
+    private WriteableBitmap? _videoBitmap;
 
     private SemaphoreSlim _videoSemaphore = new SemaphoreSlim(1, 1);
 
@@ -435,7 +442,6 @@ public sealed partial class AppBackground : UserControl
         {
             if (SetProperty(ref field, value))
             {
-                _mediaPlayer?.Volume = Math.Clamp(value / 100.0, 0, 1);
                 AppConfig.VideoBgVolume = value;
             }
         }
@@ -469,153 +475,77 @@ public sealed partial class AppBackground : UserControl
     }
 
 
+    /// <summary>
+    /// 启动视频壁纸。
+    /// </summary>
+    /// <remarks>
+    /// 上游在这里检查 Windows 的 VP9 Video Extensions 并注册 Media Foundation 解码器；libvlc 自带
+    /// VP9/Vorbis，那套扩展检测在 Linux 上没有意义，所以只保留「有没有可用的解码器」这一层判断。
+    /// </remarks>
     private void StartMediaPlayer(string file)
     {
-        if (Path.GetExtension(file).Equals(".webm", StringComparison.OrdinalIgnoreCase))
+        _videoWallpaper = VideoWallpaperPlayer.TryCreate();
+        if (_videoWallpaper is null)
         {
-            bool decoderInstalled = VP9Helper.IsVP9DecoderInstalled();
-            bool vp8 = VP9Helper.IsVP8VideoFile(file);
-            if (vp8)
-            {
-                if (!decoderInstalled)
-                {
-                    _needToInstallVp9VideoExtension = true;
-                }
-            }
-            else
-            {
-                bool highProfileOrRgb = VP9Helper.IsVP9HighProfileOrRGB(file);
-                if (!decoderInstalled || highProfileOrRgb)
-                {
-                    VP9Helper.RegisterVP9Decoder(true);
-                }
-                if (!decoderInstalled && !highProfileOrRgb)
-                {
-                    SuggestToInstallVP9Decoder();
-                }
-            }
+            _logger.LogWarning("libvlc is not available, the video background stays a still image");
+            return;
         }
-        VP9Helper.RegisterVorbisDecoder();
-        _mediaPlayer = new MediaPlayer
-        {
-            IsLoopingEnabled = true,
-            Volume = VideoBgVolume / 100.0,
-            IsMuted = false,
-            IsVideoFrameServerEnabled = true,
-            Source = MediaSource.CreateFromUri(GetFileUri(file)),
-        };
-        try
-        {
-            _mediaPlayer.CommandManager.IsEnabled = false;
-            _mediaPlayer.SystemMediaTransportControls.IsEnabled = false;
-        }
-        catch (Exception ex) when (ex is NotImplementedException or NotSupportedException)
-        {
-            // Uno 没有实现 MediaPlayer.CommandManager（Uno.WinRT 的生成件直接抛 NotImplementedException），
-            // 系统媒体控制这条链路在 Linux 上也不需要，跳过即可。
-        }
-        _mediaPlayer.VideoFrameAvailable += MediaPlayer_VideoFrameAvailable;
-        _mediaPlayer.MediaFailed += MediaPlayer_MediaFailed;
-        _mediaPlayer.Play();
+        _videoWallpaper.FrameReady += VideoWallpaper_FrameReady;
+        _videoWallpaper.Failed += VideoWallpaper_Failed;
+        _videoWallpaper.Play(file);
         IsVideoPlaying = true;
     }
 
 
     /// <summary>
-    /// 视频壁纸的来源地址。
+    /// 把一帧画到壁纸上。
     /// </summary>
-    /// <remarks>
-    /// 游戏缓存给出的是本地绝对路径：Windows 上 <c>new Uri(@"C:\…")</c> 会自动变成 <c>file://</c>，
-    /// Linux 上同样的写法抛 <see cref="UriFormatException"/>，所以统一显式构造成 file:// 地址。
-    /// </remarks>
-    private static Uri GetFileUri(string file)
+    private void VideoWallpaper_FrameReady(byte[] bgra, int width, int height)
     {
-        if (Uri.TryCreate(file, UriKind.Absolute, out Uri? uri) && uri.IsFile)
-        {
-            return uri;
-        }
-        return new UriBuilder { Scheme = Uri.UriSchemeFile, Path = Path.GetFullPath(file) }.Uri;
-    }
-
-
-    private bool _needToInstallVp9VideoExtension;
-
-
-    private void MediaPlayer_MediaFailed(MediaPlayer sender, MediaPlayerFailedEventArgs args)
-    {
-        _logger.LogError(args.ExtendedErrorCode, "Media player failed. Error={Error}, Message={Message}, ExtendedMessage={ExtendedMessage}",
-            args.Error, args.ErrorMessage, args.ExtendedErrorCode?.Message);
-        if (_needToInstallVp9VideoExtension)
-        {
-            InAppToast.MainWindow?.ShowWithButton(InfoBarSeverity.Warning, null, Lang.AppBackground_VideoDecodingFailedPleaseInstallTheVP9VideoExtensions, Lang.SettingPage_Download, async () => await Launcher.LaunchUriAsync(new("https://apps.microsoft.com/detail/9n4d0msmp0pt")));
-            _needToInstallVp9VideoExtension = false;
-        }
-        else
-        {
-            InAppToast.MainWindow?.Warning(Lang.AppBackground_VideoDecodingFailed);
-        }
-
-        DispatcherQueue?.TryEnqueue(async () =>
-        {
-            if (!ReferenceEquals(sender, _mediaPlayer))
-            {
-                return;
-            }
-            try
-            {
-                if (CurrentGameBackground is not null)
-                {
-                    CurrentGameBackground.Type = 0;
-                    SaveGameBackgroundSetting();
-                    await SetImageBackgroundAsync(CurrentGameBackground.GameBackground);
-                }
-                else
-                {
-                    DisposeVideoResource();
-                }
-            }
-            catch { }
-        });
-    }
-
-
-    private void MediaPlayer_VideoFrameAvailable(MediaPlayer sender, object args)
-    {
+        // libvlc 在自己的线程上回调；壁纸是每帧都要重画的，直接投递到 UI 线程，
+        // 拿不到信号量就丢帧（宁可掉帧也不要排队堆积）。
         if (!_videoSemaphore.Wait(0))
         {
             return;
         }
-        bool queue = DispatcherQueue?.TryEnqueue(() =>
+        DispatcherQueue?.TryEnqueue(() =>
         {
             try
             {
-                if (!ReferenceEquals(sender, _mediaPlayer))
+                if (_videoBitmap is null
+                    || _videoBitmap.PixelWidth != width || _videoBitmap.PixelHeight != height)
                 {
-                    return;
+                    _videoBitmap = new WriteableBitmap(width, height);
+                    VideoOutput.Source = _videoBitmap;
+                    VideoOutput.Visibility = Microsoft.UI.Xaml.Visibility.Visible;
                 }
-                if (_videoSurface is null || _videoImageSource is null)
+                using (var stream = _videoBitmap.PixelBuffer.AsStream())
                 {
-                    _videoSurface?.Dispose();
-                    int width = (int)sender.PlaybackSession.NaturalVideoWidth;
-                    int height = (int)sender.PlaybackSession.NaturalVideoHeight;
-                    _videoSurface = new CanvasRenderTarget(CanvasDevice.GetSharedDevice(), width, height, 96);
-                    _videoImageSource = new CanvasImageSource(CanvasDevice.GetSharedDevice(), width, height, 96);
-                    BackgroundImageSource = _videoImageSource;
+                    stream.Position = 0;
+                    stream.Write(bgra, 0, Math.Min(bgra.Length, (int)_videoBitmap.PixelBuffer.Length));
                 }
-                sender.CopyFrameToVideoSurface(_videoSurface);
-                using var ds = _videoImageSource.CreateDrawingSession(Microsoft.UI.Colors.Transparent);
-                ds.DrawImage(_videoSurface);
+                _videoBitmap.Invalidate();
             }
-            catch { }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Draw a video background frame");
+            }
             finally
             {
                 _videoSemaphore.Release();
             }
-        }) ?? false;
-        if (!queue)
+        });
+    }
+
+
+    private void VideoWallpaper_Failed(string message)
+    {
+        _logger.LogError("Video background playback failed: {Message}", message);
+        DispatcherQueue?.TryEnqueue(() =>
         {
-            _videoSemaphore.Release();
-        }
+            IsVideoPlaying = false;
+            InAppToast.MainWindow?.Warning(Lang.AppBackground_VideoDecodingFailed);
+        });
     }
 
 
@@ -653,15 +583,16 @@ public sealed partial class AppBackground : UserControl
 
     private void DisposeVideoResource()
     {
-        _mediaPlayer?.MediaFailed -= MediaPlayer_MediaFailed;
-        _mediaPlayer?.VideoFrameAvailable -= MediaPlayer_VideoFrameAvailable;
-        _mediaPlayer?.Dispose();
-        _mediaPlayer = null;
-        _videoSurface?.Dispose();
-        _videoSurface = null;
-        _videoImageSource = null;
-        VP9Helper.UnregisterVP9Decoder(true);
-        VP9Helper.UnregisterVorbisDecoder();
+        if (_videoWallpaper is not null)
+        {
+            _videoWallpaper.FrameReady -= VideoWallpaper_FrameReady;
+            _videoWallpaper.Failed -= VideoWallpaper_Failed;
+            _videoWallpaper.Dispose();
+            _videoWallpaper = null;
+        }
+        _videoBitmap = null;
+        VideoOutput.Source = null;
+        VideoOutput.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
         IsVideoPlaying = false;
         BackgroundImageSource = null;
     }
@@ -707,16 +638,15 @@ public sealed partial class AppBackground : UserControl
     {
         try
         {
-            if (_mediaPlayer is not null)
+            if (_videoWallpaper is not null)
             {
-                var state = _mediaPlayer.PlaybackSession.PlaybackState;
-                if (message.Activate && state is not MediaPlaybackState.Playing)
+                if (message.Activate)
                 {
-                    _mediaPlayer.Play();
+                    _videoWallpaper.SetPaused(false);
                 }
                 else if (message.Hide || message.SessionLock)
                 {
-                    _mediaPlayer.Pause();
+                    _videoWallpaper.SetPaused(true);
                 }
             }
         }
@@ -784,20 +714,6 @@ public sealed partial class AppBackground : UserControl
         catch (Exception ex)
         {
             _logger.LogError(ex, "Save as current background image {GameId}", CurrentGameId);
-        }
-    }
-
-
-
-    private bool _vp9DecoderSuggested;
-
-
-    private void SuggestToInstallVP9Decoder()
-    {
-        if (!_vp9DecoderSuggested)
-        {
-            InAppToast.MainWindow?.ShowWithButton(InfoBarSeverity.Warning, null, Lang.ItIsRecommendedToInstallTheVP9VideoExtensionsToReduceCPUUsage, Lang.SettingPage_Download, async () => await Launcher.LaunchUriAsync(new("https://apps.microsoft.com/detail/9n4d0msmp0pt")));
-            _vp9DecoderSuggested = true;
         }
     }
 

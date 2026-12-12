@@ -1,4 +1,6 @@
 using Microsoft.Graphics.Canvas;
+using SkiaSharp;
+using Starward.Linux.Video;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Starward.Codec.AVIF;
 using Starward.Codec.JpegXL;
@@ -303,7 +305,17 @@ internal static class ImageThumbnail
 
     private static readonly SemaphoreSlim VideoSemaphore = new(1);
 
+    /// <summary>视频缩略图的宽度，高度按比例换算（与静态图的 412x232 目标一致）。</summary>
+    private const int ThumbnailWidth = 412;
 
+
+    /// <summary>
+    /// 取视频文件的首帧缩略图。
+    /// </summary>
+    /// <remarks>
+    /// 上游走的是 Windows 的 Shell 缩略图或 Media Foundation（前者 Linux 没有、后者 Uno 拿不到帧），
+    /// 这里统一用 libvlc 解一帧出来，再用 Skia 缩到缓存尺寸。
+    /// </remarks>
     public static async Task<BitmapSource> GetVideoThumbnailAsync(string path, CancellationToken cancellation = default)
     {
         string fileName = GetCachedThumbnailName(path);
@@ -315,18 +327,7 @@ internal static class ImageThumbnail
         await VideoSemaphore.WaitAsync(cancellation);
         try
         {
-            if (Path.GetExtension(path).Equals(".webm", StringComparison.OrdinalIgnoreCase))
-            {
-                bool decoderInstalled = VP9Helper.IsVP9DecoderInstalled();
-                bool highProfileOrRgb = VP9Helper.IsVP9HighProfileOrRGB(path);
-                if (!decoderInstalled || highProfileOrRgb)
-                {
-                    return await GetVideoThumbnailFromMediaPlayerAsync(path, cachePath, cancellation);
-                }
-            }
-            StorageFile file = await StorageFile.GetFileFromPathAsync(path);
-            var thumbnail = await file.GetThumbnailAsync(ThumbnailMode.SingleItem, 216);
-            await SaveStreamToFileAsync(cachePath, thumbnail.AsStream(), cancellation);
+            await SaveVideoThumbnailAsync(path, cachePath, cancellation);
             return new BitmapImage(new(cachePath));
         }
         finally
@@ -336,65 +337,49 @@ internal static class ImageThumbnail
     }
 
 
-    private static async Task SaveStreamToFileAsync(string path, Stream stream, CancellationToken cancellation)
+    /// <summary>解码首帧并写成 JPEG；失败时抛异常，由调用方决定如何降级。</summary>
+    private static async Task SaveVideoThumbnailAsync(string path, string cachePath, CancellationToken cancellation)
     {
-        Directory.CreateDirectory(CacheFolder);
-        var tmp = path + "_tmp";
-        using var fs = File.Create(tmp);
-        await stream.CopyToAsync(fs, cancellation);
-        fs.Dispose();
-        File.Move(tmp, path, true);
-    }
-
-
-    private static async Task<BitmapSource> GetVideoThumbnailFromMediaPlayerAsync(string path, string cachePath, CancellationToken cancellation = default)
-    {
-        MediaPlayer? player = null;
+        using var player = VideoWallpaperPlayer.TryCreate()
+            ?? throw new InvalidOperationException("libvlc is not available");
+        var firstFrame = new TaskCompletionSource<(byte[] Bgra, int Width, int Height)>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnFrame(byte[] bgra, int width, int height) => firstFrame.TrySetResult((bgra, width, height));
+        void OnFailed(string message) => firstFrame.TrySetException(new InvalidOperationException(message));
+        player.FrameReady += OnFrame;
+        player.Failed += OnFailed;
         try
         {
-            Debug.WriteLine(path);
-            VP9Helper.RegisterVP9Decoder();
-            var completion = new TaskCompletionSource();
-            player = new MediaPlayer
+            player.Play(path);
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+            timeout.CancelAfter(TimeSpan.FromSeconds(5));
+            (byte[] bgra, int width, int height) = await firstFrame.Task.WaitAsync(timeout.Token);
+            player.Stop();
+
+            Directory.CreateDirectory(CacheFolder);
+            int thumbWidth = Math.Min(ThumbnailWidth, width);
+            int thumbHeight = Math.Max(1, thumbWidth * height / width);
+            var info = new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
+            unsafe
             {
-                IsMuted = true,
-                IsVideoFrameServerEnabled = true,
-                Source = MediaSource.CreateFromUri(new Uri(path))
-            };
-            player.CommandManager.IsEnabled = false;
-            player.SystemMediaTransportControls.IsEnabled = false;
-            player.VideoFrameAvailable += (s, e) => { s.Pause(); completion.TrySetResult(); };
-            player.MediaFailed += (s, e) => completion.TrySetException(e.ExtendedErrorCode);
-            player.Play();
-
-            var tokenSource = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-            tokenSource.CancelAfter(TimeSpan.FromSeconds(3));
-            await completion.Task.WaitAsync(tokenSource.Token);
-
-            int width = (int)player.PlaybackSession.NaturalVideoWidth;
-            int height = (int)player.PlaybackSession.NaturalVideoHeight;
-            using var renderTarget = new CanvasRenderTarget(CanvasDevice.GetSharedDevice(), width, height, 96);
-            player.CopyFrameToVideoSurface(renderTarget);
-            player.Dispose();
-            player = null;
-
-            var ms = new MemoryStream();
-            await renderTarget.SaveAsync(ms.AsRandomAccessStream(), CanvasBitmapFileFormat.Jpeg, 0.6f);
-            ms.Position = 0;
-            await SaveStreamToFileAsync(cachePath, ms, cancellation);
-            return new BitmapImage(new Uri(cachePath));
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine(ex);
-            throw;
+                fixed (byte* pointer = bgra)
+                {
+                    using var source = new SKBitmap();
+                    source.InstallPixels(info, (IntPtr)pointer, info.RowBytes);
+                    using var scaled = source.Resize(
+                        new SKImageInfo(thumbWidth, thumbHeight, SKColorType.Bgra8888, SKAlphaType.Premul),
+                        new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None));
+                    using var image = SKImage.FromBitmap(scaled);
+                    using var encoded = scaled.Encode(SKEncodedImageFormat.Jpeg, 80);
+                    using var output = File.Create(cachePath + "_tmp");
+                    encoded.SaveTo(output);
+                }
+            }
+            File.Move(cachePath + "_tmp", cachePath, true);
         }
         finally
         {
-            VP9Helper.UnregisterVP9Decoder();
-            player?.Dispose();
+            player.FrameReady -= OnFrame;
+            player.Failed -= OnFailed;
         }
     }
-
-
 }

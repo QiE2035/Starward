@@ -61,7 +61,6 @@
                     <Flyout>
                         <StackPanel MaxWidth="420" Spacing="8">
                             <TextBlock Text="{x:Bind lang:Lang.BackgroundViewPage_DeleteDuplicateFilesTip}" TextWrapping="Wrap" />
-                            <TextBlock Text="{x:Bind lang:Lang.BackgroundViewPage_VP9VideoExtensionsTip}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Flyout>
                 </Button.Flyout>
