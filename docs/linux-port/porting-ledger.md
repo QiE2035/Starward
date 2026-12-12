@@ -24,7 +24,7 @@
 |---|---|---|---|---|---|
 | Background | 9 | 5 | 3063 | 已纳入编译 | — |
 | CloudGame | 2 | 1 | 313 | 已纳入编译 | — |
-| Codec | 8 | 0 | 2207 | 已纳入编译 | — |
+| Codec | 8 | 0 | 2207 | 已纳入编译 | 依赖改引原版 dll + 系统库（§2.5，2026-12-13）；JXL/AVIF 真图解码已验证，UltraHDR 缺库时降级不崩 |
 | Database | 3 | 0 | 1454 | 已纳入编译 | — |
 | Gacha | 32 | 8 | 8866 | 已纳入编译 | 页面已渲染（§2.10） |
 | GameAccount | 4 | 1 | 625 | 已纳入编译 | — |
@@ -209,7 +209,7 @@
 
 **因此 `Matrix5x4` 的可访问性问题仍然存在**（已被上面解法取代，保留原文以记录推理过程）：只要给它一个可见的公开定义（应用内或兄弟程序集），编译就退回投影类型并报上百个 `Uno` facade 错误；`internal` + `InternalsVisibleTo` 可行但会撞 `CS0053`。下一步要么把 Uno 的投影改正（`Uno.UI.Composition` 整块重建而不是换单个 dll），要么按上游允许的方式绕开这三处使用点。
 
-## 2.5 `Starward.Codec`：改回引用原版（2026-12-09 定案，待执行）
+## 2.5 `Starward.Codec`：改回引用原版（2026-12-09 定案，2026-12-13 落地）
 
 事实（2026-12-09 本机实测，取代 2026-12-08「必须重写」的判断）：
 
@@ -224,6 +224,29 @@
 3. Media Foundation 的 VP9 路径加平台缝，改走 ffmpeg（`libavcodec`）。
 
 上游 `Features/Codec/*.cs` 调用点一行不改。
+
+**2026-12-13 执行结果（本机实测，提交 `fb1080a`）**：
+
+- `src/Starward.Linux.Codec/`（163 个反编译 `.cs`）已删除；原版 `Starward.Codec` 0.5.2 的 dll 放在
+  `third_party/Starward.Codec/0.5.2/`（133 632 B，来源 `https://nuget.azure.cn/v3-flatcontainer/starward.codec/0.5.2/`，
+  系统没有 `unzip`，用 `bsdtar` 解）。`UpstreamSpike.props` 与测试工程改为 `<Reference Include="Starward.Codec">`，
+  因为包只发 `net10.0-windows7.0`，`PackageReference` 在这里还原不了。
+- `src/Starward.Linux/Codec/CodecNativeLibraries.cs` 装 `DllImportResolver`，把裸名映射到发行版 soname
+  （`jxl`→`libjxl.so.0.13`、`jxl_threads`、`jxl_cms`、`avif`→`libavif.so.16`、`lcms2`→`liblcms2.so.2`、`uhdr`）。
+  必须做这层的原因：目标框架是 Windows，.NET 只按 Windows 规则探测（`jxl_threads` → `jxl_threads.dll`），
+  **不会**自己补 `lib` 前缀和 `.so` 后缀。注册点在 `src/Starward.LinuxApp/Program.cs` 的 `Main` 首行。
+- **解析器管不到的第二种取法**：`JxlParallelRunnerNativeMethod` 用 `NativeLibrary.Load("jxl_threads")`
+  （不是 DllImport）取 `JxlThreadParallelRunner`/`JxlResizableParallelRunner`，显式加载不吃解析器。
+  `tools/codec-shims.sh` 因此生成一个裸名软链目录（`build/codec-shims/{jxl,jxl_threads,jxl_cms,avif,lcms2}`），
+  运行时要出现在 `LD_LIBRARY_PATH` 里；AUR 启动脚本承担这一步（P6）。
+- 验收（`tests/Starward.Tests/Codec/CodecPortTests.cs`，真图夹具 `fixtures/codec/{sample.jxl,sample.avif}`，2048×1152）：
+  程序集版本 `0.5.2.0`、五个系统库可加载、JXL 解出 2048×1152 且像素非空、AVIF 解出同尺寸；全套 411 个测试绿。
+- **UltraHDR 是崩溃点，不是"缺库降级"**：`libultrahdr` 未装时构造 `UhdrEncoder` 抛 `DllNotFoundException`，
+  半构造对象在终结器里再碰一次原生库，异常落在终结器线程上没人接 → **进程直接结束**（实测每次全套跑
+  `dotnet test` 都 `Test Run Aborted`，`--blame` 每次指向不同测试就是这个原因）。
+  已加 `src/Starward.Linux/Codec/UltraHdrSupport.cs`（纯托管能力查询）并在 `ImageSaver.SaveAsUhdrAsync`
+  的 `#if STARWARD_LINUX` 分支先查后做，缺库时抛 `NotSupportedException`。上游解码侧
+  （`ImageLoader.LoadJpegAsync`）本来就用 `try { } catch { }` 包住 `UhdrDecoder.Create`，无需改。
 
 ## 2.6 注册表缝隙（`src/Starward.Linux/Registry/`）
 

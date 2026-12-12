@@ -87,9 +87,17 @@ public class CodecPortTests
 
 
     [Fact]
-    public void The_ultrahdr_wrapper_reports_absence_rather_than_crashing_the_process()
+    public void UltraHdr_reports_absence_without_touching_the_native_library()
     {
-        // libultrahdr 不在本发行版：编码器必须抛 DllNotFoundException，调用方据此降级为 SDR。
-        Assert.ThrowsAny<DllNotFoundException>(() => new Starward.Codec.UltraHdr.UhdrEncoder());
+        // 不能在这里构造 UhdrEncoder 探它：库缺失时半构造对象会在终结器线程再碰一次原生库，
+        // 异常没人接，直接把测试宿主带走（实测每次全套跑都 abort）。能力查询必须是纯托管判断。
+        bool installed = NativeLibrary.TryLoad("libultrahdr.so.0", out nint handle)
+                      || NativeLibrary.TryLoad("libultrahdr.so", out handle);
+        if (installed)
+        {
+            NativeLibrary.Free(handle);
+        }
+
+        Assert.Equal(installed, Starward.Linux.Codec.UltraHdrSupport.IsAvailable);
     }
 }

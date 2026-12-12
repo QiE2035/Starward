@@ -431,6 +431,13 @@ internal static class ImageSaver
 
     public static async Task SaveAsUhdrAsync(CanvasBitmap canvasImage, Stream stream, float maxCLL, float sdrWhiteLevel)
     {
+#if STARWARD_LINUX
+        // 库缺失时构造 UhdrEncoder 会让终结器线程抛 DllNotFoundException，直接带走进程；先查能力再动手。
+        if (!Starward.Linux.Codec.UltraHdrSupport.IsAvailable)
+        {
+            throw new NotSupportedException("libultrahdr is not available on this system.");
+        }
+#endif
         if (canvasImage.Format is DirectXPixelFormat.R16G16B16A16Float)
         {
             await Task.Delay(1).ConfigureAwait(false);
