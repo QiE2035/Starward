@@ -330,23 +330,20 @@ public sealed partial class AppBackground : UserControl
         }
         DisposeVideoResource();
         using var fs = File.OpenRead(file);
-        var decoder = await BitmapDecoder.CreateAsync(fs.AsRandomAccessStream());
-        using var bitmap = await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied);
-        var bitmapSource = new SoftwareBitmapSource();
-        await bitmapSource.SetBitmapAsync(bitmap);
+        var bitmapSource = new BitmapImage();
+        await bitmapSource.SetSourceAsync(fs.AsRandomAccessStream());
         if (cancellationToken.IsCancellationRequested)
         {
-            bitmapSource.Dispose();
             cancellationToken.ThrowIfCancellationRequested();
         }
         BackgroundImageSource = bitmapSource;
 
-        using BitmapBuffer bitmapBuffer = bitmap.LockBuffer(BitmapBufferAccessMode.Read);
-        using IMemoryBufferReference memoryBufferReference = bitmapBuffer.CreateReference();
-        memoryBufferReference.As<AccentColorHelper.IMemoryBufferByteAccess>().GetBuffer(out nint bufferPtr, out uint capacity);
-        Color? color = AccentColorHelper.GetAccentColor(bufferPtr, capacity, bitmap.PixelWidth, bitmap.PixelHeight);
-        AccentColorHelper.ChangeAppAccentColor(color);
-        AppConfig.AccentColor = color?.ToHex();
+        if (Starward.Linux.Imaging.PixelSampler.TryReadBgra(file, out byte[] bgra, out int width, out int height))
+        {
+            Color? color = AccentColorHelper.GetAccentColor(bgra, width, height);
+            AccentColorHelper.ChangeAppAccentColor(color);
+            AppConfig.AccentColor = color?.ToHex();
+        }
         _lastBackgroundFile = file;
         AppConfig.SetBg(CurrentGameId, Path.GetFileName(file));
     }

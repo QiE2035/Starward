@@ -79,6 +79,11 @@ public class BackgroundService
     /// <returns></returns>
     public static string? GetLastAppBackgroundFile(GameId gameId)
     {
+        // 启动时还没有选中游戏，CurrentGameId 是 null；AppConfig.GetBg 会直接调 gameId.ToString()，这里先挡掉
+        if (gameId is null)
+        {
+            return null;
+        }
         string? name = AppConfig.GetBg(gameId);
         if (string.IsNullOrWhiteSpace(name))
         {
