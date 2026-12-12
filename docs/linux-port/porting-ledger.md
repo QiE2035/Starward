@@ -4,6 +4,8 @@
 > **不负责**：功能好不好用（见 `acceptance-table.md`）、需求口径（见 `requirements.md`）、补丁细节（见 `patches.md`）。
 > 更新时机：每纳入一个上游文件、每新增/撤销一条临时实现。
 
+> **路径说明（2026-12-13，P3）**：head `src/Starward.LinuxApp/` 已删除，本表中以它开头的路径都是**当时的取证记录**；对应代码现在位于 `src/Starward.Linux/`（平台实现、Drawing、Interop、Tray、Storage、Widget）或直接在上游文件里。探针与 `STARWARD_PROBE*` 环境变量同样随 head 删除，替代形态是 `tests/Starward.Tests` 里的 `Category=LinuxSmoke` 用例（待补）。
+
 状态只有四档：`未纳入编译` → `已纳入编译` → `能运行` → `已验收`。**只有本表能写“移植完成”。**
 
 建立于 2026-12-07：当时上游应用层 **0 个文件**纳入编译（只有 `Starward.Core` / `GameInstall` / `Compat` / `Assets` 被原样引用）。
