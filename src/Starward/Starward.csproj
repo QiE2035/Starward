@@ -29,11 +29,11 @@
 
 	<ItemGroup>
 		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-		<PackageReference Include="CommunityToolkit.WinUI.Animations" Version="8.3.261208" />
-		<PackageReference Include="CommunityToolkit.WinUI.Behaviors" Version="8.3.261208" />
-		<PackageReference Include="CommunityToolkit.WinUI.Controls.Primitives" Version="8.3.261208" />
-		<PackageReference Include="CommunityToolkit.WinUI.Controls.Segmented" Version="8.3.261208" />
-		<PackageReference Include="CommunityToolkit.WinUI.Helpers" Version="8.3.261208" />
+		<PackageReference Include="CommunityToolkit.WinUI.Animations" Version="8.2.251219" />
+		<PackageReference Include="CommunityToolkit.WinUI.Behaviors" Version="8.2.251219" />
+		<PackageReference Include="CommunityToolkit.WinUI.Controls.Primitives" Version="8.2.251219" />
+		<PackageReference Include="CommunityToolkit.WinUI.Controls.Segmented" Version="8.2.251219" />
+		<PackageReference Include="CommunityToolkit.WinUI.Helpers" Version="8.2.251219" />
 		<PackageReference Include="ComputeSharp.D2D1.WinUI" Version="3.2.0" />
 		<PackageReference Include="Dapper" Version="2.1.100" />
 		<PackageReference Include="Grpc.AspNetCore" Version="2.85.0" />
