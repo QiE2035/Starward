@@ -30,11 +30,11 @@
 		<!-- The toolkit packages upstream names; same versions, so the XAML types resolve identically. -->
 		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
 		<PackageReference Include="CommunityToolkit.HighPerformance" Version="8.4.2" />
-		<PackageReference Include="CommunityToolkit.WinUI.Animations" Version="8.2.251219" />
-		<PackageReference Include="CommunityToolkit.WinUI.Behaviors" Version="8.2.251219" />
-		<PackageReference Include="CommunityToolkit.WinUI.Controls.Primitives" Version="8.2.251219" />
-		<PackageReference Include="CommunityToolkit.WinUI.Controls.Segmented" Version="8.2.251219" />
-		<PackageReference Include="CommunityToolkit.WinUI.Helpers" Version="8.2.251219" />
+		<PackageReference Include="CommunityToolkit.WinUI.Animations" Version="8.3.261208" />
+		<PackageReference Include="CommunityToolkit.WinUI.Behaviors" Version="8.3.261208" />
+		<PackageReference Include="CommunityToolkit.WinUI.Controls.Primitives" Version="8.3.261208" />
+		<PackageReference Include="CommunityToolkit.WinUI.Controls.Segmented" Version="8.3.261208" />
+		<PackageReference Include="CommunityToolkit.WinUI.Helpers" Version="8.3.261208" />
 		<!-- Windows-targeted P/Invoke and shader packages: their portable TFMs exist, so compile
 		     against them and let the runtime seam decide behaviour on Linux. -->
 		<PackageReference Include="Vanara.PInvoke.User32" Version="5.0.8" />
@@ -51,10 +51,10 @@
 		<ProjectReference Include="$(MSBuildThisFileDirectory)..\Starward.Language\Starward.Language.csproj" />
 		<PackageReference Include="MiniExcel" Version="2.0.1" />
 		<!-- Logging and cache serialization: same versions upstream names, all portable. -->
-		<PackageReference Include="Serilog.Extensions.Logging" Version="11.0.0" />
-		<PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
+		<PackageReference Include="Serilog.Extensions.Logging" Version="11.0.1" />
+		<PackageReference Include="Serilog.Sinks.File" Version="8.0.0" />
 		<PackageReference Include="ZiggyCreatures.FusionCache.Serialization.SystemTextJson" Version="2.10.0" />
-		<PackageReference Include="System.IO.Hashing" Version="11.0.0" />
+		<PackageReference Include="System.IO.Hashing" Version="11.0.1" />
 		<!-- Windows GameInput wrapper; if it restores for net11.0 the compile gap is only behaviour. -->
 		<PackageReference Include="Starward.GameInput" Version="0.3.1" />
 		<PackageReference Include="Vanara.PInvoke.DwmApi" Version="5.0.8" />
