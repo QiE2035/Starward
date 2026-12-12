@@ -150,7 +150,7 @@
 | R11.7 | `Starward.SharpSevenZip` | 保留，缺原生库时回退 `SharpCompress` | ✅（按建议落地） |
 | R11.8 | `Starward.Assets`（纯 content） | 直接复用 | ✅ |
 | R11.9 | 能用成熟依赖就不手搓；手搓必须写明理由与回退 | ✅ |
-| R11.10 | 上游依赖缺能力 → fork 即用，PR 顺带；每处补丁记 `patches.md`。**补丁的权威形态是 fork 分支 + commit**，`docs/linux-port/uno-patches/` 的补丁原文只是过渡备份，待清理 | ✅（2026-12-09 更新） |
+| R11.10 | 上游依赖缺能力 → fork 即用，PR 顺带；每处补丁记 `patches.md`。**补丁的权威形态是 fork 分支 + commit**，`docs/linux-port/uno-patches/` 已于 2026-12-13 删除，复现只看 fork commit | ✅（2026-12-13 更新） |
 | R11.11 | `Starward.HPatch` **保留原版**（纯托管 hdiff 补丁引擎）：`Starward.GameInstall` 的分块/整包更新要用（`ChunkUpdateStep`、`PackageUpdateStep`），与自更新无关 | ✅（2026-12-09 更正“零引用”的误判） |
 | R11.12 | 无源码的依赖只允许两种处置：**引用原版**（能跑就不碰），或**一个职责单一的薄适配库**（仓库内，头部写清对应关系）；禁止把反编译源码成批搬进仓库 | ✅（2026-12-09 用户裁定） |
 
