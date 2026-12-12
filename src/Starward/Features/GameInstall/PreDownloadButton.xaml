@@ -89,7 +89,9 @@
           PointerEntered="Grid_Root_PointerEntered"
           PointerExited="Grid_Root_PointerExited">
         <!--  Linux seam (docs/linux-port/porting-ledger.md 例外表 E1): CommunityToolkit's AttachedDropShadow cannot load
-              on Uno 7, so the decorative text shadow is dropped here. Restore together with the toolkit.  -->
+              on Uno 7 (ilspycmd: DependencyObjectStore types are gone). The decorative shadow is reproduced with the
+              element-level ThemeShadow below instead of the toolkit's glyph shadow. Restore the toolkit version when a
+              build that targets Uno 7 exists.  -->
 
 
         <Button Name="Button_PreDownloadGame"
@@ -112,6 +114,8 @@
                            FontFamily="{ThemeResource SegoeFluentIcons}"
                            FontSize="22"
                            FontWeight="Bold"
+                           Shadow="{ThemeResource ThemeShadow}"
+                           Translation="0,2,8"
                            Text="{x:Bind ButtonIcon}" />
                 <!--  按键文本：预下载 / 排队中 / 各阶段名称 / 下载百分比 / 已暂停 / 错误 / 已完成  -->
                 <TextBlock Grid.Column="1"
@@ -119,6 +123,8 @@
                            VerticalAlignment="Center"
                            FontSize="16"
                            FontWeight="Bold"
+                           Shadow="{ThemeResource ThemeShadow}"
+                           Translation="0,2,8"
                            Text="{x:Bind ButtonText}" />
             </Grid>
         </Button>

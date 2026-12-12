@@ -308,6 +308,14 @@ REG_SZ→`string`，其余类型抛 `NotSupportedException`。`GetValueNames`/`G
 `CommunityToolkit.WinUI.Effects` 的静态构造，而 `AttachedShadowBase` 在 Uno 7 上无法加载（见例外表 E1）。
 这两处 XAML 已去掉阴影（4 个属性 + 2 个资源 + 1 个目标 `Border`），阴影属装饰，不影响布局与命令。
 
+**2026-12-12：装饰阴影改回，换成元素级 `ThemeShadow`。** 四个属性位置（`GameLauncherPage.xaml` 的两条提示行、
+`PreDownloadButton.xaml` 的图标与文字）现在写 `Shadow="{ThemeResource ThemeShadow}" Translation="0,2,8"`，
+用上游 `App.xaml:26` 已有的 `ThemeShadow` 资源做元素投影，不再触发 CommunityToolkit 的静态构造。
+差异要记住：上游是**字形投影**（`BlurRadius=8`、`Offset=0,2`，阴影只跟文字走），现在换成**元素投影**
+（整块 TextBlock 的轮廓），观感相近但不是同一个东西。真机只验到「页面正常加载、`ThemeShadow` 资源可解析率」，
+这两条提示行要特定状态才可见（已安装/可移动盘未连接、预下载队列），没截到实际投影——验收条件仍记在
+`status.md` §4 P1 行。等 CommunityToolkit 发布面向 Uno 7 的构建再换回 `AttachedDropShadow`。
+
 **第五个缝（Windows 路径分隔符）**：上游有六处资源路径写死了反斜杠，Linux 上反斜杠是文件名字符而不是分隔符，
 `File.Exists` 恒 false，而且**全部静默降级**（没有异常、没有日志），只能靠界面上“少了东西”发现。已按
 `#if STARWARD_LINUX` 改成 `Path.Combine(..., "Assets", ...)`：
@@ -588,7 +596,7 @@ Windows 上这条链路靠 `WTSRegisterSessionNotification(WindowHandle, 0)`，S
 | `Features/Screenshot/ScrollViewerExtensions.cs` | 直接读 WinRT 私有接口（`7cc9bcb8-…`）的原始 vtable，WinRT 之外不存在 | `src/Starward.LinuxApp/Screenshot/ScrollViewerExtensions.cs`（恒 false、设置空转） | 出现受支持的“缩放时忽略滚轮”手段 | 临时 |
 | `Starward.Codec.VP9Decoder`（Media Foundation 变换注册） | MF 变换只在 Windows 存在 | `src/Starward.Linux.Codec/VP9Decoder/VP9Decoder.cs`（四个入口返回 `E_NOTIMPL`，VP9/视频背景不可用） | 有 libvpx/Skia 版解码器 | 平台缺失 |
 | `Microsoft.Windows.Storage.Pickers`（WinAppSDK 1.7 文件选择器） | WinAppSDK 专属命名空间，Uno 未提供 | `src/Starward.LinuxApp/Storage/Pickers.cs`（转发到 Uno 的 `Windows.Storage.Pickers`，经 portal 弹窗；忽略 `WindowId`，不做所属窗口模态） | Uno 提供原生实现 | 临时 |
-| `Features/GameLauncher/GameLauncherPage.xaml`、`Features/GameInstall/PreDownloadButton.xaml`（文字阴影） | `cu:AttachedDropShadow` 在 Uno 7 上**运行时不可加载**：`CommunityToolkit.WinUI.Extensions` 8.2/8.3 的 `net9.0` 构建引用 `Microsoft.UI.Xaml.IDependencyObjectStoreProvider` 与 `DependencyObjectStore`，这两个类型在 Uno 7 已被删除（`ilspycmd -l i` 为空）；8.2 与 8.3 都一样，升版本不解决 | 删掉 4 处 `cu:Effects.Shadow` 与两处 `AttachedDropShadow` 资源（含 `Border_TextShadowTarget`），装饰性文字阴影暂缺 | CommunityToolkit 发布面向 Uno 7 的构建，或上游改用 Uno Toolkit 的 `ShadowContainer`/`ThemeShadow` | 临时（例外 E1）。**2026-12-09 待重做**：P1 先试 8.3 的 Uno 资产是否已修；仍不可用时改 `ThemeShadow`/`ShadowContainer`，不再长期挂空 |
+| `Features/GameLauncher/GameLauncherPage.xaml`、`Features/GameInstall/PreDownloadButton.xaml`（文字阴影） | `cu:AttachedDropShadow` 在 Uno 7 上**运行时不可加载**：`CommunityToolkit.WinUI.Extensions` 8.2/8.3 的 `net9.0` 构建引用 `Microsoft.UI.Xaml.IDependencyObjectStoreProvider` 与 `DependencyObjectStore`，这两个类型在 Uno 7 已被删除（`ilspycmd -l i` 为空）；8.2 与 8.3 都一样，升版本不解决 | **2026-12-12 改为元素级补偿**：删掉 4 处 `cu:Effects.Shadow` 与两处 `AttachedDropShadow` 资源（含 `Border_TextShadowTarget`），四个位置写 `Shadow="{ThemeResource ThemeShadow}" Translation="0,2,8"`（上游 `App.xaml:26` 已有该资源）。差异：上游是字形投影、现在是元素轮廓投影 | CommunityToolkit 发布面向 Uno 7 的构建 | 临时（例外 E1）。元素级补偿已落地、页面加载无误，但两条提示行要特定状态才可见，实际投影未截到（`status.md` §4 P1 行） |
 | `Microsoft.Graphics.Canvas.Brushes` | Win2D 命名空间，Uno 无同名空间 | `src/Starward.LinuxApp/Drawing/CanvasBrushes.cs`（只声明空命名空间，上游只用 XAML 画刷） | 上游用到具体 Win2D 画刷类型 | 临时 |
 
 ## 4. 现有临时页面清单（路线 B 产物，只用于验证平台层）

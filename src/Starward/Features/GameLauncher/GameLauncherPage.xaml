@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="utf-8" ?>
 <sf:PageBase x:Class="Starward.Features.GameLauncher.GameLauncherPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -69,7 +69,8 @@
               HorizontalAlignment="Right"
               VerticalAlignment="Bottom"
               ColumnSpacing="12">
-            <!--  Linux seam (docs/linux-port/porting-ledger.md 例外表 E1): see PreDownloadButton.xaml.  -->
+            <!--  Linux seam (docs/linux-port/porting-ledger.md 例外表 E1): see PreDownloadButton.xaml. The two hint rows below
+                  carry the element-level ThemeShadow instead of the toolkit glyph shadow.  -->
 
             <Grid.RowDefinitions>
                 <RowDefinition />
@@ -110,6 +111,8 @@
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center"
                        FontSize="12"
+                       Shadow="{ThemeResource ThemeShadow}"
+                       Translation="0,2,8"
                        Visibility="{x:Bind InstalledLocateGameEnabled}">
                 <Run Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind lang:Lang.InstallGameDialog_Installed}" />
                 <Hyperlink Click="Hyperlink_LocateGame_Click" UnderlineStyle="None">
@@ -123,6 +126,8 @@
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center"
                        FontSize="12"
+                       Shadow="{ThemeResource ThemeShadow}"
+                       Translation="0,2,8"
                        Visibility="{x:Bind IsInstallPathRemovableTipEnabled}">
                 <Run Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind lang:Lang.GameLauncherPage_RemovableStorageDeviceNotConnected}" />
                 <Hyperlink Click="Hyperlink_LocateGame_Click" UnderlineStyle="None">
