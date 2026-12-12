@@ -88,6 +88,13 @@ public partial class ImageEx : Control
     private CancellationToken _loadToken;
 
     /// <summary>
+    /// Set once the current load has reached a terminal state, so the two completion paths
+    /// (the bitmap's own <see cref="BitmapImage.ImageOpened"/> and the template image's
+    /// <see cref="Image.ImageOpened"/>) raise <c>Loaded</c> and <see cref="ImageExOpened"/> only once.
+    /// </summary>
+    private bool _loadCompleted;
+
+    /// <summary>
     /// Decoded height/width ratio, 0 while the frame size is unknown. Used as the fallback box when the parent
     /// constrains only the width — see <see cref="MeasureOverride(Size)"/>.
     /// </summary>
@@ -154,6 +161,7 @@ public partial class ImageEx : Control
         }
 
         UnhookBitmap();
+        _loadCompleted = false;
         VisualStateManager.GoToState(this, "Loading", false);
 
         try
@@ -185,8 +193,11 @@ public partial class ImageEx : Control
                 // A cached file decodes synchronously, so ImageOpened can fire before the handler above is attached.
                 // Adopt right here when the size is already known, and let the event cover the asynchronous case.
                 AdoptBitmapAspect(bitmap);
-                // The bitmap reports its pixel size only once it is painted; the control's own ImageOpened runs
-                // after that, which is the earliest moment the aspect can be read reliably.
+                // The template image's ImageOpened is the load completion that actually guarantees pixels: on Skia a
+                // BitmapImage taken from the decode cache never raises its own ImageOpened again (the decode finished
+                // inside the constructor, before anyone could subscribe), while the Image control still raises one for
+                // every source it is given. Without it the control stays in Loading, whose template leaves the Image
+                // at opacity 0 — a background that loads fine the first time and stays blank afterwards.
                 image.ImageOpened -= InnerImageOpened;
                 image.ImageOpened += InnerImageOpened;
             }
@@ -212,6 +223,23 @@ public partial class ImageEx : Control
             image.ImageOpened -= InnerImageOpened;
             AdoptBitmapAspect(bitmap);
         }
+
+        CompleteLoad();
+    }
+
+    /// <summary>
+    /// Moves the control to <c>Loaded</c> and raises <see cref="ImageExOpened"/> for the current load, once.
+    /// </summary>
+    private void CompleteLoad()
+    {
+        if (_loadCompleted)
+        {
+            return;
+        }
+
+        _loadCompleted = true;
+        UnhookBitmap();
+        RaiseOpened();
     }
 
     private void HookBitmap(BitmapImage bitmap, CancellationToken token)
@@ -242,9 +270,8 @@ public partial class ImageEx : Control
         }
 
         var decoded = _hookedBitmap;
-        UnhookBitmap();
         AdoptBitmapAspect(decoded);
-        RaiseOpened();
+        CompleteLoad();
     }
 
     private void OnBitmapFailed(object sender, ExceptionRoutedEventArgs e)
@@ -255,6 +282,7 @@ public partial class ImageEx : Control
         }
 
         UnhookBitmap();
+        _loadCompleted = true;
         VisualStateManager.GoToState(this, "Failed", false);
         ImageExFailed?.Invoke(this, new InvalidOperationException("The image could not be decoded."));
     }
