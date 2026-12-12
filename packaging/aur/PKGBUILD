@@ -1,0 +1,67 @@
+# 负责：Starward 的 Arch 打包定义（唯一交付形态，见 requirements.md R4.9/R19.1）。
+# 不负责：运行时与游戏客户端。dwproton/wine/umu 都是用户侧依赖，不进本包。
+# 何时更新：上游换 tag 时改 pkgver；本地改动改 pkgrel（R19.5）。
+
+pkgname=starward
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="HoYoPlay 游戏启动器（Linux 移植，Uno + Skia）"
+arch=('x86_64')
+url="https://github.com/QiE2035/Starward"
+license=('MIT')
+depends=(
+  # .NET 运行时（应用工程是 net11.0-desktop，需要桌面运行时）
+  'dotnet-runtime'
+  'aspnet-runtime'
+  # Skia/HarfBuzz/Gtk 一组由 Uno.Skia 间接需要
+  'gtk3'
+  'libjpeg-turbo'
+  'fontconfig'
+  'freetype2'
+  # 编解码：Starward.Codec 的 DllImport 目标
+  'libjxl'
+  'libavif'
+  'lcms2'
+  # 视频背景与缩略图（VideoWallpaperPlayer）
+  'vlc'
+)
+makedepends=('dotnet-sdk' 'git')
+optdepends=(
+  'libultrahdr: UltraHDR 图片支持（缺失时该格式自动降级）'
+  'xdg-desktop-portal: 截图与文件选择器'
+)
+backup=()
+options=('!strip')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+prepare() {
+  cd "$srcdir/Starward-$pkgver"
+  # 生成器补丁走 fork 分支，构建前必须把打了补丁的 Uno 包投放进 NuGet 缓存
+  # （见 docs/linux-port/patches.md；CI 用同一个脚本，不要在这里重写一套）
+}
+
+build() {
+  cd "$srcdir/Starward-$pkgver"
+  dotnet publish src/Starward/Starward.csproj \
+    -c Release \
+    -f net11.0-desktop \
+    -o "$srcdir/publish" \
+    -p:DebugType=None \
+    -p:DebugSymbols=false
+}
+
+package() {
+  cd "$srcdir/Starward-$pkgver"
+
+  install -d "$pkgdir/usr/lib/starward"
+  cp -a "$srcdir/publish/." "$pkgdir/usr/lib/starward/"
+
+  install -Dm755 packaging/aur/starward-launcher.sh "$pkgdir/usr/bin/starward"
+
+  install -d "$pkgdir/usr/share/applications"
+  install -m644 packaging/aur/starward.desktop "$pkgdir/usr/share/applications/starward.desktop"
+
+  install -d "$pkgdir/usr/share/icons/hicolor/scalable/apps"
+  install -m644 src/Starward/logo.ico "$pkgdir/usr/share/icons/hicolor/scalable/apps/starward.ico"
+}

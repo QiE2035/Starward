@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # 负责：生成"裸名"编解码库软链目录，供 Starward.Codec 里那两处 NativeLibrary.Load("jxl_threads") 命中。
+# AUR 包不跑这个脚本：packaging/aur/starward-launcher.sh 在每次启动时生成同样的目录。
 # 不负责：DllImport 名（jxl/avif/lcms2/uhdr）——那些由 src/Starward.Linux/Codec/CodecNativeLibraries.cs 解析。
 # 何时更新：发行版换了 soname，或 Codec 里新增了走 NativeLibrary.Load 的库。
 set -euo pipefail
@@ -36,5 +37,5 @@ for name in "${!candidates[@]}"; do
 done
 
 echo
-echo "用法：LD_LIBRARY_PATH=$out_dir ./src/Starward.LinuxApp/bin/Debug/net11.0-desktop/Starward.LinuxApp"
+echo "用法：LD_LIBRARY_PATH=$out_dir ./src/Starward/bin/Debug/net11.0-desktop/Starward"
 echo "测试：LD_LIBRARY_PATH=$out_dir dotnet test tests/Starward.Tests/Starward.Tests.csproj"

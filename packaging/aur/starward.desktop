@@ -1,0 +1,19 @@
+# 负责：桌面入口。MimeType 与 StartupWMClass 让 KDE/GNOME 把窗口归到本图标上。
+# 不负责：单实例与自启——单实例走 Unix socket（Interop/SingleInstanceService.cs），自启由设置页写
+#           `~/.config/autostart/com.starward.linux.desktop`（Interop/AutostartRegistration.cs）。
+# 何时更新：可执行文件名或分类变化时。
+[Desktop Entry]
+Type=Application
+Name=Starward
+Name[zh_CN]=Starward
+GenericName=Game Launcher
+GenericName[zh_CN]=游戏启动器
+Comment=Launch and manage HoYoPlay games
+Comment[zh_CN]=启动与管理 HoYoPlay 游戏
+Exec=starward %U
+Icon=starward
+Terminal=false
+Categories=Game;Utility;
+Keywords=game;launcher;hoyoplay;genshin;starrail;zzz;
+StartupNotify=true
+StartupWMClass=Starward

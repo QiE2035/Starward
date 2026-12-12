@@ -51,7 +51,6 @@ docs/linux-port/
   screenshots/           证据截图（文件名即证据，正文按名引用）
   logs/                  实测日志摘录（install / webres）
   fixtures/              测试夹具样本（UIGF 等）
-  uno-patches/           历史补丁原文备份（权威形态已改为 fork 分支，M6 删除）
   issues/                待提交上游的 issue 草稿（提交后把链接记进 patches.md）
   archive/               历史归档：不维护、不作为依据
 ```

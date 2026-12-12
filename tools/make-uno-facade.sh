@@ -10,7 +10,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 UNO_VERSION="${UNO_VERSION:-7.0.65}"
 WINUI="$HOME/.nuget/packages/uno.winui/$UNO_VERSION/lib/net11.0"
 WINRT="$HOME/.nuget/packages/uno.winrt/$UNO_VERSION/lib/net11.0"
-OUT="$ROOT/src/Starward.LinuxApp/facade/Uno.dll"
+OUT="$ROOT/src/Starward/facade/Uno.dll"
 PATCHER="$ROOT/tools/mkfacade/bin/Release/net11.0/mkfacade"
 
 [ -x "$PATCHER" ] || dotnet build "$ROOT/tools/mkfacade/mkfacade.csproj" -c Release -v q
