@@ -1,6 +1,11 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Graphics.Canvas;
 using Microsoft.Graphics.Canvas.Effects;
+#if STARWARD_LINUX
+// Uno keeps Matrix5x4 internal, so the port aliases Win2D's matrix to its own type (same seam as
+// HDR10GammaEffect.cs). The alias also keeps "new Matrix5x4(20 args)" compiling against our struct.
+using Matrix5x4 = Starward.Linux.Drawing.EffectColorMatrix;
+#endif
 using Microsoft.Graphics.Display;
 using Microsoft.UI;
 using Starward.Codec.ICC;

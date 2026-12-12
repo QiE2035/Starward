@@ -122,7 +122,7 @@
 2. 真正的未知项只剩 **Codec 的源码获取** 与 **像素着色器换 Skia**；其余都在既定方案内。
 3. M2 顺序：Codec（最大块，且 `ColorPrimaries` 依赖它）→ 着色器 → XAML 报错逐个定位 → 全量纳入后接 `GameSetting` 打样。
 
-## 2.3 Win2D 兼容层（现 `src/Starward.LinuxApp/Drawing/`，目标 `src/Starward.Linux/Drawing/`）
+## 2.3 Win2D 兼容层（`src/Starward.LinuxApp/Drawing/`；其中 `Starward.Linux.Drawing` 两个类型已于 2026-12-12 迁到 `src/Starward.Linux/Drawing/`）
 
 上游 23 个文件、约 300 处调用 Win2D。处理方式是在 `Microsoft.Graphics.Canvas` 命名空间下用 SkiaSharp 实现同名类型，**上游调用点一行不改**：
 
@@ -140,7 +140,7 @@
 
 尚未覆盖（下一批）：`CanvasEffectGraph` / `CanvasEffect` / `ID2D1PixelShader` 与像素着色器（`HDR10GammaEffect` / `SrgbGammaEffect` / `UhdrGainmapEffect`，共 48 行）、`CanvasSwapChain` + `CanvasSwapChainPanel`（XAML 控件，`GenshinHDRLuminanceSettingDialog` 用）。
 
-**2026-12-09 更正与待办**：这一层现在位于 head（`src/Starward.LinuxApp/Drawing/`），而上游 `Features/Codec/HDR10GammaEffect.cs`、`Features/Screenshot/ImageViewWindow2.xaml.cs` **直接 `using Starward.Linux.Drawing`** —— 结构倒置，删 head 即编不过（`status.md` F59）。按 `R3.1`/`R12.2` 要迁到 `src/Starward.Linux/Drawing/`，上游那两行 `using` 随命名空间改；迁移是 P1 的第 ⑤ 项。
+**2026-12-09 更正与待办**：这一层现在位于 head（`src/Starward.LinuxApp/Drawing/`），而上游 `Features/Codec/HDR10GammaEffect.cs`、`Features/Screenshot/ImageViewWindow2.xaml.cs` **直接 `using Starward.Linux.Drawing`** —— 结构倒置，删 head 即编不过（`status.md` F59）。按 `R3.1`/`R12.2` 要迁到 `src/Starward.Linux/Drawing/`，上游那两行 `using` 随命名空间改；迁移是 P1 的第 ⑤ 项。**2026-12-12 已迁完**：两个类型落在 `src/Starward.Linux/Drawing/`；`Matrix5x4Factory` 不再引 Win2D（返回 `EffectColorMatrix`），`EffectColorMatrix` 去掉依赖 Win2D 的隐式转换，`ScreenCaptureService.cs` 顶部补 `#if STARWARD_LINUX using Matrix5x4 = Starward.Linux.Drawing.EffectColorMatrix;` 接住 `new Matrix5x4(20 args)`。`grep -rn Starward.LinuxApp src/Starward` 为空。
 
 另：Uno 7.0.65 自带 `Microsoft.Graphics.Canvas` 子集（`src/Uno.UI.Composition/Win2D/**`），所以本兼容层不是"从零造 Win2D"，而是**补 Uno 没给的那部分**；迁移时先按编译错误删掉与 Uno 重名的类型（`status.md` F60）。
 

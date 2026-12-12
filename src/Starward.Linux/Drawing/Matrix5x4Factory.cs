@@ -1,18 +1,18 @@
-// Matrix5x4Factory: builds Win2D's colour matrix where the packaged type exposes no constructor.
+// Matrix5x4Factory: builds the colour matrix upstream needs where Win2D's type has no usable constructor.
 //
-// Responsible for: turning twenty floats into a Matrix5x4 through its fields; the packaged
-//                  Uno.UI.Composition declares the type without the 20-argument constructor Win2D has.
+// Responsible for: turning twenty floats into an EffectColorMatrix. Uno's packaged Win2D declares
+//                  Matrix5x4 without Win2D's 20-argument constructor, and upstream aliases Matrix5x4 to
+//                  EffectColorMatrix under `#if STARWARD_LINUX` — so this factory returns that type and
+//                  the port does not need a Win2D reference at all.
 // Not responsible for: applying the matrix (ColorMatrixEffect does that).
 // Update when: the packaged type regains a public constructor, at which point this file goes away.
 
-using Microsoft.Graphics.Canvas.Effects;
-
 namespace Starward.Linux.Drawing;
 
-/// <summary>Field-wise construction of <see cref="Matrix5x4"/>.</summary>
+/// <summary>Field-wise construction of <see cref="EffectColorMatrix"/>.</summary>
 public static class Matrix5x4Factory
 {
-    public static Matrix5x4 Create(
+    public static EffectColorMatrix Create(
         float m11, float m12, float m13, float m14,
         float m21, float m22, float m23, float m24,
         float m31, float m32, float m33, float m34,
