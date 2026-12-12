@@ -309,20 +309,21 @@ public class BackgroundService
     /// </summary>
     /// <param name="file"></param>
     /// <returns></returns>
-    private static async Task CheckBackgroundFileAvailableAsync(string file)
+    private static Task CheckBackgroundFileAvailableAsync(string file)
     {
+        // Uno 没有实现 Windows.Graphics.Imaging.BitmapDecoder（status.md F71），视频也不走
+        // MediaSource —— 播放归 libvlc 的 VideoWallpaperPlayer。这里只做“能打开、能解码”的确认：
+        // 图片交给 Skia（和取强调色同一路径），视频只确认可读，真正的失败由播放器的 Failed 事件报。
         if (FileIsSupportedVideo(file))
         {
-            // 0xC00D36C4
-            using var source = MediaSource.CreateFromUri(new Uri(file));
-            await source.OpenAsync();
+            using var _ = File.OpenRead(file);
+            return Task.CompletedTask;
         }
-        else
+        if (!Starward.Linux.Imaging.PixelSampler.TryReadBgra(file, out _, out _, out _))
         {
-            // 0x88982F8B
-            using var fs = File.OpenRead(file);
-            var decoder = await BitmapDecoder.CreateAsync(fs.AsRandomAccessStream());
+            throw new InvalidDataException($"The image {file} could not be decoded.");
         }
+        return Task.CompletedTask;
     }
 
 

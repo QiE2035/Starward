@@ -39,7 +39,9 @@ public static class PixelSampler
         try
         {
             using var data = ReadAll(source);
-            using var bitmap = SKBitmap.Decode(data, new SKImageInfo(0, 0, SKColorType.Bgra8888, SKAlphaType.Premul));
+            // 不要给 Decode 传 0x0 的 SKImageInfo：Skia 会把它当成目标尺寸，宽高为零时直接返回 null。
+            // 先按文件自身格式解码，色彩类型在 Normalize 里统一成 BGRA。
+            using var bitmap = SKBitmap.Decode(data);
             if (bitmap is null)
             {
                 return false;

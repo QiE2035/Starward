@@ -68,14 +68,6 @@
                       Margin="24,24,0,0"
                       Background="Transparent"
                       Loaded="FlipView_Settings_Loaded">
-                <!--  Uno 的 FlipView 不实现纵向虚拟化面板：VirtualizingStackPanel 在这里量出 0 视口，一页都不实例化（status.md F67）。
-                      五个静态页不需要虚拟化，换普通 StackPanel 保持纵向分页 -->
-                <FlipView.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <StackPanel Orientation="Vertical" />
-                    </ItemsPanelTemplate>
-                </FlipView.ItemsPanel>
-
                 <!--  基本信息  -->
                 <FlipViewItem>
                     <StackPanel Spacing="12">
