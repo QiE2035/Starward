@@ -1,7 +1,5 @@
 ﻿using Microsoft.Win32;
-#if STARWARD_LINUX
 using RegistryKey = Starward.Linux.Registry.LinuxRegistryKey;
-#endif
 using Starward.Core.HoYoPlay;
 using System;
 using System.Collections.Generic;

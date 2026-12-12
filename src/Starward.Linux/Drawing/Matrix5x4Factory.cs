@@ -1,9 +1,9 @@
 // Matrix5x4Factory: builds the colour matrix upstream needs where Win2D's type has no usable constructor.
 //
 // Responsible for: turning twenty floats into an EffectColorMatrix. Uno's packaged Win2D declares
-//                  Matrix5x4 without Win2D's 20-argument constructor, and upstream aliases Matrix5x4 to
-//                  EffectColorMatrix under `#if STARWARD_LINUX` — so this factory returns that type and
-//                  the port does not need a Win2D reference at all.
+//                  Matrix5x4 without Win2D's 20-argument constructor, and the effect files alias
+//                  Matrix5x4 to EffectColorMatrix — so this factory returns that type and the port
+//                  does not need a Win2D reference at all.
 // Not responsible for: applying the matrix (ColorMatrixEffect does that).
 // Update when: the packaged type regains a public constructor, at which point this file goes away.
 

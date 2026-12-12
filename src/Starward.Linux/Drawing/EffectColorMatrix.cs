@@ -1,7 +1,7 @@
 // EffectColorMatrix: the colour matrix our Win2D replacement effects take.
 //
 // Responsible for: standing in for Win2D's Matrix5x4, which Uno declares but keeps internal;
-//                  upstream files alias it through "#if STARWARD_LINUX using Matrix5x4 = ...".
+//                  the effect files alias it through "using Matrix5x4 = ...".
 // Not responsible for: applying the matrix — ColorMatrixEffect does that with SKColorFilter.
 // Update when: a shader needs a term this struct does not carry.
 

@@ -18,15 +18,11 @@ public abstract partial class WindowBase : Window
     private IntPtr InputSiteHandle { get; init; }
 
 
-#if STARWARD_LINUX
     /// <summary>
     /// Scale of the XamlRoot the window content is rendered into. The Skia backend gets it from the compositor's
     /// output scale instead of a per-window DPI, and the window is scaled by the host compositor anyway.
     /// </summary>
     public double UIScale => Content?.XamlRoot?.RasterizationScale ?? 1d;
-#else
-    public double UIScale => User32.GetDpiForWindow(WindowHandle) / 96d;
-#endif
 
 
     public static Microsoft.UI.WindowId MainWindowId { get; protected set; }
@@ -36,20 +32,11 @@ public abstract partial class WindowBase : Window
     public WindowBase()
     {
         WindowHandle = (IntPtr)AppWindow.Id.Value;
-#if STARWARD_LINUX
         // The Windows path subclasses the compositor's child HWNDs to receive WM_* messages; the Skia backend has
         // no HWND chain and no message loop equivalent, so the subclass procedures below are simply never invoked.
         // Window-level events come from AppWindow/Window instead (see MainWindow's note).
         windowSubclassProc = new(WindowSubclassProc);
         inputSiteSubclassProc = new(InputSiteSubclassProc);
-#else
-        HWND bridge = (IntPtr)User32.FindWindowEx(WindowHandle, IntPtr.Zero, "Microsoft.UI.Content.DesktopChildSiteBridge", null);
-        InputSiteHandle = (IntPtr)User32.FindWindowEx(bridge, IntPtr.Zero, "InputSiteWindowClass", null);
-        windowSubclassProc = new(WindowSubclassProc);
-        inputSiteSubclassProc = new(InputSiteSubclassProc);
-        ComCtl32.SetWindowSubclass(WindowHandle, windowSubclassProc, 1001, IntPtr.Zero);
-        ComCtl32.SetWindowSubclass(InputSiteHandle, inputSiteSubclassProc, 1002, IntPtr.Zero);
-#endif
     }
 
 
@@ -91,15 +78,8 @@ public abstract partial class WindowBase : Window
 
     public virtual void Show()
     {
-#if STARWARD_LINUX
         AppWindow.Show(true);
         Activate();
-#else
-        AppWindow.Show(true);
-        AppWindow.MoveInZOrderAtTop();
-        User32.ShowWindow(WindowHandle, ShowWindowCommand.SW_SHOWNORMAL);
-        User32.SetForegroundWindow(WindowHandle);
-#endif
     }
 
 
@@ -113,12 +93,8 @@ public abstract partial class WindowBase : Window
 
     public virtual void Minimize()
     {
-#if STARWARD_LINUX
         // The Skia backend's AppWindow has no minimize; the compositor owns window state.
         AppWindow.SetPresenter(AppWindowPresenterKind.Overlapped);
-#else
-        User32.ShowWindow(WindowHandle, ShowWindowCommand.SW_MINIMIZE);
-#endif
     }
 
 
@@ -127,7 +103,6 @@ public abstract partial class WindowBase : Window
     {
         width = width <= 0 ? null : width;
         height = height <= 0 ? null : height;
-#if STARWARD_LINUX
         // UIScale reads RasterizationScale off the XamlRoot. Windows has a window before the content exists,
         // so the value is already right there; the Skia host only learns its scale from the first layout, and
         // until then the fallback of 1 leaves a HiDPI window a fifth too small. Defer this one round.
@@ -141,7 +116,6 @@ public abstract partial class WindowBase : Window
             pending.Loaded += CenterOnLoaded;
             return;
         }
-#endif
         Microsoft.UI.WindowId windowId = MainWindowId.Value == 0 ? AppWindow.Id : MainWindowId;
         DisplayArea display = DisplayArea.GetFromWindowId(windowId, DisplayAreaFallback.Nearest);
         double scale = UIScale;
@@ -156,14 +130,12 @@ public abstract partial class WindowBase : Window
 
     public void SetIcon(string? iconPath = null)
     {
-#if STARWARD_LINUX
         // No HICON on Linux: the icon comes from the .desktop entry, so only an explicit path is honoured.
         if (!string.IsNullOrWhiteSpace(iconPath))
         {
             AppWindow.SetIcon(iconPath);
         }
         return;
-#endif
         if (string.IsNullOrWhiteSpace(iconPath))
         {
             nint hInstance = Kernel32.GetModuleHandle(null).DangerousGetHandle();
@@ -249,7 +221,6 @@ public abstract partial class WindowBase : Window
 
 
 
-#if STARWARD_LINUX
     /// <summary>
     /// uxtheme's undocumented ordinal 132 does not exist on Linux. The application requests the dark theme in
     /// <c>App</c>'s constructor, so report what the application actually renders.
@@ -259,16 +230,6 @@ public abstract partial class WindowBase : Window
 
     /// <summary>Ordinal 138 equivalent: the system preference follows the freedesktop color-scheme hint.</summary>
     protected static bool ShouldSystemUseDarkMode() => Starward.Linux.Platform.DesktopTheme.PrefersDark;
-#else
-    [return: MarshalAs(UnmanagedType.Bool)]
-    [LibraryImport("uxtheme.dll", EntryPoint = "#132", SetLastError = true)]
-    protected static partial bool ShouldAppsUseDarkMode();
-
-
-    [return: MarshalAs(UnmanagedType.Bool)]
-    [LibraryImport("uxtheme.dll", EntryPoint = "#138", SetLastError = true)]
-    protected static partial bool ShouldSystemUseDarkMode();
-#endif
 
 
 

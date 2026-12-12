@@ -8,7 +8,7 @@
 set -euo pipefail
 
 FORK=${UNO_FORK:-$HOME/projects/github/uno}
-APP=src/Starward.LinuxApp/bin/Debug/net11.0-desktop
+APP=src/Starward/bin/Debug/net11.0-desktop
 UNO_PKG=$HOME/.nuget/packages/uno.winui/7.0.65/lib/net11.0
 WEBVIEW_PKG=$HOME/.nuget/packages/uno.winui.webview.x11/7.0.65/lib/net11.0
 WINRT_PKG=$HOME/.nuget/packages/uno.winrt/7.0.65/lib/net11.0

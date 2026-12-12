@@ -5,14 +5,23 @@
 ## 移植路线（硬性，2026-12-07 对齐；2026-12-09 修订）
 
 - **唯一路线是「路线 A」**：上游 `src/Starward/**`（23 个功能目录、4 个基类、88 个 XAML）**原样编译**，只改平台缝隙。
-- **2026-12-09 用户裁定：取消 head，把上游工程本身改造成 Linux 版本**。`src/Starward/Starward.csproj` 改成 `Uno.Sdk` + 单目标 `net11.0-desktop`，`src/Starward.LinuxApp`（含手写页、探针、`facade/`、`UpstreamSpike.props`）整体删除；`src/Starward.Setup`、`src/Starward.Setup.Core`、`src/Starward.Launcher`、`src/Starward.XamlProbe`、`publish.cs` 一并删除。
+- **2026-12-09 用户裁定：取消 head，把上游工程本身改造成 Linux 版本**。`src/Starward/Starward.csproj` 改成 `Uno.Sdk` + 单目标 `net11.0-desktop`，`src/Starward.LinuxApp`（含手写页、探针、`facade/`、`UpstreamSpike.props`）整体删除；`src/Starward.Setup`、`src/Starward.Launcher`、`src/Starward.XamlProbe`、`publish.cs` 一并删除（`src/Starward.Setup.Core` 例外保留：上游 `Features/Update` 依赖它的类型，见「工程结构」）。
 - **禁止「路线 B」**：在上游之外手写页面/视图模型来“实现同一个功能”。2026-12-07 已发生过一次（上游应用层 0 文件纳入编译、6 个页面全部手写），这是偏离，不是新方案。
 - 判据：**功能是否由上游代码执行**。界面与流程由我们的代码执行、上游文件没参与编译，就不算移植。
-- 允许的改动只有：上游文件内条件编译/分部实现、`src/Starward.Linux` 的平台实现、SkiaSharp 绘制替换、资源与字体。
+- 允许的改动只有：上游文件内的平台实现（2026-12-13 起不再用条件编译，直接就是唯一实现）、`src/Starward.Linux` 的平台实现、SkiaSharp 绘制替换、资源与字体。
 - 任何“先用自己的代码顶上”必须逐条登记进 `docs/linux-port/porting-ledger.md` 的例外表（原因 + 证据 + 回退条件），未登记视为缺陷。
 - 验收以**上游文件**为单位（`已纳入编译` → `能运行` → `已验收`）；`acceptance-table.md` 只回答功能可用性，完成度只在 `porting-ledger.md`。
 - `src/Starward.LinuxApp/Pages/*` 是临时验证壳：不新增功能、不扩展，随 head 一起删除；开发期取证的探针迁进 `tests/Starward.Tests`（`Category=LinuxSmoke`），不新增工程。
-- 平台分支**单向化**：不考虑 Windows，上游 `#if STARWARD_LINUX` 里的 `#else` 直接删。
+- 平台分支**无分支**：不考虑 Windows。上游文件里不保留条件编译——22 个文件的 38 处 `#if STARWARD_LINUX` 已于 2026-12-13 全部收敛为唯一实现（`#else` 与指令一并删除），`STARWARD_LINUX` 常量不再定义。新增 Linux 行为直接写进上游文件，Windows 分支不写。
+
+## 工程结构（2026-12-13 P3 之后）
+
+- **一个应用工程**：`src/Starward/Starward.csproj`（`Uno.Sdk`、`net11.0-desktop`）。上游源码、资源、入口（`Program.cs` → `LinuxEntryPoint`）都在这里，没有第二个 head。
+- **平台层**：`src/Starward.Linux/`（XDG 路径、注册表映射、进程与启动、托盘、绘制替换、编解码原生绑定）。只依赖上游库与系统库，不反向依赖应用工程。
+- **缺失控件**：`src/Starward.Compat/`（`ImageEx` 等）。上游 `Scighost.WinUI` 只发 Windows 目标，这里补同名同命名空间的实现。
+- **`src/Starward.Setup.Core` 保留**：上游 `Features/Update` 要用它的 `ReleaseClient`/`ReleaseManifest` 等类型；它不是 Windows 专属工程，删了编不过。
+- **版本特性必须生成**：`Uno.Sdk` 默认关闭 `GenerateAssemblyVersionAttribute` 与 `GenerateAssemblyInformationalVersionAttribute`，上游靠 `AssemblyInformationalVersionAttribute` 取 `AppVersion`（日志、UA、更新检查）。`Starward.csproj` 已显式打开，不要关回去——空版本会让 UA 变成非法的 `Starward.Debug/`，异常在 XAML 加载器里被吞掉、表现为启动挂死（`status.md` F65）。
+- **不许再引入**：`EnableUpstreamSpike` 之类的构建开关、head 型验证工程、按 `#if` 分支的 Windows 代码。
 
 ## 目标与验收
 

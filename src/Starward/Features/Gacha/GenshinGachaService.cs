@@ -158,11 +158,7 @@ internal class GenshinGachaService : GachaLogService
     {
         using var dapper = DatabaseService.CreateConnection();
         var list = GetGachaLogItemEx(uid);
-#if STARWARD_LINUX
         var template = Path.Combine(AppContext.BaseDirectory, "Assets", "Template", "GachaLog.xlsx");
-#else
-        var template = Path.Combine(AppContext.BaseDirectory, @"Assets\Template\GachaLog.xlsx");
-#endif
         if (File.Exists(template))
         {
             await MiniExcel.SaveAsByTemplateAsync(output, template, new { list });

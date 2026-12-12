@@ -1,7 +1,5 @@
-#if STARWARD_LINUX
 // Uno keeps Matrix5x4 internal, so the port aliases Win2D's matrix to its own type.
 using Matrix5x4 = Starward.Linux.Drawing.EffectColorMatrix;
-#endif
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;

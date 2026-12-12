@@ -304,10 +304,12 @@ REG_SZ→`string`，其余类型抛 `NotSupportedException`。`GetValueNames`/`G
 
 ## 2.8 上游外壳（`MainWindow`/`MainView`）的 Linux 缝（2026-12-08）
 
-目标：上游 `App.OnLaunched` → `MainWindow` 这一整条链在 Skia 后端上原样跑，端口壳退位。
-`STARWARD_SHELL` 在 spike 构建里默认取上游外壳，只有显式 `STARWARD_SHELL=port` 才回到移植侧的临时窗。
+目标：上游 `App.OnLaunched` → `MainWindow` 这一整条链在 Skia 后端上原样跑。
+P3 之后这一条链就是应用本身（`dotnet run --project src/Starward`），没有端口壳可退。
 
-| 文件 | 上游原本怎么做 | Linux 缝（`#if STARWARD_LINUX`） |
+> **2026-12-13（P3）**：上游文件里已无条件编译，下表「缝」列写的是**改动位置与现在的实现**，不再是 `#if STARWARD_LINUX` 包裹；`STARWARD_LINUX` 常量已删除。
+
+| 文件 | 上游原本怎么做 | Linux 实现 |
 |---|---|---|
 | `Features/WindowBase.cs` | `FindWindowEx` 找 `Microsoft.UI.Content.DesktopChildSiteBridge` 的 `InputSiteWindowClass`，`SetWindowSubclass` 装两个子类过程；`UIScale` 取 `GetDpiForWindow`；`Show` 用 `ShowWindow`+`SetForegroundWindow`；`Minimize` 用 `SW_MINIMIZE`；`SetIcon` 用 `LoadIcon(hInstance,"#32512")`；`ShouldAppsUseDarkMode`/`ShouldSystemUseDarkMode` 读 `uxtheme.dll` 的 `#132`/`#138` 序号 | ctor 只保留 `WindowHandle=(IntPtr)AppWindow.Id.Value` 与两个 delegate 赋值；`UIScale => Content?.XamlRoot?.RasterizationScale ?? 1d`；`Show()` → `AppWindow.Show(true); Activate();`；`Minimize()` → `AppWindow.SetPresenter(Overlapped)`（窗口状态归合成器）；`SetIcon()` 只在显式给路径时 `AppWindow.SetIcon(path)`；`ShouldAppsUseDarkMode() => true`、`ShouldSystemUseDarkMode() => Starward.Linux.Platform.DesktopTheme.PrefersDark`（portal `org.freedesktop.appearance color-scheme`） |
 | `Features/ViewHost/MainWindow.xaml.cs` | ctor 里 `App.Current.EnsureSystemTray()`；关闭选项 `Exit` 时调 `App.Current.Exit()`；`InitializeMainWindow()` 设 `ExtendsContentIntoTitleBar`/`IconShowOptions`/`PreferredHeightOption`，`WTSRegisterSessionNotification` 订阅会话锁屏，`OverlappedPresenter.IsMaximizable/IsResizable` | 跳过 `EnsureSystemTray()`（托盘归 `src/Starward.Linux/Tray`）；退出走 `Starward.Linux.Platform.AppLifecycle.RequestExit()`（`App.OnLaunched` 订阅后调 `Exit()`）；跳过标题栏三行（装饰归合成器）与 `WTSRegisterSessionNotification`（无会话锁屏事件，`sessionLocked` 恒 false 的代价见下）；`OverlappedPresenter.IsMaximizable/IsResizable` 一并跳过（Skia 后端不提供禁止最大化/缩放） |

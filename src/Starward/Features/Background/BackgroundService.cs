@@ -206,13 +206,9 @@ public class BackgroundService
     public static string? GetFallbackBackgroundImage()
     {
         string baseFolder = AppContext.BaseDirectory;
-#if STARWARD_LINUX
         // The shipped literal uses Windows separators; on Linux the backslash is part of the file name, so the
         // fallback silently resolves to null and every background-less page renders black.
         string path = Path.Combine(baseFolder, "Assets", "Image", "UI_CutScene_1130320101A.png");
-#else
-        string path = Path.Combine(baseFolder, @"Assets\Image\UI_CutScene_1130320101A.png");
-#endif
         return File.Exists(path) ? path : null;
     }
 
