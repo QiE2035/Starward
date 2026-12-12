@@ -55,7 +55,7 @@
 | 依赖 | 规模 | 分布 | Linux 方案 |
 |---|---|---|---|
 | `WebView2` | 183 处 | Gacha 25、GameRecord 52、Passport 30、Update 26、GameLauncher 21、GameInstall 17、ViewHost 12 | 保留 WebView（Uno X11 provider + P1–P10、P29）；provider 渲染已实测，子资源拦截缺口见 §2.12；登录类冻结 |
-| Win2D / Canvas | ~200 处（`Microsoft.Graphics.Canvas` 引用 41 处 / 25 文件） | Codec、Widget、Screenshot、Background、GameSetting | **先用 Uno 自带的 Win2D 子集**（`src/Uno.UI.Composition/Win2D/**`，`ColorMatrixEffect` 等在 Skia 上有真实实现），只补缺的成员；确实缺的再 SkiaSharp（2026-12-09 更正，见 §2.3/§2.4） |
+| Win2D / Canvas | ~200 处（`Microsoft.Graphics.Canvas` 引用 41 处 / 25 文件） | Codec、Widget、Screenshot、Background、GameSetting | 由 `src/Starward.Linux/Drawing/` 在 `Microsoft.Graphics.Canvas` 命名空间下用 SkiaSharp 实现同名类型，上游调用点不改。**Uno 自带的 Win2D 类型在 7.0.65 全是 `internal`**（只导出 `Effects.Matrix5x4`），应用侧用不上，所以这一层是必需的平台层而不是重复实现（2026-12-13 实测，见 §2.3 与 `status.md` F60） |
 | `Vanara.PInvoke` | 分散 | Overlay 3、Screenshot 7、Setting 4、Codec 1、GameSelector 1、UrlProtocol 1 | 逐点换 libc / XDG / portal，不留 P/Invoke 壳 |
 | `DispatcherQueue` | ~30 处 | 多个页面 | Uno 有同名 API，改名即可 |
 | `Microsoft.UI.Windowing` | 22 文件 | 多窗口、标题栏 | Uno `AppWindow` 等价物 |
@@ -144,7 +144,7 @@
 
 **2026-12-09 更正与待办**：这一层现在位于 head（`src/Starward.LinuxApp/Drawing/`），而上游 `Features/Codec/HDR10GammaEffect.cs`、`Features/Screenshot/ImageViewWindow2.xaml.cs` **直接 `using Starward.Linux.Drawing`** —— 结构倒置，删 head 即编不过（`status.md` F59）。按 `R3.1`/`R12.2` 要迁到 `src/Starward.Linux/Drawing/`，上游那两行 `using` 随命名空间改；迁移是 P1 的第 ⑤ 项。**2026-12-12 已迁完**：两个类型落在 `src/Starward.Linux/Drawing/`；`Matrix5x4Factory` 不再引 Win2D（返回 `EffectColorMatrix`），`EffectColorMatrix` 去掉依赖 Win2D 的隐式转换，`ScreenCaptureService.cs` 顶部补 `#if STARWARD_LINUX using Matrix5x4 = Starward.Linux.Drawing.EffectColorMatrix;` 接住 `new Matrix5x4(20 args)`。`grep -rn Starward.LinuxApp src/Starward` 为空。
 
-另：Uno 7.0.65 自带 `Microsoft.Graphics.Canvas` 子集（`src/Uno.UI.Composition/Win2D/**`），所以本兼容层不是"从零造 Win2D"，而是**补 Uno 没给的那部分**；迁移时先按编译错误删掉与 Uno 重名的类型（`status.md` F60）。
+另：Uno 7.0.65 的 `src/Uno.UI.Composition/Win2D/**` 只是 Uno 内部实现，类型全部 `internal`——`Assembly.GetExportedTypes()` 实测只导出 `Microsoft.Graphics.Canvas.Effects.Matrix5x4`（2026-12-13）。因此原先「先按编译错误删掉与 Uno 重名的类型、只补缺口」的计划**无法执行**：外部应用一个类型也拿不到，本层的每个类型都是我们提供的。
 
 ## 2.4 效果管线与 `Matrix5x4` 关卡（2026-12-08）
 
