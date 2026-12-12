@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Media.Imaging;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Windows.Foundation;
 
 namespace Scighost.WinUI.ImageEx;
 
@@ -85,6 +86,50 @@ public partial class ImageEx : Control
     private BitmapImage? _hookedBitmap;
 
     private CancellationToken _loadToken;
+
+    /// <summary>
+    /// Decoded height/width ratio, 0 while the frame size is unknown. Used as the fallback box when the parent
+    /// constrains only the width — see <see cref="MeasureOverride(Size)"/>.
+    /// </summary>
+    private double _pixelAspect;
+
+    /// <summary>
+    /// The box this control asks for. The parent's constraint wins in both directions (a tile gives it a
+    /// 120x120 cell and expects <c>UniformToFill</c> to crop inside that cell); the bitmap ratio is only the
+    /// fallback for the unconstrained direction, because the Skia image pipeline reports a natural size of 0
+    /// where WinUI would report the decoded frame.
+    /// </summary>
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        double width = ResolveLength(Width, availableSize.Width);
+        double height = ResolveLength(Height, availableSize.Height);
+
+        if (double.IsNaN(height))
+        {
+            height = double.IsNaN(availableSize.Height) && _pixelAspect > 0
+                ? width * _pixelAspect
+                : availableSize.Height;
+        }
+
+        var box = new Size(
+            double.IsNaN(width) ? 0 : width,
+            double.IsNaN(height) ? 0 : height);
+
+        // The template root still has to be measured inside that box, otherwise the Image is laid out with an
+        // infinite constraint and crops nothing.
+        base.MeasureOverride(box);
+        return box;
+    }
+
+    private static double ResolveLength(double explicitLength, double availableLength)
+    {
+        if (!double.IsNaN(explicitLength))
+        {
+            return explicitLength;
+        }
+
+        return availableLength;
+    }
 
     protected virtual Task<ImageSource?> ProvideCachedResourceAsync(Uri imageUri, CancellationToken token)
         => Task.FromResult<ImageSource?>(null);
@@ -215,34 +260,25 @@ public partial class ImageEx : Control
     }
 
     /// <summary>
-    /// WinUI lets an Image size itself from the decoded bitmap when the parent leaves the height to content.
-    /// The Skia image pipeline reports a natural size of 0, so a tile that only sets Width collapses to nothing.
-    /// Adopting the aspect as an explicit height reproduces the Windows layout once the frame is decoded.
+    /// Records the decoded frame ratio so <see cref="MeasureOverride(Size)"/> can size an unconstrained
+    /// direction. It does not set <see cref="FrameworkElement.Height"/> — writing the height directly made the
+    /// control ignore the cell the parent handed it, which is what turned <c>UniformToFill</c> tiles into a
+    /// squat strip instead of a cropped 120x120 square.
     /// </summary>
     private void AdoptBitmapAspect(BitmapImage? bitmap)
     {
-        if (bitmap is null || bitmap.PixelWidth <= 0 || bitmap.PixelHeight <= 0 || !double.IsNaN(Height))
+        if (bitmap is null || bitmap.PixelWidth <= 0 || bitmap.PixelHeight <= 0)
         {
             return;
         }
-        double width = !double.IsNaN(Width) ? Width : ActualWidth;
-        if (width <= 0)
+
+        double aspect = (double)bitmap.PixelHeight / bitmap.PixelWidth;
+        if (Math.Abs(aspect - _pixelAspect) < 0.0001)
         {
-            // The parent row has not laid this control out yet (the source often arrives before the first
-            // measure). Take the width from the first layout pass instead of guessing one.
-            void AdoptOnSized(object? sender, SizeChangedEventArgs e)
-            {
-                SizeChanged -= AdoptOnSized;
-                if (double.IsNaN(Height) && e.NewSize.Width > 0 && bitmap.PixelWidth > 0)
-                {
-                    Height = e.NewSize.Width * bitmap.PixelHeight / bitmap.PixelWidth;
-                    InvalidateMeasure();
-                }
-            }
-            SizeChanged += AdoptOnSized;
             return;
         }
-        Height = width * bitmap.PixelHeight / bitmap.PixelWidth;
+
+        _pixelAspect = aspect;
         InvalidateMeasure();
     }
 

@@ -381,6 +381,14 @@ Linux 上直接 `DllNotFoundException`。已按 `#if STARWARD_LINUX` 给两处�
 `UpdateImage()`（虚拟化容器可能在首次 `Loaded` 之后才应用模板，原实现只认 `Loaded`）。修后同批 tile 实测 `120x67`，
 真机截图里底部游戏缩略图正常显示。
 
+**图片尺寸改法订正（2026-12-12）**：上面「落显式 `Height`」是**权宜解**，它让控件忽略父级给的格子——
+上游模板是 `Grid Width="120" Height="120"` + `Stretch="UniformToFill"`，要求放大居中裁切，落显式高度后变成
+`120x67` 的一条扁图。现在改为 `ImageEx` 重写 `MeasureOverride`：**宽度/高度任一方向父级给了有限约束就用它**
+（模板格子的 120×120 因此生效，`UniformToFill` 在里面裁切），只有**父级没约束的方向**才用解码后的位图比例兜底
+（Skia 的 `Image` 自然尺寸为 0，这一步不能省）。`AdoptBitmapAspect` 不再写 `Height`，只记 `_pixelAspect` 并
+`InvalidateMeasure()`。真机：12 个 tile 全部 `120x120`，`ImageEx src=… size=120x120 want=120xNaN`，
+背景 `AppBackground` 的 `ImageEx` 仍是 `1200x676`（父级两向都约束）；截图见 `status.md` §4 P1 行。
+
 **模糊（2026-12-09，实测结论：可用）**：`AcrylicBrush` 在 Skia 下 `AlwaysUseFallback=False`、`BackgroundSource=Backdrop`
 （`src/Uno.UI/UI/Xaml/Media/AcrylicBrush/AcrylicBrush.cs`），走 `Microsoft.UI.Composition.AcrylicMaterialBrush`
 → `SkiaDrawingSession.DrawEffectBackdrop`（`src/Uno.UI.Composition.Skia/Composition/Uno/Drawing/SkiaDrawingSession.cs:79`）。

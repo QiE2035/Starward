@@ -36,7 +36,7 @@
 | 注册表读写（`user.reg`） | 读入再序列化**字节级一致**；写后用 `wine reg query` 回验一致 |
 | 手柄按键映射 | `Silk.NET.SDL` 枚举到真实 device；evdev 事件解码有真机用例 |
 | 上游窗口按 `WindowBase.CenterInScreen` 的尺寸摆放 | `AppWindow.MoveAndResize` 在 Skia 下原本是空操作（fork `3ece144e`，`patches.md` P30）；补后实测 `actual=1200x676 scale=1.25 appWindow=1500x845`，kwin 读到 `client 1200x676`（F53） |
-| 游戏卡片缩略图 | `sc:CachedImage` 在只给 `Width` 的模板里量到 `120x0` 而不显示；本地 `ImageEx` 补「按父级高度测量 + `OnApplyTemplate` 重试」后为 `120x67`、缩略图正常（F54；裁切行为待 P1 修） |
+| 游戏卡片缩略图 | `sc:CachedImage` 在只给 `Width` 的模板里量到 `120x0` 而不显示；本地 `ImageEx` 改 `MeasureOverride`（父级约束优先、位图比例兜底）+ `OnApplyTemplate` 重试后为 `120x120`，`UniformToFill` 正常裁切（F54） |
 | Acrylic 模糊 | Skia 侧走 `AcrylicMaterialBrush` → `SkiaDrawingSession.DrawEffectBackdrop`，棋盘 A/B 左模糊右锐利（F55） |
 
 ## 3. 卡住的地方
@@ -152,7 +152,7 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
 | 步 | 内容 | 验收 | 状态 |
 |---|---|---|---|
 | P0 | **文档对齐**（2026-12-09）：把本轮裁定写进权威文档——`requirements.md` 增 `R3.7`/`R4.9`–`R4.11`/`R11.10`–`R11.12`、重写 `R12`、补 `R16.7`、冻结表三行、§18 改为裁定记录、新增 §19 交付与更新；`porting-ledger.md` 增 §2.13（平台层 18 目录三分类）与 §2.14（head 提供的类型）；`patches.md` 增补丁权威形态三分类；`acceptance-table.md` 第 14/20 行回归冻结口径；`README.md` 与根 `AGENTS.md` 同步 | `grep` 无「纳入 head」「未决问题」「双目标」残留；markdown 断链 0 | ✅ 完成（2026-12-09） |
-| P1 | **最小可见修复**：① 应用按上游 `RequestedTheme=Dark`；② 上游 `App.xaml` 的 `ThemeDictionaries`（含强调色 `#CBAD8E`）与 `MergedDictionaries`（`CompactCheckBoxStyle`）真正进入应用资源；③ `src/Starward.Compat/ImageEx/ImageEx.cs` 改 `MeasureOverride`（父级高度优先，比例只兜底）恢复 120×120 裁切；④ 恢复两处装饰阴影或改 `ThemeShadow` 并记账；⑤ `Matrix5x4Factory`/`EffectColorMatrix` 迁 `src/Starward.Linux/Drawing/` | 真机截图：提示卡深色、选中框 `#CBAD8E`（取色）、tile 120×120 裁切、卡片有投影；`dotnet test` 绿 | 🟡 ①② 完成（2026-12-12，head `App` 继承上游 `App`，见 `F61`）；③④⑤ 待做 |
+| P1 | **最小可见修复**：① 应用按上游 `RequestedTheme=Dark`；② 上游 `App.xaml` 的 `ThemeDictionaries`（含强调色 `#CBAD8E`）与 `MergedDictionaries`（`CompactCheckBoxStyle`）真正进入应用资源；③ `src/Starward.Compat/ImageEx/ImageEx.cs` 改 `MeasureOverride`（父级高度优先，比例只兜底）恢复 120×120 裁切；④ 恢复两处装饰阴影或改 `ThemeShadow` 并记账；⑤ `Matrix5x4Factory`/`EffectColorMatrix` 迁 `src/Starward.Linux/Drawing/` | 真机截图：提示卡深色、选中框 `#CBAD8E`（取色）、tile 120×120 裁切、卡片有投影；`dotnet test` 绿 | 🟡 ①②③ 完成（2026-12-12，见 `F61`/`F54`）；④⑤ 待做 |
 | P2 | **依赖归位**：删 `src/Starward.Linux.Codec` 改引原版 dll + 原生库 + resolver，VP9 换 ffmpeg；`Starward.HPatch` 保留；Win2D 面按 Uno 子集补缺口；删 `Vanara`/`H.NotifyIcon`/零引用包；`System.Drawing.Common` → SkiaSharp；补丁级包升级；`CommunityToolkit` 8.3 与阴影一并处理 | 编译 0 错、405 测试绿；AVIF/JXL/UltraHDR 样图解码正确；分块更新能打补丁 | ⬜ 待做 |
 | P3 | **工程改造**：上游 `src/Starward/Starward.csproj` 换 `Uno.Sdk` + 单目标 `net11.0-desktop`；删 `Starward.LinuxApp`、`Starward.Launcher`、`Starward.Setup`、`Starward.Setup.Core`、`Starward.XamlProbe`、根空目录、`publish.cs`；`MergeUpstreamResources()` 随之删除（上游 `App.xaml` 直接生效）；探针迁 `tests/Starward.Tests`（`Category=LinuxSmoke`）；36 处 `#if STARWARD_LINUX` 的 `#else` 删除 | `dotnet run --project src/Starward` 起窗口；17 页逐页加载通过；设置读写；启动页拉起 dwproton | ⬜ 待做 |
 | P4 | **功能面验收**：按 23 个目录推进 `已纳入编译 → 能运行 → 已验收`，优先 `ViewHost` → `GameSelector` → `GameLauncher` → `GameSetting` → `GameInstall` → `Setting` → 数据面（`Gacha`/`GameRecord`/`SelfQuery`） | 每个目录一条真机截图 + 结论进 `acceptance-table.md` | ⬜ 未开始 |
@@ -191,7 +191,7 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
 | F44 | WebKitGTK 的视图画在独立的 X11 子窗口（`"Uno WebView <n>"`，`Override Redirect: yes`）里：`import -window <子窗口 id>` 才能取到画面。应用本身也是 X11（Xwayland）客户端，所以这个子窗口始终有依附点（旧文写的「Wayland 原生后端时没有依附点」不成立，Uno 7.0.65 没有 Wayland 宿主） |
 | F45 | 2026-12-08 曾按「回环同源代理」方向对登录页做过一轮取证（代理、桥诊断、点击试验），经用户裁定后**全部回滚**：代理代码、登录页 Linux 缝、探针分支、当时的 §3.6 与 `porting-ledger` 登录章均已删除（现 `porting-ledger` §2.12 是 2026-12-08 晚新增的 WebView provider 缺口章，与登录无关）；登录类功能继续按 R8.1/R8.5 冻结 |
 | F53 | 上游窗口几何走 `AppWindow.MoveAndResize`：Skia 下原是 `[Uno.NotImplemented]` 空操作（fork 补，P30），补完还差单位——`UIScale` 读 `XamlRoot.RasterizationScale`，构造期为 null 退回 1，于是 1200 DIP 被当 1200 物理像素（实测 960 DIP）。`WindowBase.CenterInScreen` 在 `#if STARWARD_LINUX` 下等一次 `Loaded` 重入即修好，修后 `actual=1200x676 scale=1.25 appWindow=1500x845`（`porting-ledger.md` §2.8） |
-| F54 | `sc:CachedImage`（继承本地 `ImageEx`）在只给 `Width` 的布局里量到 `120x0`、整块不显示：Skia 的 `Image` 自然尺寸是 0。本地 compat 按位图 `PixelWidth/PixelHeight` 落显式 `Height`（含缓存文件同步解码、`ImageOpened` 早于挂监听两条路径）并在 `OnApplyTemplate` 重试 `UpdateImage()`，修后同批 tile 为 `120x67`，缩略图正常（`porting-ledger.md` §2.8）。**副作用待修**：上游要的是 120×120 放大居中裁切（`Stretch=UniformToFill` + `ClipToBounds`），现按比例缩成 120×67 → P1 |
+| F54 | `sc:CachedImage`（继承本地 `ImageEx`）在只给 `Width` 的布局里量到 `120x0`、整块不显示：Skia 的 `Image` 自然尺寸是 0。本地 compat 按位图 `PixelWidth/PixelHeight` 落显式 `Height`（含缓存文件同步解码、`ImageOpened` 早于挂监听两条路径），并在 `OnApplyTemplate` 里重试 `UpdateImage()`。**2026-12-12 改法订正**：落显式 `Height` 会让控件忽略父级格子（`120x67` 扁图）；现改为重写 `MeasureOverride`——父级给了有限约束的方向用它、未约束的方向才用位图比例兜底，真机 12 个 tile 全部 `120x120` 且 `UniformToFill` 正常裁切（`porting-ledger.md` §2.8） |
 | F55 | `AcrylicBrush` 的模糊在 Skia 下**可用**：`AlwaysUseFallback=False`、走 `AcrylicMaterialBrush` → `SkiaDrawingSession.DrawEffectBackdrop`；棋盘 A/B（`STARWARD_PROBE_PAGE=acrylic`）左侧棋盘化成平滑渐变、右侧保持锐利。上游观感偏实心是 `TintOpacity=0.6` 叠深色缩略图所致，不是移植缺口 |
 | F48 | 第三方「Uno 资产」是编自 Uno 6 的预编译 XAML，Uno 7 的类型改名/降可见性都会在**运行期**才炸（`FrameworkElement.BackgroundProperty` 不存在、`FrameworkTemplateBuilder` 移命名空间、模板工厂构造函数由公开变 internal）。定位靠 `ilpatch --find-type`，修法靠 `--retarget-call` / `--retarget-type` + fork 放开可见性（P22–P24） |
 | F27/F28 | Tmds `MessageWriter` 是带偏移的 ref struct，传参即丢正文；`av` 节点必须先写 variant 签名 |
