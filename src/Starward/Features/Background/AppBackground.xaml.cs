@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Messaging;
 using CommunityToolkit.WinUI.Helpers;
 using Microsoft.Extensions.Logging;
@@ -502,14 +502,39 @@ public sealed partial class AppBackground : UserControl
             Volume = VideoBgVolume / 100.0,
             IsMuted = false,
             IsVideoFrameServerEnabled = true,
-            Source = MediaSource.CreateFromUri(new Uri(file)),
+            Source = MediaSource.CreateFromUri(GetFileUri(file)),
         };
-        _mediaPlayer.CommandManager.IsEnabled = false;
-        _mediaPlayer.SystemMediaTransportControls.IsEnabled = false;
+        try
+        {
+            _mediaPlayer.CommandManager.IsEnabled = false;
+            _mediaPlayer.SystemMediaTransportControls.IsEnabled = false;
+        }
+        catch (Exception ex) when (ex is NotImplementedException or NotSupportedException)
+        {
+            // Uno 没有实现 MediaPlayer.CommandManager（Uno.WinRT 的生成件直接抛 NotImplementedException），
+            // 系统媒体控制这条链路在 Linux 上也不需要，跳过即可。
+        }
         _mediaPlayer.VideoFrameAvailable += MediaPlayer_VideoFrameAvailable;
         _mediaPlayer.MediaFailed += MediaPlayer_MediaFailed;
         _mediaPlayer.Play();
         IsVideoPlaying = true;
+    }
+
+
+    /// <summary>
+    /// 视频壁纸的来源地址。
+    /// </summary>
+    /// <remarks>
+    /// 游戏缓存给出的是本地绝对路径：Windows 上 <c>new Uri(@"C:\…")</c> 会自动变成 <c>file://</c>，
+    /// Linux 上同样的写法抛 <see cref="UriFormatException"/>，所以统一显式构造成 file:// 地址。
+    /// </remarks>
+    private static Uri GetFileUri(string file)
+    {
+        if (Uri.TryCreate(file, UriKind.Absolute, out Uri? uri) && uri.IsFile)
+        {
+            return uri;
+        }
+        return new UriBuilder { Scheme = Uri.UriSchemeFile, Path = Path.GetFullPath(file) }.Uri;
     }
 
 
@@ -518,7 +543,8 @@ public sealed partial class AppBackground : UserControl
 
     private void MediaPlayer_MediaFailed(MediaPlayer sender, MediaPlayerFailedEventArgs args)
     {
-        _logger.LogError(args.ExtendedErrorCode, "Media player failed.");
+        _logger.LogError(args.ExtendedErrorCode, "Media player failed. Error={Error}, Message={Message}, ExtendedMessage={ExtendedMessage}",
+            args.Error, args.ErrorMessage, args.ExtendedErrorCode?.Message);
         if (_needToInstallVp9VideoExtension)
         {
             InAppToast.MainWindow?.ShowWithButton(InfoBarSeverity.Warning, null, Lang.AppBackground_VideoDecodingFailedPleaseInstallTheVP9VideoExtensions, Lang.SettingPage_Download, async () => await Launcher.LaunchUriAsync(new("https://apps.microsoft.com/detail/9n4d0msmp0pt")));
@@ -600,11 +626,12 @@ public sealed partial class AppBackground : UserControl
             Color? color = await Task.Run(async () =>
             {
                 string filePath = await _backgroundService.GetBackgroundFileAsync(url, cancellationToken);
-                using var fs = File.OpenRead(filePath);
-                var decoder = await BitmapDecoder.CreateAsync(fs.AsRandomAccessStream());
-                var pixelData = await decoder.GetPixelDataAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, new BitmapTransform(), ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.DoNotColorManage);
-                Color? color = AccentColorHelper.GetAccentColor(pixelData.DetachPixelData(), (int)decoder.PixelWidth, (int)decoder.PixelHeight);
-                return color;
+                // Uno 没有实现 Windows.Graphics.Imaging.BitmapDecoder，取色改走 Skia 采样
+                if (!Starward.Linux.Imaging.PixelSampler.TryReadBgra(filePath, out byte[] bgra, out int width, out int height))
+                {
+                    return null;
+                }
+                return AccentColorHelper.GetAccentColor(bgra, width, height);
             });
             if (cancellationToken.IsCancellationRequested)
             {

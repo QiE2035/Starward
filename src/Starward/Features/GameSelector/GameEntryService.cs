@@ -1,4 +1,4 @@
-﻿using Dapper;
+using Dapper;
 using Starward.Core.HoYoPlay;
 using Starward.Features.Database;
 using System.Collections.Generic;
@@ -46,8 +46,8 @@ public class GameEntryService
             INSERT INTO GameEntry (GameId, GameBiz, LauncherId, InstallPath, Removable, IsPinned, PinnedOrder)
             VALUES (@GameId, @GameBiz, @LauncherId, @InstallPath, @Removable, @IsPinned, @PinnedOrder)
             ON CONFLICT DO UPDATE SET InstallPath = excluded.InstallPath,
-                                      Removable   = excluded.Removable
-                                      IsPinned    = excluded.IsPinned
+                                      Removable   = excluded.Removable,
+                                      IsPinned    = excluded.IsPinned,
                                       PinnedOrder = excluded.PinnedOrder;
             """, t);
         t.Commit();
