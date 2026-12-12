@@ -344,6 +344,16 @@ Linux 上直接 `DllNotFoundException`。已按 `#if STARWARD_LINUX` 给两处�
 上游 `Starward.App` 接管进程后即消失；未改上游任何文件。**2026-12-09：head 取消（`R3.1`），
 `MergeUpstreamResources()` 随 `src/Starward.LinuxApp` 一起删除——上游工程即应用工程时资源图本来就在。**
 
+**2026-12-12：这条缝已经拆掉，方式是让 head 的 `App` 直接继承上游 `Starward.App`。** 具体三步：
+`src/Starward.LinuxApp/App.xaml` 删除（上游 App.xaml 接管资源图）、`class App : Starward.App`、
+构造函数里不再调 `InitializeComponent()`（上游基类构造函数自己调了它，而生成的方法在基类里是
+`private`，派生类既调不到也不该重复解析）。副作用是 head 的 `Current` 需要用 `new` 隐藏上游同名属性。
+**不要再用「构造第二个 `Starward.App` 实例来取资源」的写法**：`Application` 的构造函数会
+`SetCurrentApplication(this)`（`src/Uno.UI/UI/Xaml/Application.cs:788` → `Application.Alc.cs:46`），
+`Application.Current` 因此指向那个临时实例，随后 `new Window()` 在 `DisplayInformation.GetOrCreateForWindowId`
+里经 `X11Helper.XamlRootHostFromDisplayInformation` 找宿主失败，抛
+`InvalidOperationException: X11DisplayInformationExtension couldn't find a X11XamlRootHost.`（`status.md` F61）。
+
 **数据库所有权（2026-12-08 收口）**：上游 `DatabaseService` 与移植侧 `Starward.Linux.Data.StarwardDatabase` 是**同一份 schema
 的两次实现**（迁移列表都是 24 条、`user_version` 一致），分叉点只在文件夹：上游取 `AppConfig.UserDataFolder`
 （`<data>/Starward/userdata`），移植侧原来取 `Paths.DataDirectory`（`<data>/Starward`）。现在 `src/Starward.LinuxApp/App.xaml.cs`

@@ -10,9 +10,15 @@ using Starward.Linux.Tray;
 
 namespace Starward.LinuxApp;
 
-public partial class App : Application
+/// <summary>
+/// Linux application object. It derives from upstream <see cref="Starward.App"/> so the process runs on the
+/// upstream application object itself: App.xaml resources (theme dictionaries, converters, brushes), the
+/// requested Dark theme and every lookup upstream markup performs are then the upstream ones, not a copy.
+/// The head only adds what the port needs before upstream's shell takes over — see <see cref="OnLaunched"/>.
+/// </summary>
+public partial class App : Starward.App
 {
-    public static App? Current { get; private set; }
+    public static new App? Current { get; private set; }
 
     public Window? MainWindow { get; private set; }
 
@@ -33,7 +39,9 @@ public partial class App : Application
     public App()
     {
         Current = this;
-        InitializeComponent();
+        // No InitializeComponent here: the upstream base constructor already loads upstream App.xaml (its theme
+        // dictionaries, merged style sheets, converters and the Dark theme request). Its generated method is
+        // private, and calling it twice would parse the same resource graph twice.
         InitializeStorage();
     }
 
@@ -310,7 +318,6 @@ public partial class App : Application
                 }
             };
             UnhandledException += (_, e) => Logger.Error(e.Exception, $"upstream probe: unhandled ({e.Message})");
-            MergeUpstreamResources();
 
             var gameId = Starward.Core.HoYoPlay.GameId.FromGameBiz(Starward.Core.GameBiz.hk4e_cn);
             SeedProbeGame(gameId);
@@ -664,47 +671,6 @@ public partial class App : Application
         var entry = Starward.Features.GameSelector.GameEntryService.GetFromId(gameId);
         var ini = Starward.GameInstall.GameConfigService.GetGameConfigIniAsync(installPath).GetAwaiter().GetResult();
         Logger.Info($"upstream probe: seeded install {installPath} (entry={entry?.InstallPath ?? "null"}, version={ini?.GameVersion?.ToString() ?? "null"}, data={Starward.AppConfig.UserDataFolder})");
-    }
-
-    /// <summary>
-    /// Spike only: walk the visual tree and report every TextBlock, so a missing label can be told apart from a
-    /// label rendered in the background colour.
-    /// </summary>
-    /// Pulls the resource graph declared by upstream App.xaml into the head application.
-    /// The head owns the only instantiated Application, so converters, brushes and styles upstream App.xaml
-    /// declares would otherwise never be resolvable. Remove once the head hands the process to upstream Starward.App.
-    /// </summary>
-    private static void MergeUpstreamResources()
-    {
-#if UPSTREAM_SPIKE
-        try
-        {
-            if (Environment.GetEnvironmentVariable("STARWARD_PROBE_MERGE") == "0")
-            {
-                Logger.Info("upstream resources merge skipped (STARWARD_PROBE_MERGE=0)");
-                return;
-            }
-
-            var upstream = new Starward.App();
-            var target = Current.Resources;
-            // Only the flat keys travel: upstream's own merged dictionaries (its XamlControlsResources and the
-            // per-feature style dictionaries) would otherwise outrank the head's theme dictionary and repaint the
-            // whole shell. Feature dictionaries are already reachable through their own page-level Source lookups.
-            foreach (var key in upstream.Resources.Keys)
-            {
-                if (!target.ContainsKey(key))
-                {
-                    target[key] = upstream.Resources[key];
-                }
-            }
-            Logger.Info($"upstream resources merged: keys={target.Count} " +
-                $"converter={(target.TryGetValue("BoolToVisibilityReversedConverter", out var c) ? c?.GetType().Name : "missing")}");
-        }
-        catch (Exception ex)
-        {
-            Logger.Error(ex, "upstream resources merge failed");
-        }
-#endif
     }
 
     /// <summary>
