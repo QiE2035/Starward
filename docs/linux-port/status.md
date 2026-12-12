@@ -4,7 +4,7 @@
 > **不负责**：需求口径（见 `requirements.md`）、覆盖率（见 `porting-ledger.md`）、功能可用性（见 `acceptance-table.md`）、历史（见 `archive/`）。
 > 更新时机：每次实质推进、每次阻塞或解阻之后。只写“现在”，历史进 `archive/changelog.md`。
 
-最后更新：2026-12-08。
+最后更新：2026-12-09。
 
 ---
 
@@ -16,13 +16,13 @@
 | 解决方案 | `Starward.slnx` |
 | Uno | `Uno.Sdk 7.0.22`（`global.json`）/ 运行时包 `Uno.WinUI 7.0.65` |
 | 外壳 TFM | `net11.0-desktop`，`UnoFeatures=Skia;Toolkit;WebView;MediaPlayerElement` |
-| 应用层状态 | 上游 `src/Starward/**` **0 文件纳入编译**；`Starward.LinuxApp` 现有 8 个手写页面是临时验证壳（见台账例外表） |
+| 应用层状态 | 上游 `src/Starward/**` **274 `.cs` + 88 `.xaml` 全部纳入编译**，spike 构建的默认入口已是上游 `MainWindow`；`Starward.LinuxApp` 的 11 个手写页面只剩取证用途，按 `requirements.md` `R3.1`/`R12.2` 该工程整体删除（`M6`） |
 
 ## 2. 已经能跑的东西
 
 | 能力 | 证据 |
 |---|---|
-| 上游外壳 `MainWindow`/`MainView` 真机渲染（spike 构建默认入口） | 日志 `upstream main: constructed, windowId=1`、`t=7 root=Grid actual=819.2x512`；横幅轮播 + 游戏切换栏 + miHoYo/HoYoverse 切换可见，`screenshots/upstream-shell.png`；已知输入缺陷见 §3.5 |
+| 上游外壳 `MainWindow`/`MainView` 真机渲染（spike 构建默认入口） | 日志 `upstream main: constructed, windowId=1`；横幅轮播 + 游戏切换栏 + miHoYo/HoYoverse 切换可见，`screenshots/upstream-shell.png`；窗口几何已按上游 1200×676 DIP 摆正（F53），输入注入方式见 §3.5 |
 | 上游 `GameSettingPage` 在 Uno head 里渲染并读写设置 | `STARWARD_PROBE=upstream-page`：日志 `navigate returned True`，页面回填 `1920 × 1080` 全屏，`ApplySettingCommand` 写回 `1600 × 900` 窗口化并由 `GameSettingService` 回读一致；截图 `screenshots/upstream-game-setting.png` |
 | 上游 `GameLauncherPage` 的「开始游戏」经 dwproton 拉起真实客户端 | `STARWARD_PROBE_INVOKE=1` 走 `ClickStartGameButtonCommand` → `GameLaunchService`（`src/Starward.Linux/Games/GameLaunch.cs`）→ 进程链 `wineserver → winedevice.exe → YuanShen.exe`，原神 7.2.0 弹用户协议（`screenshots/upstream-launcher-genshin-7.2.0.png`）；Linux 上这一步原本被 `UseShellExecute + Verb="runas"` 变成 `xdg-open`（见 `porting-ledger.md` §2.9） |
 | 上游 `GameLauncherPage` 在 Uno head 里渲染 | `STARWARD_PROBE=upstream-page STARWARD_PROBE_PAGE=launcher`：日志 `navigate returned True` / `Loaded event fired`，分区下拉、右上设置、右下计时圈与「开始游戏」按钮均在上游 XAML 里；壁纸由上游 `AppBackground` 兜底图 `UI_CutScene_1130320101A.png` 铺满（截图 `screenshots/upstream-game-launcher.png`） |
@@ -35,6 +35,9 @@
 | WebView 消息面（`chrome.webview` 桥） | 页面注入 `window.chrome.webview`，双向 JSON 通 |
 | 注册表读写（`user.reg`） | 读入再序列化**字节级一致**；写后用 `wine reg query` 回验一致 |
 | 手柄按键映射 | `Silk.NET.SDL` 枚举到真实 device；evdev 事件解码有真机用例 |
+| 上游窗口按 `WindowBase.CenterInScreen` 的尺寸摆放 | `AppWindow.MoveAndResize` 在 Skia 下原本是空操作（fork `3ece144e`，`patches.md` P30）；补后实测 `actual=1200x676 scale=1.25 appWindow=1500x845`，kwin 读到 `client 1200x676`（F53） |
+| 游戏卡片缩略图 | `sc:CachedImage` 在只给 `Width` 的模板里量到 `120x0` 而不显示；本地 `ImageEx` 补「按父级高度测量 + `OnApplyTemplate` 重试」后为 `120x67`、缩略图正常（F54；裁切行为待 P1 修） |
+| Acrylic 模糊 | Skia 侧走 `AcrylicMaterialBrush` → `SkiaDrawingSession.DrawEffectBackdrop`，棋盘 A/B 左模糊右锐利（F55） |
 
 ## 3. 卡住的地方
 
@@ -42,16 +45,19 @@
 |---|---|---|---|
 | B1 | **WebKitGTK 无法在“不改 URL”的前提下替换响应** | 米哈游登录页只能本地供给，origin 变成回环 → 跨源调 API 失败（`Network Error`）；公告页这类整站反代不受影响 | 已定性为平台能力缺口；上游 issue 草稿在 [`issues/webkitgtk-resource-replacement.md`](issues/webkitgtk-resource-replacement.md)，待提交。登录类功能全部冻结 |
 | B2 | 登录/战绩/抽卡刷新需要真账号 | 8 类功能只能验到“请求链路通、错误映射对” | 冻结，等用户提供账号或明确替代路径 |
-| B3 | Skia 绘制替换只完成编译面 | Win2D 面已由 `src/Starward.LinuxApp/Drawing/` 兼容层顶上（编译 0 错误），但运行期行为只验过设置页这一条链路；截图/HDR/小组件绘制仍需逐个真机验 | 排在运行期验收里逐目录过 |
-| B4 | 上游应用层已全部纳入编译；真机跑到「能运行」的只有 `GameSetting`（读 + 写，§3.4）、`ViewHost`（外壳，§3.5）、`GameLauncher`（启动链路，`porting-ledger` §2.9）与 `GameInstall`（选址对话框，§2.8 第六个缝） | 其余目录按路线 A 口径**都还不算移植完成**；17 个功能页只验到 XAML 实例化与首次布局（`porting-ledger` §2.10），不证明数据面 | 编译 0 错误（§3.1）；按 §4 顺序逐目录推进 |
+| B3 | Skia 绘制面只完成编译验证 | Win2D 面目前由 `src/Starward.LinuxApp/Drawing/` 的兼容层顶上（编译 0 错误），但该目录**反向依赖 head**：上游 `Features/Codec/HDR10GammaEffect.cs`、`Features/Screenshot/ImageViewWindow2.xaml.cs` 直接 `using Starward.Linux.Drawing`，head 一删就编不过 → 必须迁到 `src/Starward.Linux/Drawing/`（F59）。运行期只验过设置页一条链路 | `M3`/`M6`：先迁目录，再逐目录真机验收 |
+| B4 | 上游应用层已全部纳入编译；真机跑到「能运行」的只有 `GameSetting`（读 + 写，§3.4）、`ViewHost`（外壳，§3.5）、`GameLauncher`（启动链路，`porting-ledger` §2.9）与 `GameInstall`（选址对话框，§2.8 第六个缝） | 其余目录按 `R3.1` 口径**都还不算移植完成**；17 个功能页只验到 XAML 实例化与首次布局（`porting-ledger` §2.10），不证明数据面 | 编译 0 错误（§3.1）；按 §4 顺序逐目录推进 |
 | B5 | `hyg_cn`（官服星布谷地）从未在 dwproton 下拉起过 | 四款验收底线之一，未验证即无法结案 | 本机有 `~/Games/hyg_cn` 1.0.0（官方形状 `config.ini`），上游 `GameId.hyg_cn = ERYDdvf0w8`、数据库表映射齐全，只差真机跑一次 |
 | B6 | X11 WebView provider 只拦截**顶层导航**（`porting-ledger` §2.12） | 依赖 `fetch("https://starward.local/…")` 做宿主握手的页面（过场动画、更新日志）永远停在「无法连接 Starward」 | 按裁决冻结：WebView 全线暂不推进；补法方向记在 §2.12 |
+| B7 | 工程结构未收口：head（`Starward.LinuxApp`）、Windows 专属工程（`Setup`/`Setup.Core`/`Launcher`/`XamlProbe`）、`publish.cs`、`uno-patches/` 原文都还在 | 与 `R3.1`/`R4.11`/`R11.10`/`R12.2` 冲突；也是「同一件事两套实现」的来源（主题资源手工合并、probe 与产品代码混在一个 `App.xaml.cs`） | `M6` 第一步：按 §4 的 P1→P3 执行，删完再谈验收 |
 
 ## 3.1 2026-12-08 实测：全量纳入编译已通过
 
 `-p:EnableUpstreamSpike=true`（`src/Starward.LinuxApp/UpstreamSpike.props` 把上游 274 个 `.cs` + 88 个 `.xaml` 链进 Uno head）现在是 **0 错误**。起点是 846 行 / 423 条去重，十七轮下来逐类消掉：Win2D 绘制面（`src/Starward.LinuxApp/Drawing/`，SkiaSharp 实现）、`Starward.Codec`（重写为 Linux 原生绑定）、ComputeSharp/HLSL 向量语义、XAML 侧的 CommunityToolkit 行为与模板控件、以及四处依赖缺陷（P11 `{x:Null}`、P12 字面量转义、P13 `Matrix5x4` 可见性、P18 负数字面量）。
 
 **这只证明编译通过**，不证明能运行：截图/HDR 采样、托盘、小组件宿主三类在运行期由 Linux 侧实现承担，见 `porting-ledger.md` 第 17 轮小节。下一步是把页面真正跑起来（`spike-run`）。
+
+> 2026-12-09：上面的 `EnableUpstreamSpike` 编译入口是**当时的 head 方案**，随 `R3.1` 落地会被删除（上游工程自己成为应用工程）；本节保留为 2026-12-08 的实测记录，不代表当前工程结构，见 `status.md` §3 阻塞表 `B7`。
 
 ## 3.2 `Starward.Codec` 已重写为 Linux 版
 
@@ -135,18 +141,27 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
   `Application`**——`x:Bind` 生成的代码用 `ResourceResolverSingleton.ResolveResourceStatic("BoolToVisibilityReversedConverter", …)`
   取转换器，取不到时 `Converter` 为 null，布尔 `false` 被直接赋给 `Visibility`，隐式 bool→Visibility 把面板收成 `Collapsed`。
   `Starward.LinuxApp/App.xaml.cs` 的 `MergeUpstreamResources()` 把上游资源图的扁平键并进 head 后，按钮文字恢复
-  （日志 `upstream resources merged: … converter=BoolToVisibilityReversedConverter`）。细节见 [`porting-ledger.md`](porting-ledger.md) §2.8「第四个依赖约束」。
+  （日志 `upstream resources merged: … converter=BoolToVisibilityReversedConverter`）；head 取消后这条缝一并删除，上游资源图自足。
+  细节见 [`porting-ledger.md`](porting-ledger.md) §2.8「第四个依赖约束」。
   同时探针给 seed 的安装目录补了一个空的 `YuanShen.exe`，让 `IsGameExeExistsAsync` 走“已安装”分支。
 
 ## 4. 下一步（按顺序）
 
-1. 数据库已合并（§3.5），移植侧 `Pages/*` 退役时把 `Starward.Linux.Data.StarwardDatabase` 一并删掉，只留上游 `DatabaseService`。
-2. `GameInstall` 目录：选址对话框已按真实 API 跑通（版本/资源/空间/默认路径全对，见 [`porting-ledger.md`](porting-ledger.md) §1 表与 §2.8「第六个缝」）；
-   还差真实下载/暂停/续传/修复——那是长任务，要单独排。
-3. 每推进一个目录，同步更新 `porting-ledger.md` 的状态列；运行期缺什么按 `patches.md` 口径补依赖或登记平台缺失。
-4. 登录类维持冻结（R8.1/R8.5），不写替代实现，也不在推进序列里。
-5. 功能页数据面的边界已量清（[`porting-ledger.md`](porting-ledger.md) §2.10.2）：17 页首屏全部停在**应有的空状态**，设置面九个子页读到真实值（§2.10.1）。
-   剩下的数据缺口只来自登录态与游戏数据，不再是界面缺陷。
+按 `requirements.md` `R16.7`（M6 结构收口）推进，顺序固定；每步做完更新本文与 `porting-ledger.md`，再进下一步。
+
+| 步 | 内容 | 验收 | 状态 |
+|---|---|---|---|
+| P0 | **文档对齐**（2026-12-09）：把本轮裁定写进权威文档——`requirements.md` 增 `R3.7`/`R4.9`–`R4.11`/`R11.10`–`R11.12`、重写 `R12`、补 `R16.7`、冻结表三行、§18 改为裁定记录、新增 §19 交付与更新；`porting-ledger.md` 增 §2.13（平台层 18 目录三分类）与 §2.14（head 提供的类型）；`patches.md` 增补丁权威形态三分类；`acceptance-table.md` 第 14/20 行回归冻结口径；`README.md` 与根 `AGENTS.md` 同步 | `grep` 无「纳入 head」「未决问题」「双目标」残留；markdown 断链 0 | ✅ 完成（2026-12-09） |
+| P1 | **最小可见修复**：① 应用按上游 `RequestedTheme=Dark`；② 上游 `App.xaml` 的 `ThemeDictionaries`（含强调色 `#CBAD8E`）与 `MergedDictionaries`（`CompactCheckBoxStyle`）真正进入应用资源；③ `src/Starward.Compat/ImageEx/ImageEx.cs` 改 `MeasureOverride`（父级高度优先，比例只兜底）恢复 120×120 裁切；④ 恢复两处装饰阴影或改 `ThemeShadow` 并记账；⑤ `Matrix5x4Factory`/`EffectColorMatrix` 迁 `src/Starward.Linux/Drawing/` | 真机截图：提示卡深色、选中框 `#CBAD8E`（取色）、tile 120×120 裁切、卡片有投影；`dotnet test` 绿 | ⬜ 待做 |
+| P2 | **依赖归位**：删 `src/Starward.Linux.Codec` 改引原版 dll + 原生库 + resolver，VP9 换 ffmpeg；`Starward.HPatch` 保留；Win2D 面按 Uno 子集补缺口；删 `Vanara`/`H.NotifyIcon`/零引用包；`System.Drawing.Common` → SkiaSharp；补丁级包升级；`CommunityToolkit` 8.3 与阴影一并处理 | 编译 0 错、405 测试绿；AVIF/JXL/UltraHDR 样图解码正确；分块更新能打补丁 | ⬜ 待做 |
+| P3 | **工程改造**：上游 `src/Starward/Starward.csproj` 换 `Uno.Sdk` + 单目标 `net11.0-desktop`；删 `Starward.LinuxApp`、`Starward.Launcher`、`Starward.Setup`、`Starward.Setup.Core`、`Starward.XamlProbe`、根空目录、`publish.cs`；`MergeUpstreamResources()` 随之删除（上游 `App.xaml` 直接生效）；探针迁 `tests/Starward.Tests`（`Category=LinuxSmoke`）；36 处 `#if STARWARD_LINUX` 的 `#else` 删除 | `dotnet run --project src/Starward` 起窗口；17 页逐页加载通过；设置读写；启动页拉起 dwproton | ⬜ 待做 |
+| P4 | **功能面验收**：按 23 个目录推进 `已纳入编译 → 能运行 → 已验收`，优先 `ViewHost` → `GameSelector` → `GameLauncher` → `GameSetting` → `GameInstall` → `Setting` → 数据面（`Gacha`/`GameRecord`/`SelfQuery`） | 每个目录一条真机截图 + 结论进 `acceptance-table.md` | ⬜ 未开始 |
+| P5 | **观感对齐**：tile 2–4 模糊色块、背景偶发不显示、按钮无反应、字重/字距、滚动条/圆角/投影逐屏对照 | 逐项截图对照，结论写 `status.md` §5 | 🟡 部分（F53–F55 已完成） |
+| P6 | **结构收口**：环境变量三分类（`R12.7`）；删 `docs/linux-port/uno-patches/`（`patches.md` 改指 fork commit）；`packaging/aur/` 落地 `PKGBUILD`；删过期截图与死链自查 | `grep` 无 `uno-patches/` 引用；`makepkg` 能出包；链接检查 0 断链 | ⬜ 待做 |
+
+已冻结、不进序列：登录类（`R8.1`/`R8.5`）、应用内自更新（`R4.10`）、Windows 目标（`R4.11`）、WebView 子资源拦截（`B6`）。
+
+其余待排：`GameInstall` 的真实下载/暂停/续传/修复（长任务，需单独排时间与目录）；`rt-fallback` 兜底 runner + 组件管理（`R4.8` 排 M2 之后）。
 
 ## 5. 现行实测事实索引
 
@@ -175,10 +190,15 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
 | F47 | 「本地构建的 `Uno.UI.WebView.X11.dll` 会让 WebView 整片白屏」**不成立（2026-12-08 撤回）**：同一台机器上 Debug 与 Release 两种自建件都能渲染本地页面（色数 240、与官方原件同）与远程页面，当日的白屏发生在登录 SPA 上、无法复现为构建问题。`tools/build-uno-fork.sh` 仍不默认重建这个程序集，但需要改它时必须 Release 构建并登记投放（P29） |
 | F44 | WebKitGTK 的视图画在独立的 X11 子窗口（`"Uno WebView <n>"`，`Override Redirect: yes`）里：`import -window <子窗口 id>` 才能取到画面。应用本身也是 X11（Xwayland）客户端，所以这个子窗口始终有依附点（旧文写的「Wayland 原生后端时没有依附点」不成立，Uno 7.0.65 没有 Wayland 宿主） |
 | F45 | 2026-12-08 曾按「回环同源代理」方向对登录页做过一轮取证（代理、桥诊断、点击试验），经用户裁定后**全部回滚**：代理代码、登录页 Linux 缝、探针分支、当时的 §3.6 与 `porting-ledger` 登录章均已删除（现 `porting-ledger` §2.12 是 2026-12-08 晚新增的 WebView provider 缺口章，与登录无关）；登录类功能继续按 R8.1/R8.5 冻结 |
-| F49 | 上游窗口几何走 `AppWindow.MoveAndResize`：Skia 下原是 `[Uno.NotImplemented]` 空操作（fork 补，P30），补完还差单位——`UIScale` 读 `XamlRoot.RasterizationScale`，构造期为 null 退回 1，于是 1200 DIP 被当 1200 物理像素（实测 960 DIP）。`WindowBase.CenterInScreen` 在 `#if STARWARD_LINUX` 下等一次 `Loaded` 重入即修好，修后 `actual=1200x676 scale=1.25 appWindow=1500x845`（`porting-ledger.md` §2.8） |
-| F50 | `sc:CachedImage`（继承本地 `ImageEx`）在只给 `Width` 的布局里量到 `120x0`、整块不显示：Skia 的 `Image` 自然尺寸是 0。本地 compat 按位图 `PixelWidth/PixelHeight` 落显式 `Height`（含缓存文件同步解码、`ImageOpened` 早于挂监听两条路径）并在 `OnApplyTemplate` 重试 `UpdateImage()`，修后同批 tile 为 `120x67`，缩略图正常（`porting-ledger.md` §2.8） |
-| F51 | `AcrylicBrush` 的模糊在 Skia 下**可用**：`AlwaysUseFallback=False`、走 `AcrylicMaterialBrush` → `SkiaDrawingSession.DrawEffectBackdrop`；棋盘 A/B（`STARWARD_PROBE_PAGE=acrylic`）左侧棋盘化成平滑渐变、右侧保持锐利。上游观感偏实心是 `TintOpacity=0.6` 叠深色缩略图所致，不是移植缺口 |
+| F53 | 上游窗口几何走 `AppWindow.MoveAndResize`：Skia 下原是 `[Uno.NotImplemented]` 空操作（fork 补，P30），补完还差单位——`UIScale` 读 `XamlRoot.RasterizationScale`，构造期为 null 退回 1，于是 1200 DIP 被当 1200 物理像素（实测 960 DIP）。`WindowBase.CenterInScreen` 在 `#if STARWARD_LINUX` 下等一次 `Loaded` 重入即修好，修后 `actual=1200x676 scale=1.25 appWindow=1500x845`（`porting-ledger.md` §2.8） |
+| F54 | `sc:CachedImage`（继承本地 `ImageEx`）在只给 `Width` 的布局里量到 `120x0`、整块不显示：Skia 的 `Image` 自然尺寸是 0。本地 compat 按位图 `PixelWidth/PixelHeight` 落显式 `Height`（含缓存文件同步解码、`ImageOpened` 早于挂监听两条路径）并在 `OnApplyTemplate` 重试 `UpdateImage()`，修后同批 tile 为 `120x67`，缩略图正常（`porting-ledger.md` §2.8）。**副作用待修**：上游要的是 120×120 放大居中裁切（`Stretch=UniformToFill` + `ClipToBounds`），现按比例缩成 120×67 → P1 |
+| F55 | `AcrylicBrush` 的模糊在 Skia 下**可用**：`AlwaysUseFallback=False`、走 `AcrylicMaterialBrush` → `SkiaDrawingSession.DrawEffectBackdrop`；棋盘 A/B（`STARWARD_PROBE_PAGE=acrylic`）左侧棋盘化成平滑渐变、右侧保持锐利。上游观感偏实心是 `TintOpacity=0.6` 叠深色缩略图所致，不是移植缺口 |
 | F48 | 第三方「Uno 资产」是编自 Uno 6 的预编译 XAML，Uno 7 的类型改名/降可见性都会在**运行期**才炸（`FrameworkElement.BackgroundProperty` 不存在、`FrameworkTemplateBuilder` 移命名空间、模板工厂构造函数由公开变 internal）。定位靠 `ilpatch --find-type`，修法靠 `--retarget-call` / `--retarget-type` + fork 放开可见性（P22–P24） |
 | F27/F28 | Tmds `MessageWriter` 是带偏移的 ref struct，传参即丢正文；`av` 节点必须先写 variant 签名 |
 | F51 | GUI 注入可用：`kwin-mcp`（KWin EIS，逻辑坐标）、`dotool`（uinput，账号需在 `input` 组、`/dev/uinput` 可写）、`xdotool`（XTest，需 `DISPLAY` 与 `XAUTHORITY`）三条都能把指针事件送进 XAML 树（实测 `pointer pressed 541.6,389.6` 与 `541.6,329.6`）；应用是 Xwayland 客户端，不是 Wayland 原生窗口。历史上两版相反结论都是取证错误：shell 缺 `WAYLAND_DISPLAY`/`XAUTHORITY`，以及默认构建覆盖了 spike 二进制 |
 | F52 | 上游 Serilog 的 file sink 指向 `<CacheFolder>/log/Starward_<yyMMdd>.log`（`src/Starward/AppConfig.ServiceProvider.cs:57-64`），我们没替换它；真机上该目录被创建但**文件为空**——sink 静默失败（Serilog 默认吞掉 sink 异常，需开 `Serilog.Debugging.SelfLog` 才能看到）。不要据此说「上游没有日志」 |
+| F56 | **主题/颜色走的是 Light**：上游 `src/Starward/App.xaml.cs:35` 在自己的 `App()` 里设 `RequestedTheme = ApplicationTheme.Dark`，而 head 的 `App` 没设；`MergeUpstreamResources()` 只并**扁平键**，上游 `App.xaml:72-97` 的 `ThemeDictionaries`（强调色 `#CBAD8E`）与 `:11-14` 的 `MergedDictionaries`（`CompactCheckBoxStyle`）全没并进来。真机取样：提示卡背景 `srgb(223,223,223)`、选中框描边 `#9D5D00`（系统默认橙） |
+| F57 | `Starward.Codec 0.5.2` 是**纯托管壳**（`lib/net10.0-windows7.0/Starward.Codec.dll` 只引 `System.*`，无 WinRT/COM），`DllImport` 目标是 `jxl`/`avif`/`uhdr`/`lcms2`/`jxl_threads`/`jxl_cms`/`VP9DecoderMFT.dll`。本机 `libjxl 0.13.0`、`libavif 1.4.2`、`lcms2 2.20` 已装，`libultrahdr 2.0.2` 在 `extra` → **原版 dll + 系统库 + resolver 即可**，不需要反编译副本（`src/Starward.Linux.Codec/` 应删） |
+| F58 | `Starward.HPatch 0.1.1` 是纯托管 hdiff 补丁引擎（`Hdiff13Patcher`/`ByteRle`/`PrefixStream`/`PatchEngine`，无 DllImport），被 `Starward.GameInstall/Step/ChunkUpdateStep.cs:193,199`、`PackageUpdateStep.cs:218` 等使用 → **必须保留**（此前“零引用”的判断是 grep 错） |
+| F59 | 上游两个文件直接 `using Starward.Linux.Drawing`（`Features/Codec/HDR10GammaEffect.cs`、`Features/Screenshot/ImageViewWindow2.xaml.cs`），而该目录在 head 里 → 删 head 前必须把 `Matrix5x4Factory`/`EffectColorMatrix` 迁到 `src/Starward.Linux/Drawing/` |
+| F60 | Uno 7.0.65 自带 Win2D 子集（`src/Uno.UI.Composition/Win2D/Microsoft/Graphics/Canvas/**`，`ColorMatrixEffect` 等在 Skia 上有真实实现）。上游 41 处 `Microsoft.Graphics.Canvas` 引用应**先补缺口**，不是整体换 SkiaSharp |

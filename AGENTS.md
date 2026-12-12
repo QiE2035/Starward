@@ -2,15 +2,17 @@
 
 本文件是本仓库的技术决策集合，随决策变化即时更新。与全局 `~/.dsh/AGENTS.md`（行为纪律）分工：那边管"我怎么干活"，这边管"这个项目怎么做"。
 
-## 移植路线（硬性，2026-12-07 对齐）
+## 移植路线（硬性，2026-12-07 对齐；2026-12-09 修订）
 
-- **唯一路线是「路线 A」**：把上游 `src/Starward/**`（23 个功能目录、4 个基类、88 个 XAML）**原样纳入 Uno head 的编译**，只改平台缝隙。
+- **唯一路线是「路线 A」**：上游 `src/Starward/**`（23 个功能目录、4 个基类、88 个 XAML）**原样编译**，只改平台缝隙。
+- **2026-12-09 用户裁定：取消 head，把上游工程本身改造成 Linux 版本**。`src/Starward/Starward.csproj` 改成 `Uno.Sdk` + 单目标 `net11.0-desktop`，`src/Starward.LinuxApp`（含手写页、探针、`facade/`、`UpstreamSpike.props`）整体删除；`src/Starward.Setup`、`src/Starward.Setup.Core`、`src/Starward.Launcher`、`src/Starward.XamlProbe`、`publish.cs` 一并删除。
 - **禁止「路线 B」**：在上游之外手写页面/视图模型来“实现同一个功能”。2026-12-07 已发生过一次（上游应用层 0 文件纳入编译、6 个页面全部手写），这是偏离，不是新方案。
 - 判据：**功能是否由上游代码执行**。界面与流程由我们的代码执行、上游文件没参与编译，就不算移植。
 - 允许的改动只有：上游文件内条件编译/分部实现、`src/Starward.Linux` 的平台实现、SkiaSharp 绘制替换、资源与字体。
 - 任何“先用自己的代码顶上”必须逐条登记进 `docs/linux-port/porting-ledger.md` 的例外表（原因 + 证据 + 回退条件），未登记视为缺陷。
 - 验收以**上游文件**为单位（`已纳入编译` → `能运行` → `已验收`）；`acceptance-table.md` 只回答功能可用性，完成度只在 `porting-ledger.md`。
-- 现有 `src/Starward.LinuxApp/Pages/*` 是临时验证壳：不新增功能、不扩展，随上游页面替换而删除。
+- `src/Starward.LinuxApp/Pages/*` 是临时验证壳：不新增功能、不扩展，随 head 一起删除；开发期取证的探针迁进 `tests/Starward.Tests`（`Category=LinuxSmoke`），不新增工程。
+- 平台分支**单向化**：不考虑 Windows，上游 `#if STARWARD_LINUX` 里的 `#else` 直接删。
 
 ## 目标与验收
 
@@ -20,6 +22,12 @@
 - 平台确实不提供的能力必须写明，并在验收表里标注：**游戏内 Overlay（网页覆盖层）在 Linux 无等价实现**，gamescope/MangoHud 只是帧率叠加，不等于它；**HDR 直通**由合成器决定。这两项列为"功能缺失 + 替代手段"，不冒充等价。
 - 验收底线是**四款组合必须可用**：官服原神、B 服原神、官服绝区零、官服星布谷地（`hyg_cn`，`GameId.cs:110`，`ERYDdvf0w8`）。四者同级，不存在“只识别不验收”。
 - 上游生态优先于本地私货：`Starward.Core` / `GameInstall` / `Language` 原样引用，不为移植改它们的语义。
+
+## 交付与更新（2026-12-09 用户裁定，口径见 `requirements.md` `R4.9`–`R4.11` 与 §19）
+
+- **只交付 Arch 的 AUR 包**，依赖走系统包；不做 AppImage / Flatpak / Snap。
+- **不做应用内自更新**：只查 AUR 版本并提示 `pacman -Syu`。
+- **不考虑 Windows**：无 Windows TFM、无 Windows 产物、无 Windows 分支。
 
 ## 运行时口径
 
@@ -54,7 +62,8 @@
 
 ### fork 即用，PR 顺带
 
-- 本地 fork 一律放在 `/home/qie2035/projects/github/<repo>`（不放 `/tmp`，重启会丢），改动提交在专用分支上；构建与投放用 `tools/build-uno-fork.sh`，补丁原文同时导出到 `docs/linux-port/uno-patches/`。
+- 本地 fork 一律放在 `/home/qie2035/projects/github/<repo>`（不放 `/tmp`，重启会丢），改动提交在专用分支上；构建与投放用 `tools/build-uno-fork.sh`。
+- **补丁的权威形态是 fork 分支上的 commit**；`docs/linux-port/uno-patches/` 里的 `.patch` 只是历史备份，不再新增（M6 删除该目录）。
 
 - 上游缺什么，直接 fork 改，本地配置立刻用起来；不提"等上游合并后再做"的路径。
 - 提交 PR 是顺带的礼貌，不是前置条件。
@@ -74,8 +83,9 @@
 
 | Windows 依赖 | Linux 方案 |
 |---|---|
-| `Microsoft.Graphics.Win2D` / `Starward.Win2D` / `ComputeSharp.D2D1` | SkiaSharp（Uno 已带）自绘 + 少量 `RuntimeEffect`/`ColorFilter` |
-| `Starward.Codec`（`net10.0-windows7.0`） | 重写，走 SkiaSharp |
+| `Microsoft.Graphics.Win2D` / `Starward.Win2D` / `ComputeSharp.D2D1` | **先用 Uno 自带的 Win2D 子集**（`Uno.UI.Composition/Win2D/**`，部分 effect 有真实 Skia 实现），只补缺的成员；确实缺的再 SkiaSharp + `RuntimeEffect`/`ColorFilter` |
+| `Starward.Codec`（`net10.0-windows7.0`，**纯托管壳**） | **引用原版 dll** + 系统 `libjxl`/`libavif`/`liblcms2`/`libultrahdr` + `DllImportResolver`；Media Foundation 的 VP9 换 ffmpeg。不重写、不搬反编译源码 |
+| `Starward.HPatch`（纯托管 hdiff 引擎） | **保留原版**：`Starward.GameInstall` 的分块/整包更新要用 |
 | `Starward.GameInput`（封 Windows GameInput） | `Silk.NET.SDL` |
 | `Vanara.PInvoke.*` | libc / XDG / portal |
 | `H.NotifyIcon.WinUI` | 自建 StatusNotifierItem（已实现，Tmds.DBus） |
@@ -106,7 +116,7 @@
 - **过时内容进 `archive/`**，归档不维护、不作依据；现行文档不得引用归档内容。
 - **追加必须保持结构**：不许在文末乱序追加段落破坏既有章节；新内容进对应章节或新建专章。
 - **改动后自检**：孤立引用、死链接、过期路径、重复实现、没人调用的函数/字段、遗留的临时文件。
-- **命名与位置可预测**：同类文件放同类目录（截图进 `screenshots/`、补丁原文进 `uno-patches/`、夹具进 `fixtures/`）。
+- **命名与位置可预测**：同类文件放同类目录（截图进 `screenshots/`、夹具进 `fixtures/`）；补丁不放文件——它的权威位置是 fork 分支的 commit，只在本仓库留台账行（`patches.md`）。
 - 临时产物只放 `/tmp`，用完即清；留在工作区外的产物要么迁回，要么删掉并说明。
 
 ## 文档

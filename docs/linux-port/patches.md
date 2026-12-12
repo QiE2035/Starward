@@ -17,6 +17,18 @@
 | 已接入 | 项目引用本地构建的包，行为已用应用验证 |
 | 已上游 | 上游已合并，本地补丁可以删 |
 
+## 补丁的权威形态（2026-12-09）
+
+补丁分三类，各自的"权威形态"不同；本仓库只保留**记录**，不保留实现工具：
+
+| 类别 | 例子 | 权威形态（最终） | 现在 |
+|---|---|---|---|
+| 源码补丁 | P1、P3–P12、P18、P19–P21、P23–P30 | fork 分支上的 commit（`~/projects/github/uno`、tk 的 fork 等） | 已符合；`docs/linux-port/uno-patches/` 里的 `.patch` 是历史备份，P6 删除 |
+| 构建期 IL 补丁 | P13（`Matrix5x4` 可见性）、P15（Behaviors 基类）、P22（CommunityToolkit Segmented 的调用点） | 迁进 fork 仓库的构建脚本（`ilpatch` 随 P6 移出本仓库，只留用法与参数记录） | 仍在 `tools/ilpatch` + `tools/patch-*.sh` |
+| 临时 shim | P14（`Uno` 门面程序集）、P28（`Uno.UI.Toolkit` 假程序集） | 由依赖侧修掉：P28 改 CommunityToolkit 的 Uno 资产；P14 随 single-project 化后重新评估（Uno 7 的引用面已变） | 仍在 `tools/mkfacade`、`tools/uno-ui-toolkit-shim` |
+
+跟随上游升级时按类别处理：源码补丁 rebase；IL 补丁重跑并核对目标偏移/类型名；shim 优先争取删掉。
+
 ## 台账
 
 | 编号 | 依赖与版本 | 缺口（证据） | 补丁位置 | 状态 |
@@ -129,7 +141,7 @@ Uno 的补丁不是靠文档描述、而是靠一份可构建的源码树支撑�
 | 补丁原文 | `uno-patches/webview-resource-requested.patch`（P1/P3/P4 相关，`git diff` 全量）、`uno-patches/appinstance-redirection.patch`（P5），以及 `uno-patches/files/`（新增/替换文件副本） |
 | 真机日志 | `docs/linux-port/logs/webres-2026-12-07.log`（拦截链路）、`logs/install-2026-12-07.log`（安装阶段） |
 
-早期在 `/tmp/uno-fork` 里直接改源码是错的：`/tmp` 在重启后不保证存在，补丁会连同构建产物一起消失。现在源码树在项目目录下、改动已提交在 `starward-linux` 分支上；`docs/linux-port/uno-patches/` 里的 diff 仍保留，用于在没有 fork 的机器上复现。跟随上游的做法见上文「跟随上游的方式」。
+早期在 `/tmp/uno-fork` 里直接改源码是错的：`/tmp` 在重启后不保证存在，补丁会连同构建产物一起消失。现在源码树在项目目录下、改动已提交在 `starward-linux` 分支上；`docs/linux-port/uno-patches/` 里的 diff 只是**历史备份**（2026-12-09 起不再新增，M6 删除），复现以 fork 分支为准。跟随上游的做法见上文「跟随上游的方式」。
 
 - **P4 收尾（2026-12-07）**：此前把「`WEBKIT_DISABLE_DMABUF_RENDERER` 进程内设置无效」当成事实（该结论已被证伪，作废），据此加了「判定 NVIDIA → 带变量重启自己一次」。重测发现该结论只对 **`Environment.SetEnvironmentVariable`** 成立：托管层写的是运行时自己的环境副本，WebKit 读的是 C 环境。改为 `DllImport("libc") setenv` 后，进程内一次写入即可生效。
   - 真机（`env -u WEBKIT_DISABLE_DMABUF_RENDERER -u STARWARD_REEXEC`，即完全干净的环境）：`gbm=0` 条 GBM 报错，`STARWARD_PROBE=webview` 页面正常渲染，截图 `docs/linux-port/dmabuf-inprocess.png`。自重启（`STARWARD_REEXEC` 标记、`TryRestart`、重启后 argv 修补）全部删除。

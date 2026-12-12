@@ -6,9 +6,9 @@
 
 验收对象：`src/Starward/Features/` 下 **23 个功能目录 + 4 个基类文件**（口径见 `requirements.md` R5）。
 
-> 2026-12-07 起的实际情况：本表里多数 ✅/🟡 由**我们手写的临时页面**支撑。这些行只证明“能力存在”，不等于“移植完成”；替换进度看台账。
-> 2026-12-08 起 `GameSetting`（第 11 行）、`GameSelector`（第 9 行）与 `ViewHost` 的窗口部分（第 22 行）已改由**上游代码**执行；
-> 其余行仍由临时壳支撑，逐个替换中。
+> 2026-12-09 口径：上游 274 `.cs` + 88 `.xaml` **全部纳入编译**，spike 构建的默认入口是上游 `MainWindow`，本表各行提到的页面都已是上游代码。
+> 因此本表的判定标准回到“**真机上上游代码的行为**是否可用”；仍以手写临时页取证的行会在“已落地/证据”列写明，随 `M6` 删 head 而失效。
+> 移植完成度只看 `porting-ledger.md`。
 
 ## 状态口径
 
@@ -47,13 +47,13 @@
 | 11 | GameSetting | 🟡 | **由上游 `GameSettingPage` 执行**（`STARWARD_PROBE=upstream-page` 真机渲染，截图 `screenshots/upstream-game-setting.png`）：分辨率/全屏读 `user.reg` 三个 DWORD 并回填界面，改值后按上游自己的 `ApplySettingCommand` 写回（实测 1600×900 窗口化，文件与回读一致）；HDR 区域如实显示「当前显示器不支持 HDR」（Skia 后端报 SDR，见 `porting-ledger.md` §2.7）。单测：`GraphicsSettingTests`(9)、`VoiceLanguageSettingTests`(8)。未完成：HDR 亮度曲线依赖 jxrlib（未装）、星铁 `FPS`/绝区零前缀未真机、语音语言下拉未做交互验证；此前用临时页面取得的 `launcher-graphics.png`/`voice-language.png` 证据作废（页面已由上游替换） |
 | 12 | GamepadControl | 🟡 | `Gamepad/SdlGamepads.cs`（`Silk.NET.SDL`：设备发现、`IsController` 判定、共享 init）+ `GamepadGuideService.cs`（Guide/Back/Misc1 → 组合键，8 ms 轮询可取消）、`VirtualKeyboard.cs`（`/dev/uinput` 建虚拟键盘：UI_SET_EVBIT/KEYBIT、UI_DEV_SETUP 92 字节结构、write 单事件）、`GamepadHost.cs` + `GamepadSettings`（KVT 三行：Enabled/GuideKeys/ShareKeys，默认 meta / print）；设置页「手柄」区（截图 `screenshots/gamepad-settings.png`）；单测 5 例 + `STARWARD_UINPUT=1` 门控的真机注册验证（EVIOCGBIT 查回 KEY_A）+ `STARWARD_GAMEPAD=1` 门控的 SDL 发现验证，全过 | 真机只用**虚拟手柄**验过（`tools/virtual-gamepad.py`）：SDL 认出 `Starward Virtual Pad`，应用日志 `gamepad reader started on SDL device 0`；组合键→虚拟键盘的回放仍只在单测层面，真桌面/游戏接受程度未验；物理手柄的 Guide 键在内核层常被其它进程独占，未验；热插拔未做 |
 | 13 | Overlay | 🚫 | — | 游戏内网页覆盖层无等价实现；gamescope/MangoHud 只是帧率叠加（D11） |
-| 14 | Passport | ⛔ | 回调解析 `Passport/HypLoginCallback.cs`（`starward-hyp-login:` 与 https 回调两种形态、%xx 解码），单测 `HypLoginCallbackTests`(6)；`HypLoginPage` 能渲染短信/密码/协议表单（截图 `screenshots/hyp-login.png`）；`WebResourceRequested` 对本地 bundle 的供给机制见 `patches.md` P1/P3（Uno fork 真机可用） | **平台能力缺口，2026-12-07 搁置**：Windows 的 `HypLoginWindow` 导航到真实源、由 WebView2 在同一 URL 内替换响应，页面因此与 API 同源；WebKitGTK 无等价能力（`send-request` 已移除、自定义 scheme 只对自定义 scheme 生效），我们只能改写到回环 → 页面 origin 变化 → Cookie/Referer/安全上下文全部错位，短信登录时报「网络请求异常」。补 CORS 头只能救整站反代，救不回依赖同源状态的 SPA。上游 issue 正文：`webkitgtk-issue.md`（待提交）。**替代路径已定**：不走 WebView，用 C# 原生调 `hyp/hyp-connect`（二维码创建/轮询 + 短信/密码 + 风控头），`Starward.Core/Passport/PassportClient.cs` 目前只有 token 交换（`VerifySession`/`CreateAuthTicket`/`ExchangeToken`/`GetBySToken`），登录端点需自行实现；未开工 |
+| 14 | Passport | ⛔ | 回调解析 `Passport/HypLoginCallback.cs`（`starward-hyp-login:` 与 https 回调两种形态、%xx 解码），单测 `HypLoginCallbackTests`(6)；`HypLoginPage` 能渲染短信/密码/协议表单（截图 `screenshots/hyp-login.png`）；`WebResourceRequested` 对本地 bundle 的供给机制见 `patches.md` P1/P3（Uno fork 真机可用） | **平台能力缺口，2026-12-07 搁置**：Windows 的 `HypLoginWindow` 导航到真实源、由 WebView2 在同一 URL 内替换响应，页面因此与 API 同源；WebKitGTK 无等价能力（`send-request` 已移除、自定义 scheme 只对自定义 scheme 生效），我们只能改写到回环 → 页面 origin 变化 → Cookie/Referer/安全上下文全部错位，短信登录时报「网络请求异常」。补 CORS 头只能救整站反代，救不回依赖同源状态的 SPA。上游 issue 正文：`webkitgtk-issue.md`（待提交）。**按 `requirements.md` `R8.1`/`R8.3`/`R8.5` 冻结，不写替代实现**；若解冻，唯一路线是 C# 原生调 `hyp/hyp-connect`（`Starward.Core/Passport/PassportClient.cs` 现只有 token 交换，登录端点需自行实现），且须先取得重新批准 |
 | 15 | PlayTime | ✅ | `PlayTime/PlayTimeService.cs`；启动器接入会话记录；5 例单测 | 口径差异：Linux 以进程生命周期为会话（上游看光标/焦点） |
 | 16 | RPC | ✅ | `Interop/SingleInstanceService.cs`（Unix socket 单实例 + 命令行转发） | 上游的 RPC 服务端能力未逐条对照 |
 | 17 | Screenshot | ✅ | `Capture/ScreenshotPortal.cs`、`Screenshot/ScreenshotService.cs`；真机非交互截图 246–294 ms、归档 + 缩略图（F27） | 批转/上传等外围操作未逐一验收 |
 | 18 | SelfQuery | ✅ | `SelfQuery/SelfQueryService.cs`（复用上游 HTTP 客户端）、`Pages/SelfQueryPage`；6 例单测、截图 `screenshots/selfquery-page.png` | 整月重取依赖真实账号才可端到端验证 |
 | 19 | Setting | 🟡 | `Pages/SettingsPage`（版本与更新/系统集成/数据与日志/启动与记录/首页背景/手柄六个分区）；`Interop/AutostartRegistration.cs` 登录自启（5 例测试，真机隔离 XDG 验证写入 `autostart/com.starward.linux.desktop`） | 设置项未逐条对照上游清单；JSON 配置导入导出未迁 |
-| 20 | Update | ✅ | `Update/AurPackageClient.cs`、`UpdateChecker.cs`（AUR RPC 版本对比 + 提示）、8 例单测 | 自更新本身交给 pacman（用户裁决） |
+| 20 | Update | ✅ | `Update/AurPackageClient.cs`、`UpdateChecker.cs`（AUR RPC 版本对比 + 提示）、8 例单测 | 自更新交给 pacman（`requirements.md` `R4.10`）：上游 `Features/Update` 的 Windows 自更新路径缝掉，只留「查询 AUR 版本 + 提示升级命令」 |
 | 21 | UrlProtocol | ✅ | UrlScheme 注册写 `.desktop` + `mimeapps.list`（不调 `xdg-mime`） | — |
 | 22 | ViewHost | 🟡 | **窗口部分由上游 `MainWindow`/`MainView` 执行**（真机渲染，截图 `screenshots/upstream-shell.png`；`WindowBase`/`MainWindow` 的 Linux 缝见 `porting-ledger.md` §2.8）；托盘仍由移植侧实现：`Tray/StatusNotifierItemHost.cs`（SNI）、`Tray/DbusMenuHost.cs`（`com.canonical.dbusmenu`：GetLayout/GetProperty/GetGroupProperties/Event/EventGroup/AboutToShow(+Group)/Properties/Introspect）、`SecondaryWindow`（独立窗口内同页同参数，双窗口实测通过，截图 `screenshots/second-window.png`）；真机 `registered=True`，菜单点击「设置」跳到设置页（`screenshots/tray-menu-action.png`）、「退出」结束进程；单测 `DbusMenuHostTests`(5) | — | 窗口内 WebView 已实测：`SecondaryWindow.Open(typeof(HypLoginPage))` 的第二窗口里 SDK 页面正常渲染（截图 `screenshots/second-window-webview.png`，左侧还能看到 MangoHud 叠加，证明 HUD 透传同时生效） |
 | 23 | Widget | ✅ | `Widget/WidgetCardRenderer.cs`（600×608 2x，按游戏布局差异）、预览 `screenshots/widget-skia.png` / `screenshots/widget-skia-zzz.png` | zzz 的 survey/active 特色块、`zzz-letter` 水印、真实图标资源 |
@@ -64,7 +64,7 @@
 |---|---|---|
 | ✅ | 17 | B1–B4、1、2、4、6、9、15、16、17、18、20、21、22、23 |
 | 🟡 | 8 | 3、5、7、8、10、11、12、19 |
-| ⛔ | 1 | 14（平台能力缺口，替代路径已定） |
+| ⛔ | 1 | 14（平台能力缺口，登录冻结） |
 | 🚫 | 1 | 13 |
 
 > 合计 27 行（4 基类 + 23 功能）。计数以行内标记为准，上表随每行状态变动同步更新；若数字与行不一致，以行为准并修数字。

@@ -8,7 +8,7 @@
 
 ## 一句话
 
-把上游 Starward（WinUI3，MIT）**移植**到 Linux（Uno 7 + Skia）：上游应用层原样纳入编译，我们只补平台缝隙。
+把上游 Starward（WinUI3，MIT）**移植**到 Linux（Uno 7 + Skia）：**上游工程本身就是应用工程**（`src/Starward` 改造成 Uno 目标），我们只补平台缝隙，不另设 head 工程。
 
 ## 读的顺序
 
@@ -51,23 +51,25 @@ docs/linux-port/
   screenshots/           证据截图（文件名即证据，正文按名引用）
   logs/                  实测日志摘录（install / webres）
   fixtures/              测试夹具样本（UIGF 等）
-  uno-patches/           Uno fork 的补丁原文与新增文件副本
+  uno-patches/           历史补丁原文备份（权威形态已改为 fork 分支，M6 删除）
   issues/                待提交上游的 issue 草稿（提交后把链接记进 patches.md）
   archive/               历史归档：不维护、不作为依据
 ```
+
+仓库根目录另有：`packaging/aur/`（AUR 打包，替代 Windows 的 `publish.cs`，见 `requirements.md` §19）、`tools/`（fork 构建与投放脚本）。
 
 ## 术语
 
 | 术语 | 含义 |
 |---|---|
-| 路线 A / 路线 B | A = 上游 `src/Starward/**` 原样纳入编译；B = 在上游之外手写页面/VM。**只走 A** |
+| 路线 A / 路线 B | A = 上游 `src/Starward/**` 原样编译（2026-12-09 起：以上游工程本身为应用工程）；B = 在上游之外手写页面/VM。**只走 A** |
 | 平台缝隙 | 上游代码里无法在 Linux 成立的那一层：托盘、portal、注册表、进程、SDL、uinput、Skia 绘制 |
 | 上游（upstream） | 本仓库 `src/Starward/**` 与 `src/Starward.Core/**` 等原始 Windows 实现 |
-| 纳入编译 | 上游文件出现在 Uno head 的编译输入里（台账第一档） |
+| 纳入编译 | 上游文件出现在应用工程的编译输入里（台账第一档；2026-12-09 起应用工程就是上游工程） |
 | prefix | Wine 前缀，隔离单元 = 一个游戏，位于 `~/.local/share/Starward/prefixes/<gameId>` |
 | runner | 拉起游戏的东西：dwproton（第一优先）、系统 wine、umu-run、自定义 |
 | dwproton | 本机 `compatibilitytools.d/dwproton`，Proton 变体；负责前缀、DXVK、盘符、`steam.exe` 启动者 |
-| P 编号 | `patches.md` 里的补丁编号（P1…P10） |
+| P 编号 | `patches.md` 里的补丁编号（P1…P30） |
 | F 编号 | 本机实测事实编号，分布在 `status.md`（现行）与 `archive/`（历史） |
 | 证据等级 | **本机实测** > **上游源码已读** > **外部转述待验**；文档必须标明 |
 

@@ -4,7 +4,7 @@
 > **不负责**：进度（`status.md`）、覆盖率（`porting-ledger.md`）、功能可用性（`acceptance-table.md`）、实现细节（`runtime.md` / `ui-spec.md`）。
 > 更新时机：口径变化。**每次变化必须由用户确认**，确认后在此处标记日期，旧口径进 `archive/`。
 
-**当前状态：草案 v0（2026-12-07），全部条目待用户逐条确认。未确认的条目不构成约束。**
+**当前状态：v1（2026-12-09 整理）。** 除标注 `❓` 的条目外均已由用户确认，构成约束；本轮集中落实的三条口径见 §4 的 `R4.9`–`R4.11` 与 §19。
 
 标记：`✅` = 已在上游 `AGENTS.md` 或既往对话中定过；`❓` = 我提出、等你裁定；`⛔` = 明确不做。
 
@@ -38,12 +38,13 @@
 
 | # | 条目 | 状态 |
 |---|---|---|
-| R3.1 | **唯一路线 A**：上游 `src/Starward/**`（23 目录、4 基类、88 XAML、资源）原样纳入 Uno head 编译 | ✅ |
+| R3.1 | **唯一路线 A**：以**上游工程自身**为应用工程（`src/Starward/Starward.csproj` 改造成 Uno/Skia 目标），23 目录、4 基类、88 XAML、资源原样编译；**不另设 head 工程**（2026-12-09 用户裁定：把工程直接改造成 Linux 版本，不叠一层） | ✅（2026-12-09 用户裁定，取代 2026-12-07「纳入 head 编译」的写法） |
 | R3.2 | **禁止路线 B**：在上游之外手写页面/视图模型实现同一功能 | ✅ |
-| R3.3 | 允许的改动只有四类：上游文件内条件编译/分部实现、`src/Starward.Linux` 平台实现、SkiaSharp 绘制替换、资源与字体 | ✅ |
+| R3.3 | 允许的改动只有四类：上游文件内的平台缝（分部实现/条件编译）、`src/Starward.Linux` 平台实现、SkiaSharp 绘制替换、资源与字体 | ✅ |
 | R3.4 | 任何“先用自己的代码顶上”必须逐条登记进 `porting-ledger.md` 例外表（原因/证据/回退条件） | ✅ |
-| R3.5 | 现有 `src/Starward.LinuxApp/Pages/*` 是临时验证壳：不新增功能、不扩展，随上游页面替换而删除 | ✅ |
-| R3.6 | 先证明上游 XAML 能进 Uno head 编译并运行（**单功能打样**）再规模化；打样目标 `GameSetting`（无 WebView、无 Win2D，覆盖注册表/prefix/绑定三条主链路） | ✅（2026-12-07 用户确认） |
+| R3.5 | `src/Starward.LinuxApp/Pages/*` 是临时验证壳：不新增功能、不扩展；随 `R3.1` 落地**整体删除该工程**（含手写页、探针、`facade/`、`UpstreamSpike.props`） | ✅（2026-12-09 用户裁定） |
+| R3.6 | 先证明上游 XAML 能在 Uno/Skia 上编译并运行（**单功能打样**）再规模化；打样目标 `GameSetting`（无 WebView、无 Win2D，覆盖注册表/prefix/绑定三条主链路） | ✅（2026-12-07 用户确认；当时的编译入口是 head，2026-12-09 起改为上游工程本身，见 `R3.1`） |
+| R3.7 | 平台分支**单向化**：既然不考虑 Windows（`R4.11`），上游 36 处 `#if STARWARD_LINUX` 里的 `#else`（Windows 实现）直接删除，不维护两套 | ✅（2026-12-09 用户裁定） |
 
 ## 4. 范围
 
@@ -57,6 +58,9 @@
 | R4.6 | 但**应用内必须有环境管理**：runner 与 DXVK/VKD3D 组件的探测、下载、安装、版本选择、删除（参考 AAGL 的组件管理）；组件落在 `<data>/runtimes/`、`<data>/components/` | ✅（2026-12-07 用户裁定） |
 | R4.7 | 不做容器封装：不实现 `SteamLinuxRuntime` / pressure-vessel 管理；`umu-run` 用它自带的容器属“调用现成工具” | ✅ |
 | R4.8 | 优先级：环境管理记为 TODO，排在「dwproton 直连路径跑通 + 上游应用层接入」之后；**dwproton 第一优先的口径不变** | ✅（2026-12-07 用户裁定） |
+| R4.9 | **交付形态只有一种：Arch Linux 的 AUR 包**（`makepkg`/`pacman` 安装与升级）。不做 AppImage / Flatpak / Snap / 自解压安装包 | ✅（2026-12-09 再次确认；与 `acceptance-table.md` 第 20 行一致） |
+| R4.10 | **不做应用内自更新**：检查更新只做「查询 AUR 版本并与当前版本比较 + 提示用户用 pacman 升级」，不下载、不替换自身、不打二进制补丁。上游 `Features/Update` 的 Windows 自更新路径缝掉 | ✅（2026-12-09 再次确认） |
+| R4.11 | **不考虑 Windows**：不保留 Windows 目标框架、不构建 Windows 产物、不维护 Windows 代码分支（见 `R3.7`）。上游 Windows 专属工程（`src/Starward.Setup`、`src/Starward.Setup.Core`、`src/Starward.Launcher`）与 `publish.cs` 一并删除 | ✅（2026-12-09 用户裁定） |
 
 ## 5. 功能面验收单元
 
@@ -137,8 +141,8 @@
 
 | # | 上游依赖 | Linux 方案 | 状态 |
 |---|---|---|---|
-| R11.1 | `Microsoft.Graphics.Win2D` / `Starward.Win2D` / `ComputeSharp.D2D1` | SkiaSharp 自绘（+ `RuntimeEffect`） | ✅ |
-| R11.2 | `Starward.Codec`（windows TFM） | 重写，走 SkiaSharp | ✅ |
+| R11.1 | `Microsoft.Graphics.Win2D` / `Starward.Win2D` / `ComputeSharp.D2D1` | **先用 Uno 自带的 Win2D 子集**（`Uno.UI.Composition/Win2D/*` 里 `ColorMatrixEffect` 等有真实 Skia 实现），只补编译/运行缺的成员；确实缺的才用 SkiaSharp 自绘 | ✅（2026-12-09 更正：原“整体换 SkiaSharp”过度） |
+| R11.2 | `Starward.Codec`（`net10.0-windows7.0`，**纯托管壳**） | **引用原版 dll**（`ExcludeAssets="all"` + 直指 `lib/net10.0-windows7.0/`）+ 系统原生库（`libjxl`/`libavif`/`liblcms2`/`libultrahdr`）+ `DllImportResolver`；Media Foundation 的 VP9 路径换 ffmpeg。**不重写、不反编译**，删 `src/Starward.Linux.Codec` | ✅（2026-12-09 更正，证据 `status.md` F57） |
 | R11.3 | `Starward.GameInput` | `Silk.NET.SDL` | ✅ |
 | R11.4 | `Vanara.PInvoke.*` | libc / XDG / portal | ✅ |
 | R11.5 | `H.NotifyIcon.WinUI` | 自建 StatusNotifierItem（Tmds.DBus.Protocol） | ✅ |
@@ -146,17 +150,22 @@
 | R11.7 | `Starward.SharpSevenZip` | 保留，缺原生库时回退 `SharpCompress` | ✅（按建议落地） |
 | R11.8 | `Starward.Assets`（纯 content） | 直接复用 | ✅ |
 | R11.9 | 能用成熟依赖就不手搓；手搓必须写明理由与回退 | ✅ |
-| R11.10 | 上游缺能力 → fork 即用，PR 顺带；每处补丁记 `patches.md` | ✅ |
+| R11.10 | 上游依赖缺能力 → fork 即用，PR 顺带；每处补丁记 `patches.md`。**补丁的权威形态是 fork 分支 + commit**，`docs/linux-port/uno-patches/` 的补丁原文只是过渡备份，待清理 | ✅（2026-12-09 更新） |
+| R11.11 | `Starward.HPatch` **保留原版**（纯托管 hdiff 补丁引擎）：`Starward.GameInstall` 的分块/整包更新要用（`ChunkUpdateStep`、`PackageUpdateStep`），与自更新无关 | ✅（2026-12-09 更正“零引用”的误判） |
+| R11.12 | 无源码的依赖只允许两种处置：**引用原版**（能跑就不碰），或**一个职责单一的薄适配库**（仓库内，头部写清对应关系）；禁止把反编译源码成批搬进仓库 | ✅（2026-12-09 用户裁定） |
 
 ## 12. 构建与项目结构
 
 | # | 条目 | 状态 |
 |---|---|---|
 | R12.1 | 解决方案 `Starward.slnx`；Uno 版本由 `global.json` 固定 | ✅ |
-| R12.2 | 项目分层：`src/Starward.Linux`（平台层）、`src/Starward.LinuxApp`（head）、上游项目原样引用 | ✅ |
-| R12.3 | M0 期的 `<Page Remove>` / `<Compile Remove>` 允许存在，但必须逐项登记并带替换计划，禁止永久静默排除 | ✅（按建议落地） |
-| R12.4 | head 的 `UnoFeatures` 最小化（`Skia;Toolkit;WebView;MediaPlayerElement`），需要时再加 | ✅（按建议落地） |
-| R12.5 | 构建产物、临时产物不入库；补丁原文导出到 `docs/linux-port/uno-patches/` | ✅ |
+| R12.2 | **工程结构（目标形态）**：`src/Starward`（唯一应用工程，`Uno.Sdk`，单目标框架 `net11.0-desktop`）+ `src/Starward.Linux`（平台层）+ `src/Starward.Core` / `src/Starward.GameInstall` / `src/Starward.Language` / `src/Starward.Compat`（库，原样引用）。**不设 head 工程** | ✅（2026-12-09 用户裁定，取代 2026-12-07 的“head + 上游原样引用”） |
+| R12.3 | 构建期排除（`<Page Remove>` / `<Compile Remove>`）只允许作为**过程中**手段，必须逐项登记替换计划；交付前清零 | ✅ |
+| R12.4 | `UnoFeatures` 按需最小化（`Skia;Toolkit;WebView;MediaPlayerElement`），扩一项记一条台账 | ✅ |
+| R12.5 | 构建产物、临时产物不入库 | ✅ |
+| R12.6 | **仓库里不留只服务于开发期取证的东西**：探针迁进 `tests/Starward.Tests` 的门控集成测试（`Category=LinuxSmoke`），不为探针新增工程；临时诊断日志随修随删 | ✅（2026-12-09 用户裁定） |
+| R12.7 | 环境变量只允许三类：① 用户可配置（`STARWARD_CONFIG_DIR`、`STARWARD_LOG_LEVEL`）；② 测试门控（`STARWARD_LIVE`/`STARWARD_E2E`/`STARWARD_GAMEPAD`）；③ 诊断开关统一收在一个文件里。其余一律进配置文件 | ✅（2026-12-09 用户裁定） |
+| R12.8 | 打包脚本放 `packaging/aur/`（`PKGBUILD` 等），替代 Windows 的 `publish.cs` | ✅（2026-12-09） |
 
 ## 13. 质量门槛
 
@@ -196,12 +205,13 @@
 
 | # | 阶段 | 内容 | 状态 |
 |---|---|---|---|
-| R16.1 | M0 | 外壳、单实例、托盘、WebView 闸门、运行时探测 | ✅ 已完成 |
-| R16.2 | M1 | dwproton 真实拉起游戏通过反作弊 | ✅ 已完成 |
-| R16.3 | M2 | **上游应用层进 head**：单功能打样（`GameSetting`）→ 规模化接入 | ✅ 待启动 |
-| R16.4 | M3 | Skia 重写（Codec / Widget / Screenshot / Background） | ✅ 排 M2 后 |
-| R16.5 | M4 | **环境管理（runner 与 DXVK 组件的下载/安装/版本/删除）**、兜底 runner、热更新、修复、语音包等收尾 | ✅ 排 M3 后 |
-| R16.6 | M5 | 全量验收、缺口清账、文档定稿 | ✅ |
+| R16.1 | M0 | 外壳、单实例、托盘、WebView 闸门、运行时探测 | ✅ 完成（2026-12-07） |
+| R16.2 | M1 | dwproton 真实拉起游戏通过反作弊 | ✅ 完成（2026-12-08） |
+| R16.3 | M2 | 上游应用层跑起来：单功能打样（`GameSetting`）→ 规模化接入 | ✅ 完成（2026-12-08：274 `.cs` + 88 `.xaml` 全量纳入编译，默认入口为上游壳；2026-12-09 起该编译入口改为上游工程本身，见 `R3.1`） |
+| R16.4 | M3 | Skia 面到位（Win2D 子集 + 绘制替换 + 窗口/显示 API 补齐） | 🟡 进行中：编译面已过，运行期逐目录验收未做；`Matrix5x4Factory` 反向依赖待迁回平台层 |
+| R16.5 | M4 | **环境管理（runner 与 DXVK 组件的下载/安装/版本/删除）**、兜底 runner、修复、语音包等收尾 | ⬜ 未启动（按 `R4.8` 排队） |
+| R16.6 | M5 | 全量验收、缺口清账、文档定稿 | ⬜ 未开始 |
+| R16.7 | M6 | **结构收口**：单工程化（删 head/Setup/Launcher）、依赖归位、环境变量收口、AUR 打包 | 🟡 进行中（2026-12-09 启动，见 `status.md` §4） |
 
 ## 17. 冻结 / 挂起
 
@@ -212,16 +222,36 @@
 | HDR 直通 | 由合成器决定 | 同上 |
 | `rt-fallback`（兜底 runner + 组件管理） | 挂起 | M2 之后 |
 | 多显示器 / 分数缩放 / 全局快捷键 | 未处理 | 按需 |
+| 应用内自更新 | ⛔ 不做（交 pacman） | 不设解冻条件（`R4.10`） |
+| Windows 目标与产物 | ⛔ 不做 | 不设解冻条件（`R4.11`） |
+| WebView 子资源拦截（`status.md` B6） | 冻结 | 用户另行批准（影响过场动画页/更新日志页的握手，不阻塞主流程） |
 
-## 18. 需要你裁定的未决问题
+## 18. 问题裁定记录
 
-| # | 问题 | 我的建议 |
+本节记**裁定结果**：每条只记一次「结论 ← 裁定日期」，之后不再重复提问；没有新条目时视为无待裁定项。
+
+| # | 问题 | 结论（裁定日期） |
 |---|---|---|
-| Q1 | R1.3 目标用户是否只承诺本机环境 | 先本机，通用化作为后续 |
-| Q2 | R3.6 打样功能选 `GameSetting` 还是别的 | `GameSetting`（单页面、无 Win2D） |
-| Q3 | R5.3 缺账号/缺设备的功能能否停在“能运行” | 允许，但必须在台账写明缺什么 |
-| Q4 | R8.5 是否批准 C# 原生登录作为替代路径 | 暂不，先冻结 |
-| Q5 | R11.7 7z 是否保留 SharpSevenZip | 保留 + 回退 |
-| Q6 | R12.3 是否允许构建期排除 | 允许但必须登记替换计划 |
-| Q7 | R12.4 `UnoFeatures` 是否允许按需扩 | 允许，扩了记台账 |
-| Q8 | R10.4/R10.5 界面是否严格照上游 | 严格照，Linux 差异单列 |
+| Q1 | 目标用户是否只承诺本机环境 | 先本机（CachyOS + NVIDIA + dwproton），通用化后续（2026-12-07） |
+| Q2 | 打样功能选哪个 | `GameSetting`（2026-12-07） |
+| Q3 | 缺账号/缺设备能否停在「能运行」 | 允许，台账写明缺什么（2026-12-07） |
+| Q4 | 是否批准 C# 原生登录 | 暂不，登录冻结（2026-12-07） |
+| Q5 | 7z 是否保留 `SharpSevenZip` | 保留 + 缺库回退（2026-12-07） |
+| Q6 | 是否允许构建期排除 | 允许但必须登记替换计划（2026-12-07） |
+| Q7 | `UnoFeatures` 是否按需扩 | 允许，扩了记台账（2026-12-07） |
+| Q8 | 界面是否严格照上游 | 严格照，Linux 差异单列（2026-12-07） |
+| Q9 | 交付与更新形态 | **只做 AUR；不做自更新；不考虑 Windows**（2026-12-09，落为 `R4.9`–`R4.11`/§19） |
+| Q10 | 是否取消 head、直接改造上游工程 | **取消 head**，上游工程即应用工程（2026-12-09，落为 `R3.1`/`R12.2`） |
+| Q11 | 无源码依赖怎么处理 | 引用原版或薄适配库，禁止成批搬反编译源码（2026-12-09，落为 `R11.12`） |
+
+**当前没有待裁定项。** 后续若出现，加在本表末尾并把结论回填到对应条目。
+
+## 19. 交付与更新
+
+| # | 条目 | 状态 |
+|---|---|---|
+| R19.1 | 交付物 = AUR 包（`packaging/aur/PKGBUILD` + `.SRCINFO`），从本仓库打 tag 出源；依赖全部走系统包（含 `libjxl`/`libavif`/`libultrahdr`/`liblcms2`） | ✅（2026-12-09） |
+| R19.2 | 升级 = `pacman -Syu`。应用内只展示「当前版本 / AUR 最新版本 / 升级命令」，不执行升级 | ✅（2026-12-09） |
+| R19.3 | 应用数据固定在 XDG 目录：配置 `$XDG_CONFIG_HOME/Starward`、数据 `$XDG_DATA_HOME/Starward`、缓存 `$XDG_CACHE_HOME/Starward`；不写 `/opt`，不写工作目录 | ✅（2026-12-09） |
+| R19.4 | 卸载 = `pacman -R`；用户数据不自动删除（与发行版惯例一致），应用内提供「清理数据目录」入口 | ✅（2026-12-09） |
+| R19.5 | 版本号跟随上游 tag；本地打包修订用 `pkgrel` 表达，不改上游版本语义 | ✅（2026-12-09） |
