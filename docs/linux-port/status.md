@@ -4,7 +4,21 @@
 > **不负责**：需求口径（见 `requirements.md`）、覆盖率（见 `porting-ledger.md`）、功能可用性（见 `acceptance-table.md`）、历史（见 `archive/`）。
 > 更新时机：每次实质推进、每次阻塞或解阻之后。只写“现在”，历史进 `archive/changelog.md`。
 
-最后更新：2026-12-09。
+最后更新：2026-12-13。
+
+---
+
+## 0. 进行中（开工前先看这一节）
+
+| 项 | 值 |
+|---|---|
+| 任务 | 视频壁纸零拷贝：mpv 渲染到 FBO，把纹理直接交给 Skia，替掉现在的 `libvlc → byte[] → WriteableBitmap → 上传` 全 CPU 路径 |
+| 分支 | `feat/mpv-surface`，WIP 提交 `87936ab`（未上屏验证，只到能编译的阶段） |
+| 主分支 | `feat/linux-uno`，HEAD `6319d96`；悬停背景的 F73 已在 07:49 由 `3aaf8b2` 修完，**不是待办** |
+| 卡点 | fork 侧 P33（`SKCanvasElement.RenderContext`）在工作区改完但**未提交**：`SKCanvasElement.cs`、`SKCanvasVisual.cs`、`SkiaDrawingFactory.cs` 三处修改加新增 `IGraphicsContextProvider.cs`；`MpvVideoSurface` 没在真机上跑过 |
+| 下一步 | 先让 fork 补丁编译通过 → surface 上屏 → 连拍两帧量 `compare -metric AE` → 再谈 CPU 降幅 |
+
+> 规矩：不要用 `git stash` 承载未完成工作。状态放这里，代码放分支，两者都要能被下一个人（或下一个会话）直接看到。
 
 ---
 
