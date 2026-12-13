@@ -4,7 +4,7 @@
 > **不负责**：需求口径（见 `requirements.md`）、覆盖率（见 `porting-ledger.md`）、功能可用性（见 `acceptance-table.md`）、历史（见 `archive/`）。
 > 更新时机：每次实质推进、每次阻塞或解阻之后。只写“现在”，历史进 `archive/changelog.md`。
 
-最后更新：2026-12-13。
+最后更新：2026-12-14。
 
 ---
 
@@ -12,6 +12,16 @@
 
 | 项 | 值 |
 |---|---|
+| 任务 | 视频壁纸零拷贝已上屏，正在收尾：失败回退、性能 A/B、合回主分支 |
+| 分支 | `feat/mpv-surface`（`82d6f2e` 上屏、`3aa2994` 文档）；主分支 `feat/linux-uno` |
+| 状态 | mpv → 外部 GL 纹理 → Skia 已真机可见并持续播放（F93）；切游戏、改窗口大小都不破 |
+| 未收口 | `build-fallback`（mpv 不可用时回退静图，代码路径已在，未做失败注入验证）、`measure-merge`（合回 `feat/linux-uno`） |
+| 已知缺陷 | F94 的卡片行空白只是部分修复（冷启动后仍会空白，点渠道 tab 恢复）；F95 冷启动 / 切游戏后的头几秒只有页面底色 |
+| 下一步 | 合分支 → 补 F94/F95 → 用 mpv 不可用场景验回退 |
+
+> 规矩：不要用 `git stash` 承载未完成工作。状态放这里，代码放分支，两者都要能被下一个人（或下一个会话）直接看到。
+
+---|---|
 | 任务 | 视频壁纸零拷贝：mpv 渲染到 FBO，把纹理直接交给 Skia，替掉现在的 `libvlc → byte[] → WriteableBitmap → 上传` 全 CPU 路径 |
 | 分支 | `feat/mpv-surface`，WIP 提交 `87936ab`（未上屏验证，只到能编译的阶段） |
 | 主分支 | `feat/linux-uno`，HEAD `6319d96`；悬停背景的 F73 已在 07:49 由 `3aaf8b2` 修完，**不是待办** |
@@ -247,4 +257,5 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
 | F91 | **窗口藏得下、回不来**（F90 接通托盘后暴露）：① `WindowBase.Hide()` 调 `AppWindow.Hide()`，而它是 `[Uno.NotImplemented]`（`Microsoft.UI.Windowing.AppWindow.Hide`，编译期 `Uno0001`、运行期空操作），所以「最小化到托盘」只是取消关窗、窗口照旧可见；② 就算补上映射，`X11WindowWrapper.ShowCore` 只在第一次 `Show` 时 `XMapWindow`（`WasShown` 之后不再映射），第二次 `Show()` 也是空操作；③ `WindowBase` ctor 里的 `WindowHandle=(IntPtr)AppWindow.Id.Value` 取到的是 Uno 的**递增窗口号**（实测 `AppWindow.Id.Value` = 2 → `0x2`），不是 X11 窗口 id，任何按它做的 X 调用都会打错对象。修法：新增 `src/Starward.Linux/Platform/X11WindowId.cs`（纯反射取 `AppWindow.NativeAppWindow.NativeWindow.WindowId`，不新增对 Uno 的编译期依赖；取不到返回 `Zero` 并 `Debug.WriteLine`）与 `src/Starward.Linux/Platform/X11WindowVisibility.cs`（`Hide` = `XUnmapWindow` + `XSync`；`Show` = `XMapWindow` + `XSync` + 30 ms 后**再** `XMapWindow`，然后 `XRaiseWindow` / `XSetInputFocus` / `XSync`——合上窗口后立刻重新映射时，合成器可能还在处理我们的 unmap，第一次 `MapRequest` 会被丢，且客户端一旦自认为已映射就不会再发，所以要有第二次请求），`WindowBase.Hide()`/`Show()` 各接一行。证据（真机 `:0`，`xwininfo -id 0x1200002`）：`CloseWindowOption=Hide` 下关窗 → `Map State: IsUnMapped`、`wmctrl -l` 任务栏 0 项、进程存活；托盘 `Activate` / 菜单「启动器」→ `IsViewable`、任务栏 1 项（`screenshots/tray-menu-restored.png` 是恢复后的主窗口）；同一数据目录连做 3 轮「关窗→托盘恢复」全部成功 |
 | F92 | **游戏页里所有页面都对鼠标无反应**（content 整片死区）：选中游戏后，Frame 内页面既没有 hover 也没有点击，Tab 也只在左侧导航条里打转；而导航条、`GameSwitcher`、`LauncherConfigView` 里的 tile 全部正常。根因不在我们的代码，而在 Uno 7.0.65 的 `SplitView`：模板的*打开*状态用 Storyboard 把 `LightDismissLayer`（`Fill="Transparent"`，`Grid.ColumnSpan=2` 覆盖整个内容区）设为 `Visible`，*关闭*状态（`ClosedCompactLeft` 等）改用 `VisualState.Setters` 只重设面板几何，不回收它 → 一旦 `NavigationView` 的面板展开过（`PaneDisplayMode=LeftCompact` 下为 `CompactOverlay`），这颗透明矩形就永久留在内容区之上并且可命中，把 Frame 里所有指针事件吃掉；面板项渲染在它之上，所以左侧仍可点。定位手段：在 `/tmp` 的仓库副本里加诊断（遍历视觉树打印 type/name/边界/`Visibility`/`IsHitTestVisible`/`Enabled`/`HitTestVisibility`），在点 (917,68) 的命中链上看到 `Rectangle name=LightDismissLayer 56,0 1144x652 vis=Visible htv=Visible`；把它的 `IsHitTestVisible` 置 false 后同一按钮的 hover 像素立刻由 `srgb(138,167,175)` 变 `srgb(148,174,182)`，确认因果。修法：fork `3faed539`（`SplitView.UpdateLightDismissLayer()`，见 `patches.md` P32），投放后真机点 `安装游戏` 弹出「选择安装路径」对话框（版本 1.0.0、资源 12.05 GB、语音 0.79 GB、可用 458.40 GB） |
 | F93 | **视频壁纸一直没真正走 GPU**：旧链路（libvlc vmem + `WriteableBitmap`）每帧软解、三次整帧拷贝、每帧重建纹理，还要把 1080p 压到 1280 边才勉强能看（违反 `R11.13` 的画质口径）。2026-12-14 换成 **mpv render API + 外部 GL 纹理**：`src/Starward.Linux/Video/MpvRenderPlayer.cs` 让 libmpv 直接渲染进我们建的纹理（`MPV_RENDER_API_TYPE_OPENGL`，`hwdec=auto` → 本机 `Using hardware decoding (nvdec).`），`src/Starward.Linux/Video/MpvVideoSurface.cs`（`SKCanvasElement`）每帧把同一张纹理包成 `SKImage` 画进 Skia 帧画布，解码与呈现都不经过 CPU。三个必须记住的坑：① `glTexImage2D` 内部格式 sized `GL_RGBA8`、外部格式 unsized `GL_RGBA`，两者都写 `0x8058` 会 `GL_INVALID_ENUM` → FBO `INCOMPLETE_ATTACHMENT` → mpv 静默进 dumb mode（全黑）；② `SKImage.FromAdoptedTexture` 是接管语义，每帧 `using` 掉等于每帧删掉自己的纹理（第 2 帧起屏幕恒黑），图像必须与纹理同寿命缓存；③ 外部渲染器在 paint 阶段要「当前上下文」，窗口默认帧缓冲对它不是完整 FBO（`glGetString(GL_VERSION)` 返回 NULL），要绑 pbuffer 且 `glXChooseFBConfig` 的每个 config 都试（FBConfig 不匹配时 `glXMakeCurrent` 静默失败），见 `patches.md` P33/P34。证据（真机 `:0`，`XDG_DATA_HOME=/tmp/sw-p10`）：绝区零页壁纸两帧相隔 2 s `compare -metric AE` = 297728（16.9% 变化）、截图 `screenshots/mpv-video-background-zzz.png`；稳态 CPU 由 `/proc/<pid>/stat` 差值算出 **26.5% 单核**、RSS ≈ 1.4 GB；`MaxFrameEdge` 降级已删，纹理按元素设备像素建（1800×978） |
-| F94 | **从游戏页返回后，游戏选择页的卡片行整排空白**：只剩模糊背景与底部渠道栏，悬停无处可响应；点一下底部渠道 tab 卡片立刻全部回来。根因是 Uno 与 WinUI 的一处行为差异——`CloseGameInfoGrid()` 把 `ListView_LauncherConfig.SelectedItem = null` 之后 `SelectedIndex` 仍停在旧值（真机探针：`close game info grid (index=0)`，再置空仍打出 `index=0`），于是 `ShowGameInfosIfNoGames()` 再把索引设回同一个 0 时 `SelectionChanged` 不触发，`GameInfos` 一直是 null。修法：`CloseGameInfoGrid()` 里补 `ListView_LauncherConfig.SelectedIndex = -1;`（`src/Starward/Features/GameSelector/LauncherConfigView.xaml.cs`）。证据：修后真机「悬停卡片 → 进游戏页 → 返回」卡片行正常显示 |
+| F94 | **从游戏页返回后，游戏选择页的卡片行整排空白**：只剩模糊背景与底部渠道栏，悬停无处可响应；点一下底部渠道 tab 卡片立刻全部回来。根因是 Uno 与 WinUI 的一处行为差异——`CloseGameInfoGrid()` 把 `ListView_LauncherConfig.SelectedItem = null` 之后 `SelectedIndex` 仍停在旧值（真机探针：`close game info grid (index=0)`，再置空仍打出 `index=0`），于是 `ShowGameInfosIfNoGames()` 再把索引设回同一个 0 时 `SelectionChanged` 不触发，`GameInfos` 一直是 null。修法：`CloseGameInfoGrid()` 里补 `ListView_LauncherConfig.SelectedIndex = -1;`（`src/Starward/Features/GameSelector/LauncherConfigView.xaml.cs`）。证据：修后真机「悬停卡片 → 进游戏页 → 返回」卡片行正常显示。**2026-12-14 追加**：修得不彻底——冷启动后直接进选择页仍会整排空白（同一次会话里点渠道 tab 即恢复），说明除 `SelectionChanged` 之外还有一层：`GridView_GameInfos` 在 `Visibility` 由 `Collapsed` 翻回 `Visible` 的同一拍里换 `ItemsSource` 时容器没有重新生成，属 Uno 的容器回收行为，待单独处理 |
+| F95 | **冷启动 / 切游戏后的头几秒壁纸只有页面底色**（既没有海报也没有视频）：真机日志 `video: draws=1 renders=0` 之后约 20 s 才出画（`2026-12-14 01:31:05` → `01:31:27`）。原因是视频元素先于 mpv 首帧绘制，adopted 纹理还是空的，而静图那一层没有盖在它上面。待修：首帧到达前保持在静图，到达后再切视频元素 |
