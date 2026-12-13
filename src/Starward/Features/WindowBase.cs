@@ -1,4 +1,4 @@
-﻿using Microsoft.UI;
+using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using System;
@@ -13,7 +13,7 @@ public abstract partial class WindowBase : Window
 {
 
 
-    public IntPtr WindowHandle { get; private init; }
+    public IntPtr WindowHandle { get; private set; }
 
     private IntPtr InputSiteHandle { get; init; }
 
@@ -31,7 +31,10 @@ public abstract partial class WindowBase : Window
 
     public WindowBase()
     {
-        WindowHandle = (IntPtr)AppWindow.Id.Value;
+        // AppWindow.Id is a sequential counter on Uno's X11 backend (Interlocked.Increment in AppWindow's constructor),
+        // so it is not an X drawable. The real id comes from the native window wrapper; it may not exist yet this
+        // early, and Hide()/Show() resolve it again on first use.
+        WindowHandle = Starward.Linux.Platform.X11WindowId.FromAppWindow(AppWindow);
         // The Windows path subclasses the compositor's child HWNDs to receive WM_* messages; the Skia backend has
         // no HWND chain and no message loop equivalent, so the subclass procedures below are simply never invoked.
         // Window-level events come from AppWindow/Window instead (see MainWindow's note).
@@ -79,6 +82,9 @@ public abstract partial class WindowBase : Window
     public virtual void Show()
     {
         AppWindow.Show(true);
+        // Uno's X11 host maps the window in ShowCore only while WasShown is false, so a second Show() after Hide()
+        // leaves it unmapped. Map it here; without this the tray's "show main window" row does nothing visible.
+        Starward.Linux.Platform.X11WindowVisibility.Show(X11Handle);
         Activate();
     }
 
@@ -86,8 +92,20 @@ public abstract partial class WindowBase : Window
 
     public virtual void Hide()
     {
-        AppWindow.Hide();
+        // AppWindow.Hide() is an [Uno.NotImplemented] no-op on the Skia backend (it only raises Uno0001), so unmapping
+        // is the whole implementation: the window manager withdraws the window, it leaves the taskbar, and the process
+        // keeps running — the "minimize to the tray" close option.
+        Starward.Linux.Platform.X11WindowVisibility.Hide(X11Handle);
     }
+
+
+
+    /// <summary>
+    /// X11 window id, resolved lazily: the native wrapper does not exist yet when the window object is constructed.
+    /// </summary>
+    private IntPtr X11Handle => WindowHandle != IntPtr.Zero
+        ? WindowHandle
+        : WindowHandle = Starward.Linux.Platform.X11WindowId.FromAppWindow(AppWindow);
 
 
 

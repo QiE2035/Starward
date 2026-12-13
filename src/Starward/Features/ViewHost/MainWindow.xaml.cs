@@ -38,8 +38,9 @@ public sealed partial class MainWindow : WindowBase
         MainWindowId = AppWindow.Id;
         this.InitializeComponent();
         InitializeMainWindow();
-        // The tray item belongs to the port's own StatusNotifierItem host (src/Starward.Linux/Tray), started with the
-        // application; the Win32 Shell_NotifyIcon window has no counterpart here.
+        // Upstream registers the tray icon here; there is no Shell_NotifyIcon on Linux, so EnsureSystemTray puts a
+        // StatusNotifierItem on the session bus instead (Starward.Linux/Tray). Same two menu rows, same actions.
+        App.Current.EnsureSystemTray();
         WeakReferenceMessenger.Default.Register<AccentColorChangedMessage>(this, OnAccentColorChanged);
         WeakReferenceMessenger.Default.Register<GameStartedMessage>(this, OnGameStarted);
     }
@@ -171,6 +172,12 @@ public sealed partial class MainWindow : WindowBase
     {
         try
         {
+            if (App.Current.IsExiting)
+            {
+                // Programmatic exit: let the window close for real. An Uno X11 process ends when its last window is
+                // gone, while Application.Exit() does not terminate it, so cancelling here would strand the process.
+                return;
+            }
             args.Cancel = true;
             MainWindowCloseOption option = AppConfig.CloseWindowOption;
             _logger.LogInformation("[close] close request from the compositor, option={Option}", option);

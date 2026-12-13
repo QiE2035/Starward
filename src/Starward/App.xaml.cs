@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.Messaging;
+using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
@@ -9,9 +9,11 @@ using Starward.Features.ViewHost;
 using Starward.Features.Widget;
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using System.Timers;
 using Vanara.PInvoke;
 using Windows.ApplicationModel.Activation;
@@ -103,7 +105,10 @@ public partial class App : Application
 
         if (Environment.GetCommandLineArgs().Contains("--hide"))
         {
-            m_SystemTrayWindow = new SystemTrayWindow();
+            // Upstream opens only the tray here. The Linux tray is the StatusNotifierItem item itself, so there is
+            // no window to create: EnsureSystemTray puts the item on the bus and the first activation builds the
+            // main window.
+            EnsureSystemTray();
         }
         else
         {
@@ -119,7 +124,18 @@ public partial class App : Application
 
     private MainWindow m_MainWindow;
 
-    private SystemTrayWindow m_SystemTrayWindow;
+    /// <summary>
+    /// True while <see cref="Exit"/> runs, so the main window's Closing handler lets the close through instead of
+    /// hiding the window.
+    /// </summary>
+    public bool IsExiting => m_IsExiting;
+
+    private bool m_IsExiting;
+
+    /// <summary>The tray item started by <see cref="EnsureSystemTray"/>; null until the first call.</summary>
+    private Task<Starward.Linux.Tray.TrayService?>? m_SystemTrayTask;
+
+    private Starward.Linux.Tray.TrayService? m_TrayService;
 
 
 
@@ -131,9 +147,58 @@ public partial class App : Application
     }
 
 
+    /// <summary>
+    /// Puts the tray item on the session bus. Idempotent: every caller shares the first attempt.
+    /// </summary>
+    /// <remarks>
+    /// Upstream creates <see cref="SystemTrayWindow"/> here — a borderless Win32 popup that owns an
+    /// <c>H.NotifyIcon</c> icon and draws the menu as two buttons. Linux has neither half: <c>Shell_NotifyIcon</c>
+    /// has no counterpart and the popup positions itself through <c>User32.CalculatePopupWindowPosition</c> /
+    /// <c>MoveWindow</c>, so that window is not constructed at all. The same two rows go out over
+    /// StatusNotifierItem + <c>com.canonical.dbusmenu</c> instead (<c>Starward.Linux/Tray</c>): the labels and the
+    /// order are the ones <c>SystemTrayWindow.xaml</c> binds, and each row runs the same method its upstream
+    /// command calls (<c>ShowMainWindowCommand</c> → <see cref="EnsureMainWindow"/>, <c>ExitCommand</c> →
+    /// <see cref="Exit"/>). Upstream's left-click command (also <c>ShowMainWindowCommand</c>) is the SNI item's
+    /// <c>Activate</c>.
+    /// </remarks>
     public void EnsureSystemTray()
     {
-        m_SystemTrayWindow ??= new SystemTrayWindow();
+        m_SystemTrayTask ??= StartSystemTrayAsync();
+    }
+
+
+    private async Task<Starward.Linux.Tray.TrayService?> StartSystemTrayAsync()
+    {
+        try
+        {
+            IReadOnlyList<Starward.Linux.Tray.MenuItem> menu =
+                Starward.Linux.Tray.SystemTrayMenu.Build(Lang.MainPage_Launcer, Lang.Common_Exit);
+            Starward.Linux.Tray.TrayService tray = await Starward
+                .Linux.Tray.TrayService
+                .StartAsync(Starward.Linux.Tray.TrayItemInfo.Default, menu)
+                .ConfigureAwait(false);
+
+            // Both callbacks arrive on the D-Bus reader thread; the window and the exit path are UI-object work.
+            tray.Activated += (_, _) => _uiDispatcherQueue.TryEnqueue(EnsureMainWindow);
+            tray.MenuActionInvoked += (_, action) => _uiDispatcherQueue.TryEnqueue(() =>
+            {
+                if (!Starward.Linux.Tray.SystemTrayMenu.Invoke(action, EnsureMainWindow, () => Exit()))
+                {
+                    Console.Error.WriteLine($"[starward] tray: unknown menu action '{action}'");
+                }
+            });
+
+            m_TrayService = tray;
+            // stderr on purpose: the Serilog file sink of the upstream logger writes nothing on this build (F52).
+            Console.Error.WriteLine($"[starward] tray registered={tray.IsRegistered} name={tray.ServiceName} menu={menu.Count} rows");
+            return tray;
+        }
+        catch (Exception ex)
+        {
+            // No session bus (a bare TTY, a container without one) is an environment fact, not a crash.
+            Console.Error.WriteLine($"[starward] tray unavailable: {ex}");
+            return null;
+        }
     }
 
 
@@ -177,8 +242,18 @@ public partial class App : Application
 
     public async void Exit(bool quickExit = false)
     {
+        // The main window's Closing handler turns a close into a hide when the close option says so. This close is
+        // the exit itself, so it has to go through: closing the last window is what ends an Uno X11 session
+        // (DispatcherShutdownMode.OnLastWindowClose) — Application.Exit() alone does not terminate the process here.
+        m_IsExiting = true;
         m_MainWindow?.Close();
-        m_SystemTrayWindow?.Close();
+        // Unregisters the StatusNotifierItem object and closes the bus connection, so the panel drops the icon
+        // instead of leaving a dead entry behind until the connection times out.
+        if (m_TrayService is { } tray)
+        {
+            m_TrayService = null;
+            _ = tray.DisposeAsync();
+        }
         GamepadController.RestoreGamepadGuideButtonForGameBar();
         if (!quickExit)
         {
