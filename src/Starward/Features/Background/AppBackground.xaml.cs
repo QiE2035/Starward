@@ -481,7 +481,6 @@ public sealed partial class AppBackground : UserControl
     /// </remarks>
     private void StartMediaPlayer(string file)
     {
-        VideoPlayer.Visibility = Microsoft.UI.Xaml.Visibility.Visible;
         VideoPlayer.Play(file);
         IsVideoPlaying = true;
     }
@@ -522,7 +521,6 @@ public sealed partial class AppBackground : UserControl
     private void DisposeVideoResource()
     {
         VideoPlayer.Stop();
-        VideoPlayer.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
         IsVideoPlaying = false;
         BackgroundImageSource = null;
     }

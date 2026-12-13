@@ -28,9 +28,12 @@ public static class LinuxEntryPoint
         // Must run before Uno's host starts: WebKit reads this at initialisation.
         WebViewEnvironment.EnsureRenderer();
 
+        // Must run before Uno starts: mpv_create() only succeeds in this early window (see MpvRenderPlayer.Prewarm).
+        Video.MpvRenderPlayer.Prewarm();
+
         var host = UnoPlatformHostBuilder.Create()
             .App(appFactory)
-            .UseX11()
+            .UseX11(b => b.ForceRenderingBackend(X11RenderingBackend.OpenGL))
             .Build();
 
         host.Run();

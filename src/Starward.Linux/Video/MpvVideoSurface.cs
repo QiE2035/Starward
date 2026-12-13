@@ -8,6 +8,7 @@
 // 所属的 GRContext（fork 补丁，见 patches.md P33）。没有它就没法把同一上下文里的纹理包成 SKImage。
 
 using System;
+using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml;
 using SkiaSharp;
 using Uno.WinUI.Graphics2DSK;
@@ -18,9 +19,11 @@ namespace Starward.Linux.Video;
 /// <summary>在 XAML 视觉树里播放视频的元素；画面直接来自 GPU 纹理，不经过任何 CPU 帧缓冲。</summary>
 public sealed class MpvVideoSurface : SKCanvasElement
 {
-    private MpvRenderPlayer? _player;
     private string? _file;
     private bool _renderContextFailed;
+    private int _contextRetries;
+    private bool _reportedBorrowFailure;
+    private bool _reportedFirstPaint;
     private bool _reportedContextMissing;
 
     // 设备像素尺寸，用来给 mpv 定渲染目标；跟着元素大小和 DPI 变。
@@ -50,26 +53,44 @@ public sealed class MpvVideoSurface : SKCanvasElement
         }
 
         _file = file;
-        _player?.Play(file);
+
+        // 播放器在 LinuxEntryPoint 里预热（mpv 句柄只能在 Uno 启动前创建），这里只接管它的"有新帧"回调。
+        MpvRenderPlayer? player = MpvRenderPlayer.Shared;
+        if (player is null)
+        {
+            if (!_reportedContextMissing)
+            {
+                _reportedContextMissing = true;
+                Logger.Warn("video: no mpv instance was prewarmed; the video background stays on the still image");
+            }
+            return;
+        }
+
+        player.AttachFrameCallback(Invalidate);
+        player.Play(file);
         Invalidate();
     }
 
     /// <summary>暂停或继续播放。</summary>
-    public void SetPaused(bool paused) => _player?.SetPaused(paused);
+    public void SetPaused(bool paused) => MpvRenderPlayer.Shared?.SetPaused(paused);
 
     /// <summary>停止播放并回到空画面（文件仍保留，重新 Play 同一文件会重新加载）。</summary>
     public void Stop()
     {
         _file = null;
-        _player?.Dispose();
-        _player = null;
-        _renderContextFailed = false;
+        // 只停文件，不销毁 mpv：句柄在 Uno 启动之后无法重建。
+        MpvRenderPlayer.Shared?.Stop();
         Invalidate();
     }
 
     protected override void RenderOverride(SKCanvas canvas, Size area)
     {
-        if (area.Width < 1 || area.Height < 1 || _file is null)
+        if (area.Width < 1 || area.Height < 1)
+        {
+            return;
+        }
+
+        if (_file is null)
         {
             return;
         }
@@ -83,6 +104,14 @@ public sealed class MpvVideoSurface : SKCanvasElement
                 _reportedContextMissing = true;
                 Logger.Info("video: the drawing surface exposes no GL context; video background is not drawn");
             }
+
+            // 后端的 GRContext 是第一次 present 时才建的，而本元素第一次绘制时还没有它，也没有任何东西会
+            // 主动触发下一帧——只有 mpv 的帧回调会 Invalidate，而 mpv 正是因为没有上下文才没启动。
+            // 这里自己排一次重绘把这个先有鸡还是先有蛋的环打开；仍拿不到就按不支持处理。
+            if (_contextRetries++ < 3)
+            {
+                DispatcherQueue.TryEnqueue(Invalidate);
+            }
             return;
         }
 
@@ -91,26 +120,22 @@ public sealed class MpvVideoSurface : SKCanvasElement
             return;
         }
 
-        if (_player is null)
+        MpvRenderPlayer? player = MpvRenderPlayer.Shared;
+        if (player is null)
         {
-            _player = MpvRenderPlayer.TryCreate(Invalidate);
-            if (_player is null)
-            {
-                _renderContextFailed = true;
-                return;
-            }
+            return;
         }
 
-        if (!_player.EnsureRenderContext())
+        if (!player.EnsureRenderContext())
         {
             _renderContextFailed = true;
             return;
         }
 
-        if (_player.Width == 0)
+        if (player.Width == 0)
         {
             // 渲染上下文是这一帧才建起来的：下面的 Play 会把文件塞进去，画面下一帧出现。
-            _player.Play(_file);
+            player.Play(_file);
         }
 
         double scale = XamlRoot?.RasterizationScale ?? 1;
@@ -118,16 +143,21 @@ public sealed class MpvVideoSurface : SKCanvasElement
         int height = Math.Max(1, (int)Math.Ceiling(area.Height * scale));
         _targetWidth = width;
         _targetHeight = height;
-        _player.EnsureTarget(width, height);
+        player.EnsureTarget(width, height);
 
-        if (_player.HasPendingFrame())
+        if (player.HasPendingFrame())
         {
-            _player.RenderFrame();
+            player.RenderFrame();
         }
 
-        using SKImage? image = _player.BorrowImage(context);
+        SKImage? image = player.BorrowImage(context);
         if (image is null)
         {
+            if (!_reportedBorrowFailure)
+            {
+                _reportedBorrowFailure = true;
+                Logger.Warn($"video: the borrowed image was null (texture={player.TextureId} size={player.Width}x{player.Height})");
+            }
             return;
         }
 
@@ -150,3 +180,4 @@ public sealed class MpvVideoSurface : SKCanvasElement
     /// <summary>设备像素下的渲染尺寸，供诊断用。</summary>
     public (int Width, int Height) TargetPixelSize => (_targetWidth, _targetHeight);
 }
+

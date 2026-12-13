@@ -28,8 +28,7 @@
         <!--  视频壁纸：mpv 把画面渲染进 GPU 纹理，这里直接以纹理作画，不经过 CPU 帧缓冲（见 docs/linux-port/porting-ledger.md §2.15）。  -->
         <lin:MpvVideoSurface x:Name="VideoOutput"
                              HorizontalAlignment="Stretch"
-                             VerticalAlignment="Stretch"
-                             Visibility="Collapsed" />
+                             VerticalAlignment="Stretch" />
 
         <swi:ImageEx HorizontalAlignment="Center"
                      VerticalAlignment="Center"

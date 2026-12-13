@@ -65,6 +65,9 @@ internal static class LibMpv
     private const string Library = "libmpv.so.2";
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+    public static extern ulong mpv_client_api_version();
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     public static extern IntPtr mpv_create();
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -121,6 +124,42 @@ internal static class LibGl
     public const uint ColorAttachment0 = 0x8CE0;
     public const uint FramebufferBinding = 0x8CA6;
     public const uint TextureBinding2D = 0x8069;
+    public const uint Version = 0x1F02;
+    public const uint Rgba = 0x1908;
+    public const uint UnsignedByte = 0x1401;
+
+    public const uint FramebufferComplete = 0x8CD5;
+
+    public const uint ColorBufferBit = 0x4000;
+
+    public const int Back = 0x0405;
+
+    [DllImport(Library, EntryPoint = "glClearColor")]
+    public static extern void glClearColor(float red, float green, float blue, float alpha);
+
+    public const uint ScissorTest = 0x0C11;
+    public const uint ColorAttachment0Enum = 0x8CE0;
+
+    [DllImport(Library, EntryPoint = "glDisable")]
+    public static extern void glDisable(uint cap);
+
+    [DllImport(Library, EntryPoint = "glColorMask")]
+    public static extern void glColorMask(byte red, byte green, byte blue, byte alpha);
+
+    [DllImport(Library, EntryPoint = "glReadBuffer")]
+    public static extern void glReadBuffer(uint mode);
+
+    [DllImport(Library, EntryPoint = "glClear")]
+    public static extern void glClear(uint mask);
+
+    [DllImport(Library, EntryPoint = "glCheckFramebufferStatus")]
+    public static extern uint glCheckFramebufferStatus(uint target);
+
+    [DllImport(Library, EntryPoint = "glReadPixels")]
+    public static extern void glReadPixels(int x, int y, int width, int height, uint format, uint type, [In, Out] byte[] pixels);
+
+    [DllImport(Library, EntryPoint = "glGetString")]
+    public static extern IntPtr glGetString(uint name);
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     public static extern void glGenTextures(int count, out uint textures);
@@ -151,4 +190,10 @@ internal static class LibGl
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     public static extern int glGetError();
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+    public static extern byte glIsFramebuffer(int framebuffer);
+
+    [DllImport(Library, EntryPoint = "glXGetProcAddress")]
+    public static extern IntPtr glXGetProcAddress(byte[] name);
 }
