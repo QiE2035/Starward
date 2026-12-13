@@ -4,19 +4,20 @@ using LibVLCSharp.Shared;
 namespace Starward.Linux.Video;
 
 /// <summary>
-/// Decodes a background video into BGRA frames so the shell can paint them itself.
+/// Decodes a video into CPU BGRA frames — used for **thumbnails only** since 2026-12-14.
 /// </summary>
 /// <remarks>
 /// Responsible for: opening a local video file with libvlc, asking it to render into memory
 /// (scaled down to <see cref="MaxFrameEdge"/>), and raising one <see cref="FrameReady"/> per decoded frame.
-/// Not responsible for: downloading the video, picking which background to show, audio, or XAML drawing.
-/// Update when: another pixel layout is needed, or the frame copy starts showing up in profiles.
+/// Not responsible for: the video wallpaper on screen (that runs through mpv and a GPU texture, see
+/// <see cref="MpvVideoSurface"/>), downloading the video, audio, or XAML drawing.
+/// Update when: another pixel layout is needed for thumbnails, or this is retired with the still-frame path.
 /// </remarks>
 public sealed class VideoWallpaperPlayer : IDisposable
 {
     /// <summary>
-    /// Frames are scaled down before they reach XAML: the wallpaper is drawn blurred and full-screen,
-    /// so decoding 4K just to downscale it again would burn CPU for nothing.
+    /// Frames are scaled down before they reach the caller: a video thumbnail is a small picture, so decoding
+    /// 4K just to downscale it again would burn CPU for nothing.
     /// </summary>
     public const int MaxFrameEdge = 1280;
 
