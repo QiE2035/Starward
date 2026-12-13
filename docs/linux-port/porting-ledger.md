@@ -313,12 +313,12 @@ P3 之后这一条链就是应用本身（`dotnet run --project src/Starward`）
 
 | 文件 | 上游原本怎么做 | Linux 实现 |
 |---|---|---|
-| `Features/WindowBase.cs` | `FindWindowEx` 找 `Microsoft.UI.Content.DesktopChildSiteBridge` 的 `InputSiteWindowClass`，`SetWindowSubclass` 装两个子类过程；`UIScale` 取 `GetDpiForWindow`；`Show` 用 `ShowWindow`+`SetForegroundWindow`；`Minimize` 用 `SW_MINIMIZE`；`SetIcon` 用 `LoadIcon(hInstance,"#32512")`；`ShouldAppsUseDarkMode`/`ShouldSystemUseDarkMode` 读 `uxtheme.dll` 的 `#132`/`#138` 序号 | ctor 只保留 `WindowHandle=(IntPtr)AppWindow.Id.Value` 与两个 delegate 赋值；`UIScale => Content?.XamlRoot?.RasterizationScale ?? 1d`；`Show()` → `AppWindow.Show(true); Activate();`；`Minimize()` → `AppWindow.SetPresenter(Overlapped)`（窗口状态归合成器）；`SetIcon()` 只在显式给路径时 `AppWindow.SetIcon(path)`；`ShouldAppsUseDarkMode() => true`、`ShouldSystemUseDarkMode() => Starward.Linux.Platform.DesktopTheme.PrefersDark`（portal `org.freedesktop.appearance color-scheme`） |
-| `Features/ViewHost/MainWindow.xaml.cs` | ctor 里 `App.Current.EnsureSystemTray()`；关闭选项 `Exit` 时调 `App.Current.Exit()`；`InitializeMainWindow()` 设 `ExtendsContentIntoTitleBar`/`IconShowOptions`/`PreferredHeightOption`，`WTSRegisterSessionNotification` 订阅会话锁屏，`OverlappedPresenter.IsMaximizable/IsResizable` | 跳过 `EnsureSystemTray()`（托盘归 `src/Starward.Linux/Tray`）；退出走 `Starward.Linux.Platform.AppLifecycle.RequestExit()`（`App.OnLaunched` 订阅后调 `Exit()`）；跳过标题栏三行（装饰归合成器）与 `WTSRegisterSessionNotification`（无会话锁屏事件，`sessionLocked` 恒 false 的代价见下）；`OverlappedPresenter.IsMaximizable/IsResizable` 一并跳过（Skia 后端不提供禁止最大化/缩放） |
+| `Features/WindowBase.cs` | `FindWindowEx` 找 `Microsoft.UI.Content.DesktopChildSiteBridge` 的 `InputSiteWindowClass`，`SetWindowSubclass` 装两个子类过程；`UIScale` 取 `GetDpiForWindow`；`Show` 用 `ShowWindow`+`SetForegroundWindow`；`Minimize` 用 `SW_MINIMIZE`；`SetIcon` 用 `LoadIcon(hInstance,"#32512")`；`ShouldAppsUseDarkMode`/`ShouldSystemUseDarkMode` 读 `uxtheme.dll` 的 `#132`/`#138` 序号 | ctor 只保留 `WindowHandle=(IntPtr)AppWindow.Id.Value` 与两个 delegate 赋值；`UIScale => Content?.XamlRoot?.RasterizationScale ?? 1d`；`Show()` → `AppWindow.Show(true); Activate();`；`Minimize()` → `OverlappedPresenter.Minimize()`（Uno 的 `X11NativeOverlappedPresenter.Minimize` 发 ICCCM `WM_CHANGE_STATE: IconicState`，即 `XIconifyWindow` + `XFlush`，合成器随后置 `_NET_WM_STATE_HIDDEN`，**是真最小化**；见 F82）；`SetIcon()` 只在显式给路径时 `AppWindow.SetIcon(path)`，上游 `LoadIcon` 取默认图标的 13 行已删（Linux 的默认图标来自 `.desktop`）；`ShouldAppsUseDarkMode() => true`、`ShouldSystemUseDarkMode() => Starward.Linux.Platform.DesktopTheme.PrefersDark`（portal `org.freedesktop.appearance color-scheme`） |
+| `Features/ViewHost/MainWindow.xaml.cs` | ctor 里 `App.Current.EnsureSystemTray()`；关闭选项 `Exit` 时调 `App.Current.Exit()`；`InitializeMainWindow()` 设 `ExtendsContentIntoTitleBar`/`IconShowOptions`/`PreferredHeightOption`，`WTSRegisterSessionNotification` 订阅会话锁屏，`OverlappedPresenter.IsMaximizable/IsResizable` | 跳过 `EnsureSystemTray()`（托盘归 `src/Starward.Linux/Tray`）；**退出保持 `App.Current.Exit()`**（曾换成 `AppLifecycle.RequestExit()` → `Environment.Exit(0)`，绕过关窗与 DB 落盘；该类已删除，见 F80）；关闭请求先 `args.Cancel = true` 再按选项 `Hide()`/`Exit()`（X11 主机 `IsClosingCancellable` 为 true）；标题栏三行跳过（装饰归合成器）；`WTSRegisterSessionNotification` 换成 `SessionLockMonitor.Locked`/`Unlocked` 双订阅 + `DispatcherQueue.TryEnqueue`（见 F81）；`OverlappedPresenter.IsMaximizable/IsResizable = false` **照上游设**（曾误判后端不支持而删掉，`_MOTIF_WM_HINTS` 实测 `functions=0x2c` 证明生效，见 F82） |
 | `AppConfig.Common.cs` 静态构造 | `Registry.GetValue` 读 BIOS `SystemBiosVersion` 与 `MachineGuid` | `Starward.Linux.Platform.MachineIdentity`（`/sys/class/dmi/id/bios_version`、`/etc/machine-id`） |
 | `AppConfig.Configuration.cs` | 无注册表时的提示走 `User32.MessageBox`；`ConfigPath` 由注册表指向用户数据目录 | `PlatformDialog.Error`（stderr）；`ConfigPath ??= AppDataLayout.ConfigPath`（portable `config.ini`） |
 
-新增移植侧文件：`src/Starward.Linux/Platform/{MachineIdentity,PlatformDialog,AppDataLayout,DesktopTheme,AppLifecycle}.cs`。
+新增移植侧文件：`src/Starward.Linux/Platform/{MachineIdentity,PlatformDialog,AppDataLayout,DesktopTheme}.cs`。`AppLifecycle.cs` 已删——它只剩「退出」一个用途，而那个用途的正解就是上游的 `App.Current.Exit()`（F80）。
 
 **一处资源名坑（已修）**：`src/Starward.LinuxApp/UpstreamSpike.props` 的 `<Page>` 原来带
 `Link="Upstream\%(RecursiveDir)…"`，把嵌入资源名变成 `Upstream/Features/...`，而 XAML 里
@@ -555,16 +555,16 @@ Windows 上这是 UAC 提权；Linux 上 .NET 把 `UseShellExecute` 交给 `xdg-
 ## 2.11 会话锁屏信号：`WTSRegisterSessionNotification` → login1（2026-12-08）
 
 上游 `src/Starward/Features/ViewHost/MainWindow.xaml.cs:224` 在 `WM_WTSSESSION_CHANGE` 里收到 `WTS_SESSION_LOCK`
-就给 `AppBackground` / `GameBannerAndPost` 发 `MainWindowStateChangedMessage { SessionLock = true }`（暂停视频背景）。
-Windows 上这条链路靠 `WTSRegisterSessionNotification(WindowHandle, 0)`，Skia 侧没有消息循环，之前只能跳过，
-于是 `sessionLocked` 恒 false。
+就给 `AppBackground` / `GameBannerAndPost` 发 `MainWindowStateChangedMessage { SessionLock = true }`（暂停视频背景），
+`WTS_SESSION_UNLOCK` 再发 `SessionLock = false`（恢复）。Windows 上这条链路靠 `WTSRegisterSessionNotification(WindowHandle, 0)`，
+Skia 侧没有消息循环，改用 login1 的 `Lock`/`Unlock` 信号，**两个方向都要映射**：只做 Locked 会在第一次锁屏后把视频背景永久停在暂停态。
 
 | 项 | 实现 |
 |---|---|
 | 信号源 | D-Bus `org.freedesktop.login1.Manager` 的 `Lock` / `Unlock` 信号（`loginctl lock-session`、GDM、KDE、swaylock 脚本都会发；契约来自 login1 规范，不看合成器实现） |
 | 实现 | `src/Starward.Linux/Platform/SessionLockMonitor.cs`：`Lazy<Task>` 保证只连一次，`AddMatchAsync(MatchRule)` 各订阅一个信号，事件 `Locked` / `Unlocked`；任何失败只打一行 stderr，不让启动路径抛 |
-| 上游缝 | `src/Starward/Features/ViewHost/MainWindow.xaml.cs` 的 `#if STARWARD_LINUX` 分支：订阅 `Locked` 后发同一条 `MainWindowStateChangedMessage`，再 `_ = SessionLockMonitor.StartAsync()` |
-| 真机证据 | `STARWARD_PROBE=session-lock`（探针启动后监听 15 s）+ `gdbus emit --session --object-path /org/freedesktop/login1 --signal org.freedesktop.login1.Manager.Lock` → 日志依次 `[session] listening` / `[session] lock` / `[session] unlock` / `[session] done` |
+| 上游缝 | `src/Starward/Features/ViewHost/MainWindow.xaml.cs`：ctor 里同时订阅 `Locked`/`Unlocked`，`Closed` 时退订，再 `_ = SessionLockMonitor.StartAsync()`。两个回调都先 `DispatcherQueue.TryEnqueue` 再发消息（D-Bus 回调在连接读线程上，接收方 `AppBackground`/`GameBannerAndPost`/`GameLauncherPage` 是 UI 对象）；`Locked` 发 `SessionLock = true`，`Unlocked` 发 `SessionLock = false`，窗口可见时同时 `Activate = true` |
+| 真机证据 | 2026-12-13 应用本体（`XDG_DATA_HOME=/tmp/semfix-e1`）：`gdbus emit --session --object-path /org/freedesktop/login1 --signal org.freedesktop.login1.Manager.Lock` → `[session] lock signal delivered on thread 19` / `[session] locked, pausing the background (dispatched to thread 10)`；再发 `…Manager.Unlock` → `[session] unlock signal delivered on thread 19` / `[session] unlocked, visible=True, resuming the background (dispatched to thread 10)`。线程号不同即证明回调不在 UI 线程、消息由 dispatcher 线程发出；`Unlocked` 有订阅，锁屏一次不会再永久暂停视频背景（F81）。旧证据（`STARWARD_PROBE=session-lock` 的 `[session] listening/lock/unlock/done`）来自已删除的探针壳，只说明订阅成立 |
 
 注意：用 `gdbus emit` 注入是为了在不锁真实桌面的前提下验证订阅，**真实设备上的发信号方是锁屏程序**；
 这也是验收口径里「按契约订阅、按实测证据记录」的例子。
