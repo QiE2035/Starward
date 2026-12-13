@@ -1,5 +1,6 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Messaging;
+using Microsoft.Extensions.Logging;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -22,6 +23,13 @@ public sealed partial class MainWindow : WindowBase
 
 
     public static new MainWindow Current { get; private set; }
+
+
+    /// <summary>
+    /// Port-side diagnostic for the two signals the Win32 session notification would have delivered. Upstream
+    /// Windows logs nothing here because <c>WM_WTSSESSION_CHANGE</c> is self-evident in a debugger.
+    /// </summary>
+    private readonly ILogger<MainWindow> _logger = AppConfig.GetLogger<MainWindow>();
 
 
     public MainWindow()
@@ -50,10 +58,18 @@ public sealed partial class MainWindow : WindowBase
         SetDragRectangles(new RectInt32(0, 0, 100000, (int)(48 * UIScale)));
         SetIcon();
         // WTSRegisterSessionNotification is a Win32 session broadcast. The Linux side gets the same signal from
-        // login1's Lock/Unlock, delivered by Starward.Linux.Platform.SessionLockMonitor.
-        Starward.Linux.Platform.SessionLockMonitor.Locked += (_, _) =>
-            WeakReferenceMessenger.Default.Send(new MainWindowStateChangedMessage { SessionLock = true, CurrentTime = DateTimeOffset.Now });
+        // login1's Lock/Unlock, delivered by Starward.Linux.Platform.SessionLockMonitor. Both directions are wired:
+        // a lock without the matching unlock leaves the video background paused forever (WM_WTSSESSION_CHANGE
+        // carries WTS_SESSION_UNLOCK for the same reason upstream).
+        Starward.Linux.Platform.SessionLockMonitor.Locked += OnSessionLocked;
+        Starward.Linux.Platform.SessionLockMonitor.Unlocked += OnSessionUnlocked;
+        Closed += MainWindow_Closed;
         _ = Starward.Linux.Platform.SessionLockMonitor.StartAsync();
+        if (AppWindow.Presenter is OverlappedPresenter presenter)
+        {
+            presenter.IsMaximizable = false;
+            presenter.IsResizable = false;
+        }
     }
 
 
@@ -94,12 +110,70 @@ public sealed partial class MainWindow : WindowBase
 
 
 
+    /// <summary>
+    /// login1's <c>Lock</c> signal, the counterpart of <c>WTS_SESSION_LOCK</c>.
+    /// </summary>
+    /// <remarks>
+    /// The D-Bus callback runs on the connection's reader thread, but the receivers
+    /// (<see cref="Background.AppBackground"/>, the game banner and the launcher page) are UI objects, so the
+    /// message has to be sent from the window's dispatcher thread.
+    /// </remarks>
+    private void OnSessionLocked(object? sender, EventArgs e)
+    {
+        _logger.LogInformation("[session] lock signal delivered on thread {SignalThread}", Environment.CurrentManagedThreadId);
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            _logger.LogInformation("[session] locked, pausing the background (dispatched to thread {DispatchThread})", Environment.CurrentManagedThreadId);
+            WeakReferenceMessenger.Default.Send(new MainWindowStateChangedMessage { SessionLock = true, CurrentTime = DateTimeOffset.Now });
+        });
+    }
+
+
+
+    /// <summary>
+    /// login1's <c>Unlock</c> signal, the counterpart of <c>WTS_SESSION_UNLOCK</c>.
+    /// </summary>
+    /// <remarks>
+    /// Upstream only sends a message when the window is activated again (WM_ACTIVATE) after the lock screen goes
+    /// away; the receivers resume on <c>Activate</c>, so an unlock has to carry it or the video background stays
+    /// paused until the user hides and restores the window. <c>SessionLock = false</c> is sent either way so a
+    /// receiver can tell "unlocked" from "hidden".
+    /// </remarks>
+    private void OnSessionUnlocked(object? sender, EventArgs e)
+    {
+        _logger.LogInformation("[session] unlock signal delivered on thread {SignalThread}", Environment.CurrentManagedThreadId);
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            var now = DateTimeOffset.Now;
+            _logger.LogInformation("[session] unlocked, visible={Visible}, resuming the background (dispatched to thread {DispatchThread})", AppWindow.IsVisible, Environment.CurrentManagedThreadId);
+            WeakReferenceMessenger.Default.Send(new MainWindowStateChangedMessage
+            {
+                Activate = AppWindow.IsVisible,
+                SessionLock = false,
+                CurrentTime = now,
+                LastActivatedTime = _lastActivatedTime,
+            });
+            _lastActivatedTime = now;
+        });
+    }
+
+
+
+    private void MainWindow_Closed(object sender, WindowEventArgs args)
+    {
+        Starward.Linux.Platform.SessionLockMonitor.Locked -= OnSessionLocked;
+        Starward.Linux.Platform.SessionLockMonitor.Unlocked -= OnSessionUnlocked;
+    }
+
+
+
     private async void AppWindow_Closing(AppWindow sender, AppWindowClosingEventArgs args)
     {
         try
         {
             args.Cancel = true;
             MainWindowCloseOption option = AppConfig.CloseWindowOption;
+            _logger.LogInformation("[close] close request from the compositor, option={Option}", option);
             if (option is not MainWindowCloseOption.Hide and not MainWindowCloseOption.Exit)
             {
                 var dialog = new MainWindowCloseDialog
@@ -124,7 +198,10 @@ public sealed partial class MainWindow : WindowBase
             }
             if (option is MainWindowCloseOption.Exit)
             {
-                Starward.Linux.Platform.AppLifecycle.RequestExit();
+                // Closes the windows, unregisters the single-instance key, flushes the database and shuts the
+                // dispatcher down. Terminating the process here instead skipped all of that.
+                _logger.LogInformation("[close] exiting through App.Exit: windows closed, instance key unregistered, database flushed");
+                App.Current.Exit();
             }
         }
         catch { }

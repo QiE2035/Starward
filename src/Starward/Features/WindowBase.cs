@@ -93,8 +93,13 @@ public abstract partial class WindowBase : Window
 
     public virtual void Minimize()
     {
-        // The Skia backend's AppWindow has no minimize; the compositor owns window state.
-        AppWindow.SetPresenter(AppWindowPresenterKind.Overlapped);
+        // Minimize lives on the presenter, not on AppWindow. Uno's X11 presenter implements it with
+        // XIconifyWindow, and the compositor then reports _NET_WM_STATE_HIDDEN for the window
+        // (src/Uno.UI.Runtime.X11/UI/Windowing/X11NativeOverlappedPresenter.cs), so this is a real minimize.
+        if (AppWindow.Presenter is OverlappedPresenter presenter)
+        {
+            presenter.Minimize();
+        }
     }
 
 
@@ -130,19 +135,9 @@ public abstract partial class WindowBase : Window
 
     public void SetIcon(string? iconPath = null)
     {
-        // No HICON on Linux: the icon comes from the .desktop entry, so only an explicit path is honoured.
+        // No HICON on Linux: when the caller passes nothing the icon comes from the .desktop entry, so only an
+        // explicit path is honoured here.
         if (!string.IsNullOrWhiteSpace(iconPath))
-        {
-            AppWindow.SetIcon(iconPath);
-        }
-        return;
-        if (string.IsNullOrWhiteSpace(iconPath))
-        {
-            nint hInstance = Kernel32.GetModuleHandle(null).DangerousGetHandle();
-            nint hIcon = User32.LoadIcon(hInstance, "#32512").DangerousGetHandle();
-            AppWindow.SetIcon(Win32Interop.GetIconIdFromIcon(hIcon));
-        }
-        else
         {
             AppWindow.SetIcon(iconPath);
         }

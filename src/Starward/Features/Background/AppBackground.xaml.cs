@@ -508,7 +508,8 @@ public sealed partial class AppBackground : UserControl
         {
             return;
         }
-        DispatcherQueue?.TryEnqueue(() =>
+        var dispatcherQueue = DispatcherQueue;
+        bool queued = dispatcherQueue is not null && dispatcherQueue.TryEnqueue(() =>
         {
             try
             {
@@ -535,7 +536,27 @@ public sealed partial class AppBackground : UserControl
                 _videoSemaphore.Release();
             }
         });
+        if (!queued)
+        {
+            // The dispatcher is shutting down (window closing, application exiting): nobody will ever run the
+            // lambda, so its "finally" never releases the slot. Hand the slot back here, otherwise every later
+            // frame fails Wait(0) and the video background is stuck on the frame it reached.
+            _videoSemaphore.Release();
+            if (!_videoFrameDropped)
+            {
+                _videoFrameDropped = true;
+                _logger.LogWarning("The dispatcher refused a video background frame, the picture stays as it is");
+            }
+        }
+        else
+        {
+            _videoFrameDropped = false;
+        }
     }
+
+
+    /// <summary>Set once per run of refused frames, so a dying window logs a single line instead of one per frame.</summary>
+    private bool _videoFrameDropped;
 
 
     private void VideoWallpaper_Failed(string message)
@@ -642,16 +663,34 @@ public sealed partial class AppBackground : UserControl
             {
                 if (message.Activate)
                 {
-                    _videoWallpaper.SetPaused(false);
+                    SetVideoPaused(false, "activated");
                 }
                 else if (message.Hide || message.SessionLock)
                 {
-                    _videoWallpaper.SetPaused(true);
+                    SetVideoPaused(true, message.SessionLock ? "session locked" : "hidden");
                 }
             }
         }
         catch { }
     }
+
+
+    /// <summary>
+    /// Applies the pause state and logs the transitions: the two ways to resume are a window activation and the end
+    /// of a screen lock, and only the log tells which one actually arrived.
+    /// </summary>
+    private void SetVideoPaused(bool paused, string reason)
+    {
+        _videoWallpaper?.SetPaused(paused);
+        if (_videoPaused != paused)
+        {
+            _videoPaused = paused;
+            _logger.LogInformation("Video background {State} ({Reason})", paused ? "paused" : "resumed", reason);
+        }
+    }
+
+
+    private bool? _videoPaused;
 
 
 
