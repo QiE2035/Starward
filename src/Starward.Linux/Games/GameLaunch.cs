@@ -63,6 +63,14 @@ public sealed class GameLaunchService
             fullExecutable,
             SplitArguments(arguments)));
 
+        // 启动前预检：同 prefix 已有进程组时不能静默并发启动（反作弊不放行第二次，见 AGENTS.md「prefix 模型」）。
+        // 抛给调用方显示，不做「等一等再启动」的静默重试。
+        var occupying = PrefixProcesses.Find(plan.WinePrefix);
+        if (occupying.Count > 0)
+        {
+            throw new PrefixBusyException(plan.WinePrefix, occupying);
+        }
+
         var runner = new ProcessRunner(new RuntimeExecutablePolicy([runtime.RootDirectory]));
         var request = new ProcessRequest(
             new ExecutableSpec(runtime.ProtonScriptPath, "proton"),
