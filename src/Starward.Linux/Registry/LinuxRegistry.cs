@@ -1,7 +1,5 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using Starward.Linux.Platform;
 
 namespace Starward.Linux.Registry;
@@ -16,19 +14,12 @@ namespace Starward.Linux.Registry;
 /// application's own keys land in <c>&lt;data&gt;/user.reg</c>. Values map the way the games store them: DWORD to
 /// <see cref="int"/>, REG_BINARY to <see cref="byte"/>[], REG_SZ to <see cref="string"/>.
 /// Only <c>HKEY_CURRENT_USER</c> is backed; any other hive reads as absent and rejects writes.
+/// A game key without a prefix mapping (see <see cref="GameRegistryKeys"/>) throws instead of falling back to
+/// the application hive, and a write into a prefix Proton has not built yet throws instead of creating one.
 /// </remarks>
 public static class LinuxRegistry
 {
     private const string HivePrefix = @"HKEY_CURRENT_USER\";
-
-    /// <summary>Registry subkey of each game, mapped to the prefix folder that holds it.</summary>
-    private static readonly Dictionary<string, string> PrefixFolders = new(StringComparer.Ordinal)
-    {
-        [@"Software\miHoYo\原神"] = "hk4e_cn",
-        [@"Software\miHoYo\崩坏：星穹铁道"] = "hkrpg_cn",
-        [@"Software\miHoYo\绝区零"] = "nap_cn",
-        [@"Software\miHoYo\崩坏3"] = "bh3_cn",
-    };
 
     /// <summary>
     /// Root that holds <c>prefixes</c> and the application hive. Tests and probes set it before touching a value;
@@ -87,7 +78,9 @@ public static class LinuxRegistry
     public static LinuxRegistryKey CreateSubKey(string keyName)
     {
         ArgumentException.ThrowIfNullOrEmpty(keyName);
-        string path = ResolvePath(keyName) ?? throw Unsupported(keyName);
+        var location = ResolveLocation(keyName);
+        string path = location.FilePath ?? throw Unsupported(keyName);
+        location.EnsurePrefixInitialized(keyName);
         string relativeKey = RelativeKey(keyName);
         var file = File.Exists(path) ? WineRegistryFile.Load(path) : WineRegistryFile.Parse("");
         file.GetOrAddSection(relativeKey);
@@ -101,7 +94,9 @@ public static class LinuxRegistry
         ArgumentException.ThrowIfNullOrEmpty(keyName);
         ArgumentNullException.ThrowIfNull(value);
         ArgumentNullException.ThrowIfNull(valueName);
-        string path = ResolvePath(keyName) ?? throw Unsupported(keyName);
+        var location = ResolveLocation(keyName);
+        string path = location.FilePath ?? throw Unsupported(keyName);
+        location.EnsurePrefixInitialized(keyName);
         string relativeKey = RelativeKey(keyName);
         var file = File.Exists(path) ? WineRegistryFile.Load(path) : WineRegistryFile.Parse("");
         switch (value)
@@ -126,23 +121,32 @@ public static class LinuxRegistry
 
 
     /// <summary>The registry file that owns <paramref name="keyName"/>, or null for an unbacked hive.</summary>
-    internal static string? ResolvePath(string keyName)
+    internal static string? ResolvePath(string keyName) => ResolveLocation(keyName).FilePath;
+
+
+    /// <summary>
+    /// Which file owns <paramref name="keyName"/>, and which prefix that file lives in (<c>null</c> for the
+    /// application hive). An unmapped game key throws <see cref="RegistryKeyNotMappedException"/>.
+    /// </summary>
+    internal static RegistryLocation ResolveLocation(string keyName)
     {
         if (keyName.StartsWith("HKEY_", StringComparison.OrdinalIgnoreCase)
             && !keyName.StartsWith(HivePrefix, StringComparison.OrdinalIgnoreCase))
         {
-            return null;
+            return default;
         }
         string relativeKey = RelativeKey(keyName);
         string root = RootOverride ?? AppDataLayout.Root;
-        string? folder = PrefixFolders
-            .Where(pair => relativeKey.StartsWith(pair.Key, StringComparison.Ordinal))
-            .OrderByDescending(pair => pair.Key.Length)
-            .Select(pair => pair.Value)
-            .FirstOrDefault();
-        return folder is null
-            ? Path.Combine(root, "user.reg")
-            : Path.Combine(root, "prefixes", folder, "pfx", "user.reg");
+        if (GameRegistryKeys.TryGetPrefixFolder(relativeKey, out string folder))
+        {
+            string prefix = Path.Combine(root, "prefixes", folder, "pfx");
+            return new RegistryLocation(WinePrefixLayout.UserRegPath(prefix), prefix);
+        }
+        if (GameRegistryKeys.IsGameKey(relativeKey))
+        {
+            throw new RegistryKeyNotMappedException(keyName);
+        }
+        return new RegistryLocation(Path.Combine(root, WinePrefixLayout.UserReg), null);
     }
 
 
@@ -158,4 +162,24 @@ public static class LinuxRegistry
 
     private static NotSupportedException Unsupported(string keyName)
         => new($"Linux keeps only HKEY_CURRENT_USER; {keyName} belongs to another hive.");
+}
+
+
+/// <summary>
+/// Where a key is stored: the registry file, plus the prefix that file belongs to (<c>null</c> for the
+/// application's own hive). <see cref="FilePath"/> is <c>null</c> for a hive Linux does not back.
+/// </summary>
+internal readonly record struct RegistryLocation(string? FilePath, string? PrefixDirectory)
+{
+    /// <summary>
+    /// Refuses to write into a prefix Proton has not built yet. The application hive has no prefix and
+    /// needs no check: its folder is created once at startup by the data layout.
+    /// </summary>
+    public void EnsurePrefixInitialized(string keyName)
+    {
+        if (PrefixDirectory is { } prefix)
+        {
+            WinePrefixLayout.EnsureInitialized(prefix, $"写入注册表键 {keyName}");
+        }
+    }
 }

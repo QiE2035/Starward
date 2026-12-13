@@ -241,9 +241,11 @@ public sealed class WineRegistryFile
     private static void WriteAtomic(string path, string text)
     {
         var directory = Path.GetDirectoryName(Path.GetFullPath(path));
-        if (!string.IsNullOrEmpty(directory))
+        // 这里从不创建目录：pfx/ 只能由 Proton 建。我们造出来的 pfx 只有 user.reg，Proton 之后
+        // 会把它当半成品前缀，游戏读不到自己的设置（status.md F86）。
+        if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
         {
-            Directory.CreateDirectory(directory);
+            throw new DirectoryNotFoundException($"Registry file directory does not exist: {directory}. A Wine prefix is created by Proton, not by the registry writer.");
         }
 
         if (File.Exists(path))

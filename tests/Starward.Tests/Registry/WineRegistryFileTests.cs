@@ -122,4 +122,32 @@ WINE REGISTRY Version 2
         var file = WineRegistryFile.Parse(Sample);
         Assert.Throws<ArgumentException>(() => file.ReplaceSectionRaw(@"Software\Nope", "[Software\\Other] 1\n\"x\"=dword:00000001\n"));
     }
+
+    /// <summary>
+    /// A prefix directory only Proton may create. This writer used to call <c>Directory.CreateDirectory</c>,
+    /// which left a bare <c>pfx/user.reg</c> behind and made Proton treat the prefix as half built (F86).
+    /// </summary>
+    [Fact]
+    public void Saving_refuses_to_create_a_missing_directory()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "starward-missing-" + Guid.NewGuid().ToString("N"));
+        var path = Path.Combine(directory, "pfx", "user.reg");
+        try
+        {
+            var file = WineRegistryFile.Parse(Sample);
+            file.SetString(@"Software\miHoYoSDK", "Name", "王五");
+
+            var error = Assert.Throws<DirectoryNotFoundException>(() => file.Save(path));
+
+            Assert.Contains("created by Proton", error.Message);
+            Assert.False(Directory.Exists(Path.GetDirectoryName(path)));
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+    }
 }

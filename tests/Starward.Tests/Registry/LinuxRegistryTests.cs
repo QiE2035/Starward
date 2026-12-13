@@ -11,6 +11,7 @@ namespace Starward.Tests.Registry;
 /// The registry seam upstream reads through: game keys land in the prefix's <c>user.reg</c>, application keys
 /// in the app hive. Each case builds a throwaway data root, so no prefix and no game is involved.
 /// </summary>
+[Collection("registry")]
 public class LinuxRegistryTests : IDisposable
 {
     private const string GenshinKey = @"HKEY_CURRENT_USER\Software\miHoYo\原神";
@@ -22,7 +23,9 @@ public class LinuxRegistryTests : IDisposable
     public LinuxRegistryTests()
     {
         _root = Path.Combine(Path.GetTempPath(), "starward-registry-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(Path.Combine(_root, "prefixes", "hk4e_cn", "pfx"));
+        string prefix = Path.Combine(_root, "prefixes", "hk4e_cn", "pfx");
+        Directory.CreateDirectory(Path.Combine(prefix, "drive_c"));
+        File.WriteAllText(Path.Combine(prefix, "system.reg"), "WINE REGISTRY Version 2\n");
         File.WriteAllText(PrefixFile, """
             WINE REGISTRY Version 2
             ;; All keys relative to \\User\\S-1-5-21-0-0-0-1000
