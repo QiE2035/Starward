@@ -618,16 +618,36 @@ P3 删掉 head 之后，上游对这些类型的反向依赖一并消失：
 
 检查方法（必须为空）：`grep -rn "Starward\.LinuxApp" src/`。
 
-## 2.15 视频壁纸（libvlc 解码 + WriteableBitmap 上屏）
+## 2.15 视频壁纸（mpv 解码 + 外部 GL 纹理上屏）
 
-上游用 `Windows.Media.Playback.MediaPlayer` + `CopyFrameToVideoSurface` 拿帧，再用 Win2D 的 `CanvasImageSource` 当 `Image.Source`。这两步在 Linux 上都不成立：
+上游用 `Windows.Media.Playback.MediaPlayer` + `CopyFrameToVideoSurface` 拿帧，再用 Win2D 的 `CanvasImageSource` 当 `Image.Source`。这两步在 Linux 上都不成立。
+
+**2026-12-14 起走的是 mpv render API**：`libmpv` 把帧直接渲染进我们建的 GL 纹理（FBO），XAML 侧用一个 `SKCanvasElement`（`Uno.WinUI.Graphics2DSK`）把同一张纹理包成 `SKImage` 画进 Skia 帧画布——解码与呈现都不经过 CPU 帧缓冲，分辨率与帧率等于源，`MaxFrameEdge` 那个降级已删除。下表保留两条历史路线的记录，然后是当前实现。
 
 | 环节 | 上游做法 | Linux 事实 | 我们的做法 |
 |---|---|---|---|
-| 解码 | `MediaPlayer`（Media Foundation） | Uno 的 Skia 后端把 `CopyFrameToVideoSurface` 实现成 `TryRaiseNotImplemented`（`src/Uno.WinRT/Generated/3.0.0.0/Windows.Media.Playback/MediaPlayer.cs:403`），**永远拿不到帧** | `src/Starward.Linux/Video/VideoWallpaperPlayer.cs`：`LibVLCSharp` 驱动系统 libvlc，`SetVideoCallbacks` 回调里把 BGRA 帧拷出来；画面压到 1280 边、`chroma="RV32"` |
-| 上屏 | `Image.Source = CanvasImageSource` | Win2D 的 `CanvasImageSource` 在 Uno 里只是个 `ImageSource` 子类，XAML 渲染管线不认识，**一帧都画不出来**（实测：帧回调每秒 30+ 次、界面纹丝不动） | `AppBackground.xaml` 加一个 `Image x:Name="VideoOutput"`，每帧写 `WriteableBitmap.PixelBuffer` 后 `Invalidate()`；`src/Starward.Linux/Drawing/CanvasBitmap.cs` 的 `SetPixelBytes` 只给缩略图/截图那条链用 |
+| 解码（旧） | `MediaPlayer`（Media Foundation） | Uno 的 Skia 后端把 `CopyFrameToVideoSurface` 实现成 `TryRaiseNotImplemented`（`src/Uno.WinRT/Generated/3.0.0.0/Windows.Media.Playback/MediaPlayer.cs:403`），**永远拿不到帧** | 2026-12-13 用 `LibVLCSharp` 驱动系统 libvlc，`SetVideoCallbacks` 回调里拷出 BGRA 帧（压到 1280 边、`chroma="RV32"`）；该文件 2026-12-14 已删除 |
+| 上屏（旧） | `Image.Source = CanvasImageSource` | Win2D 的 `CanvasImageSource` 在 Uno 里只是个 `ImageSource` 子类，XAML 渲染管线不认识，**一帧都画不出来**（实测：帧回调每秒 30+ 次、界面纹丝不动）。`Image` + `WriteableBitmap` 能出画面，但每帧三次整帧拷贝 + 一次纹理重建 | 2026-12-13 曾用 `Image x:Name="VideoOutput"` + `WriteableBitmap.PixelBuffer` + `Invalidate()`（`CanvasBitmap.SetPixelBytes` 只服务缩略图/截图） |
 
-证据（2026-12-13 本机实测）：绝区零游戏页壁纸连拍两张相隔 2 s 的截图，`compare -metric AE` = 143654（11.3% 像素变化），画面是逐渐推近的动画；解码器单测 `tests/Starward.Tests/Background/VideoWallpaperPlayerTests.cs` 用 `fixtures/video/sample.webm`（2 s、320×180、35 KB）断言「≥3 种不同帧、宽度压到 1280 以内」。截图 `screenshots/game-page-video-background-zzz.png`。
+证据（2026-12-13 本机实测，旧链路）：绝区零游戏页壁纸连拍两张相隔 2 s 的截图，`compare -metric AE` = 143654（11.3% 像素变化），画面是逐渐推近的动画；解码器单测 `tests/Starward.Tests/Background/VideoWallpaperPlayerTests.cs` 用 `fixtures/video/sample.webm`（2 s、320×180、35 KB）断言「≥3 种不同帧、宽度压到 1280 以内」。截图 `screenshots/game-page-video-background-zzz.png`。
+
+### 2.15.1 当前实现：mpv render API（2026-12-14）
+
+| 环节 | 上游做法 | Linux 事实 | 我们的做法 |
+|---|---|---|---|
+| 解码 | `MediaPlayer`（Media Foundation） | Uno 把 `CopyFrameToVideoSurface` 实现成 `TryRaiseNotImplemented`；libvlc 的 vmem 回调只能拿 CPU 帧，硬解在 vmem 下不可用（VLC 官方 header 原话） | `src/Starward.Linux/Video/MpvRenderPlayer.cs`：`libmpv` 的 render API（`MPV_RENDER_API_TYPE_OPENGL`）把帧画进我们建的纹理，`hwdec=auto` → NVIDIA 上走 `nvdec` |
+| 上屏 | `Image.Source = CanvasImageSource` | `CanvasImageSource` 不在 Uno 的渲染管线里；`SKCanvasElement` 可以在 Skia 帧画布上直接画 | `src/Starward.Linux/Video/MpvVideoSurface.cs`（`SKCanvasElement`）：每帧 `RenderFrame()` 后用 `SKImage.FromAdoptedTexture` 借用同一张纹理，`canvas.DrawImage` 等比铺满、居中裁切 |
+| 上下文 | 无此问题（D3D11 单设备） | 画布所属的 `GRContext` 与 GL 上下文由 Uno 的 Skia 后端持有，`SKCanvasElement.RenderOverride` 拿不到 | fork 补丁 P33（`IGraphicsContextProvider` + `SKCanvasElement.RenderContext`）与 P34（`X11OpenGLGraphicsContext.MakeCurrent` 绑 pbuffer） |
+
+三个必须记住的坑（都真机踩过）：
+
+1. `glTexImage2D` 的**内部格式**要用 sized 的 `GL_RGBA8`（`0x8058`），**外部格式**要用 unsized 的 `GL_RGBA`。两者都写 `0x8058` → `GL_INVALID_ENUM`、FBO 恒 `INCOMPLETE_ATTACHMENT`、mpv 静默退到 dumb mode（全黑）。
+2. `SKImage.FromAdoptedTexture` 是**接管**语义（SkiaSharp 文档：图像释放时 Skia 会删除或回收该纹理）。每帧 `using` 掉它等于每帧删掉自己的纹理，第 2 帧起 mpv 画在已删除的纹理上 → 屏幕恒黑。图像必须与纹理同寿命缓存，纹理重建时才释放。
+3. 外部渲染器在 paint 阶段请求「当前上下文」时，窗口的默认帧缓冲对它不是完整 FBO，`glGetString(GL_VERSION)` 会返回 NULL，mpv 于是判定 `not supported`。要绑一个 pbuffer，且 `glXChooseFBConfig` 返回的每个 config 都得试——pbuffer 与 context 的 FBConfig 不匹配时 `glXMakeCurrent` 静默失败。
+
+证据（2026-12-14 本机实测，当前链路）：绝区零游戏页壁纸连拍两张相隔 2 s 的截图 `compare -metric AE` = 297728（16.9% 像素变化，`screenshots/mpv-video-background-zzz.png` 为其中一帧）；稳态 CPU 由 `/proc/<pid>/stat` 的 utime+stime 差值算出 **26.5%（单核）**，进程 RSS ≈ 1.4 GB。`hwdec=auto` 下 mpv 日志打印 `Using hardware decoding (nvdec).`。「是否真的硬解」在本机 8 秒同一段 1080p60 VP9 上的对照（`/tmp/mpvprobe/probe.c`，EGL 离屏）：`--hwdec=nvdec` 单核 11.7–17.6%、`--hwdec=no` 46.1%。
+
+**画质口径（2026-12-13 补记）**：上游这条链**不降级**——分辨率取 `PlaybackSession.NaturalVideoWidth/Height`（1080p 原尺寸），帧率跟随源（`VideoFrameAvailable` 逐帧触发），唯一的丢弃是 `_videoSemaphore.Wait(0)` 的忙则丢帧（防排队，不改画质）。它敢这么做的前提是整条链零 CPU 拷贝：MF/D3D11 纹理 → `CopyFrameToVideoSurface`（GPU→GPU）→ Win2D 合成表面 → DWM 模糊。旧链路（libvlc vmem）只能拿 CPU BGRA、硬解不可用，曾用 `MaxFrameEdge = 1280` 把 1080p 压到 1280 边再放大，那是一次**偏离上游的降级**。2026-12-14 换成 mpv render API 后该降级已删除：纹理按元素的设备像素尺寸建（1200×652 逻辑 × 1.5 = 1800×978），帧率跟随源，`R11.13` 的画质口径重新成立。
 
 **顺带删掉的 Windows 残留**：`src/Starward/Features/Codec/VP9Helper.cs`（Windows VP9 Video Extensions 的注册表检测与 MF 变换注册）整删；`BackgroundViewPage.xaml` 里「建议安装 VP9 视频扩展」的提示行一并删掉——libvlc 自带 VP9/Vorbis。
 

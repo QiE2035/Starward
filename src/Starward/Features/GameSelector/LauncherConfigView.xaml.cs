@@ -633,6 +633,9 @@ public sealed partial class LauncherConfigView : UserControl
     {
         GameInfos = null;
         ListView_LauncherConfig.SelectedItem = null;
+        // Uno 下把 SelectedItem 设成 null 不会把 SelectedIndex 归零；不归零的话，ShowGameInfosIfNoGames
+        // 再把索引设回同一个值时 SelectionChanged 不触发，回来以后卡片行就一直是空的。
+        ListView_LauncherConfig.SelectedIndex = -1;
         Grid_Background.Opacity = 0;
         Grid_InstalledGames.Visibility = Visibility.Visible;
     }
