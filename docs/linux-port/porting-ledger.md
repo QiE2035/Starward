@@ -595,9 +595,17 @@ Windows 上这条链路靠 `WTSRegisterSessionNotification(WindowHandle, 0)`，S
 | **平台替代**（保留） | `Capture`（`org.freedesktop.portal.Screenshot`）、`Web`（回环静态宿主）、`Imaging`（缩略图）、`Gamepad`（`KEY_*`/evdev 映射）、`Update`（AUR RPC）、`Widget`（Skia 卡片渲染）、`Accounts`（Wine 账号快照） | 上游对应 Windows 实现：WinRT 截图/`WebResourceRequested`/WIC/GameInput/自更新/Widget 宿主/注册表凭据。我们不再实现"同样的功能层"，只提供被调用的系统能力 |
 | **删除** | `Passport` | 登录冻结（`R8.1`/`R8.5`），无调用方 |
 | **改法** | `Data`（应改成构建期生成的 schema，不手写） | 现为手写模型，上游 `Database` 已有权威 schema |
-| **待定案** | `Gacha`、`GameRecord`、`SelfQuery`、`PlayTime`、`Settings`、`Ui`、`Hosting`、`GameInstall`、`Background` | 这九个目录里有的是"服务封装"（可能重复），有的是"页面壳"（路线 B 产物）。逐个按"上游是否已有同名服务/页面"判定：有 → 删；没有且是平台必须 → 留下并写入上表 |
+| **已删 ↓**（2026-12-13 已删重复实现） | `Gacha`、`GameRecord`、`PlayTime`、`GameSetting`、`Ui`、`Hosting`、`GameInstall` | 19 文件 3217 行，上游 `Features/` 下已有同职责实现（`GachaService`/`GameRecordService`/`PlayTimeRecordService`/`GameSettingService`/`GameInstallService`），应用运行时一处都不走，只被「为它们自己写的」测试引用 → 连同 16 个测试文件 + `GameIconServiceTests` 里 1 个依赖 `CoreClientFactory` 的联网用例删除；`dotnet build` 0 错、`dotnet test` 基线 424 → 312（`status.md` F74） |
+| **待定案** | `SelfQuery`、`Settings`（`AppSettings.cs`，当前被 `AppSettingsTests` 覆盖、真机读写走它）、`Background` | 剩下这三个目录按同一判据逐个验：上游已有同名服务/页面 → 删；没有且是平台必须 → 留并写入上表 |
 
 待定案的逐个结论在 P4 验收时落到本表，不留"以后再判"。
+
+**2026-12-13 判定记录（删重复实现）**：`Gacha`/`GameRecord`/`PlayTime`/`GameSetting`/`Ui`/`Hosting`/`GameInstall` 七个目录的实现已删除，保留 `Gamepad`/`Update`/`Widget`/`Accounts`/`Imaging`（上表「平台替代」）与 `Tray`/`Passport`/`Web/LocalContentHost.cs`（待接线/待议）。
+
+判定方法（两条教训，写在这里供后续复用）：
+1. **可达性不能只按类型名匹配**：`WinRT.CastExtensions.As<T>()`（`src/Starward.Linux/Interop/WinRtCastExtensions.cs`）是扩展方法，被上游 7 处按**方法名**调用（`Features/Background/AccentColorHelper.cs:40`、`Features/Codec/ImageThumbnail.cs:144,187`、`Helpers/AccentColorHelper.cs:37`、`Helpers/SystemBackdropHelper.cs:89,130`、`Features/Screenshot/ScreenCaptureHelper.cs:101,118`、`Features/Screenshot/ScrollViewerExtensions.cs:20,26`），一度被误判成零引用；`partial` 类、XML `cref`、XAML `x:Bind` 也属同类漏判面。
+2. **被测试钉住 ≠ 活代码**：`tests/` 里 30 个文件 168 个用例只为这些重复实现而写，`grep` 命中只说明测试存在，不说明产品走到。判据是「应用运行时是否调用它」，证据要到调用链（上游文件里的 `new`/成员调用）或真机日志，不能停在引用计数。
+
 
 ## 2.14 head 提供的类型（已随 head 一起消失）
 

@@ -9,7 +9,6 @@ using SkiaSharp;
 using Starward.Core;
 using Starward.Core.HoYoPlay;
 using Starward.Linux.Games;
-using Starward.Linux.Hosting;
 using Xunit;
 
 namespace Starward.Tests.Games;
@@ -109,27 +108,6 @@ public class GameIconServiceTests
         var service = new GameIconService(_folder, new HttpClient(new StubHandler(OnePixelPng)));
 
         Assert.Null(await service.GetAsync(Info("hk4e_cn", null, null)));
-    }
-
-
-    [Fact]
-    public async Task The_live_api_supplies_icons_for_the_installed_games()
-    {
-        if (Environment.GetEnvironmentVariable("STARWARD_LIVE") != "1")
-        {
-            return;
-        }
-
-        var service = new GameIconService(_folder);
-        IReadOnlyList<GameIcon> icons = await service.RefreshAllAsync(CoreClientFactory.CreateHoYoPlayClient());
-
-        Assert.NotEmpty(icons);
-        GameIcon cn = Assert.Single(icons, x => x.Path.EndsWith("hk4e_cn.png", StringComparison.Ordinal));
-        Assert.True(cn.Bytes > 1000, $"icon is only {cn.Bytes} bytes");
-        using var decoded = SKBitmap.Decode(cn.Path);
-        Assert.NotNull(decoded);
-        Assert.True(decoded.Width >= 48, $"unexpected icon width {decoded.Width}");
-        Assert.True(File.Exists(cn.Path + ".md5"));
     }
 
 
