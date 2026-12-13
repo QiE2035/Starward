@@ -153,6 +153,7 @@
 | R11.10 | 上游依赖缺能力 → fork 即用，PR 顺带；每处补丁记 `patches.md`。**补丁的权威形态是 fork 分支 + commit**，`docs/linux-port/uno-patches/` 已于 2026-12-13 删除，复现只看 fork commit | ✅（2026-12-13 更新） |
 | R11.11 | `Starward.HPatch` **保留原版**（纯托管 hdiff 补丁引擎）：`Starward.GameInstall` 的分块/整包更新要用（`ChunkUpdateStep`、`PackageUpdateStep`），与自更新无关 | ✅（2026-12-09 更正“零引用”的误判） |
 | R11.12 | 无源码的依赖只允许两种处置：**引用原版**（能跑就不碰），或**一个职责单一的薄适配库**（仓库内，头部写清对应关系）；禁止把反编译源码成批搬进仓库 | ✅（2026-12-09 用户裁定） |
+| R11.13 | 视频壁纸的**画质口径与上游一致**：分辨率取 `PlaybackSession.NaturalVideoWidth/Height`、帧率跟随源（上游 `MediaPlayer` + `CopyFrameToVideoSurface` + `CanvasImageSource` 就是原尺寸原帧率，没有任何降采样或节流）。**不允许用降分辨率、降帧率、降色深换 CPU**；优化只能落在拷贝链、帧调度、纹理复用、GPU 路径上。当前 `VideoWallpaperPlayer.MaxFrameEdge = 1280` 属待移除的偏离（例外表） | 🟡（2026-12-13 记录，待优化时移除） |
 
 ## 12. 构建与项目结构
 

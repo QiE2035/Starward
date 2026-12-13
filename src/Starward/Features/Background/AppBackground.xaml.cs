@@ -422,17 +422,14 @@ public sealed partial class AppBackground : UserControl
 
 
     /// <summary>
-    /// 视频壁纸的解码器。
+    /// 视频壁纸的播放器（mpv → GPU 纹理，见 <see cref="MpvVideoSurface"/>）。
     /// </summary>
     /// <remarks>
     /// 不用 <see cref="MediaPlayer"/>：Uno 在 Skia 下把 <c>CopyFrameToVideoSurface</c> 实现成
-    /// <c>NotImplementedException</c>，拿不到任何一帧，画面只能停在静图。这里直接用 libvlc 解码成 BGRA。
+    /// <c>NotImplementedException</c>，拿不到任何一帧。也不用逐帧回吐 BGRA 再写 <c>WriteableBitmap</c>：
+    /// 那会在 UI 线程上每帧做一次整帧内存拷贝（1080p60 约 500 MB/s），开着壁纸就能吃掉一个核。
     /// </remarks>
-    private VideoWallpaperPlayer? _videoWallpaper;
-
-    private WriteableBitmap? _videoBitmap;
-
-    private SemaphoreSlim _videoSemaphore = new SemaphoreSlim(1, 1);
+    private MpvVideoSurface VideoPlayer => VideoOutput;
 
     public bool IsVideoPlaying { get; set => SetProperty(ref field, value); }
 
@@ -479,94 +476,14 @@ public sealed partial class AppBackground : UserControl
     /// 启动视频壁纸。
     /// </summary>
     /// <remarks>
-    /// 上游在这里检查 Windows 的 VP9 Video Extensions 并注册 Media Foundation 解码器；libvlc 自带
-    /// VP9/Vorbis，那套扩展检测在 Linux 上没有意义，所以只保留「有没有可用的解码器」这一层判断。
+    /// 上游在这里检查 Windows 的 VP9 Video Extensions 并注册 Media Foundation 解码器；mpv 自带 ffmpeg，
+    /// VP9/AV1 与硬解都由它和驱动负责，那套扩展检测在 Linux 上没有意义。
     /// </remarks>
     private void StartMediaPlayer(string file)
     {
-        _videoWallpaper = VideoWallpaperPlayer.TryCreate();
-        if (_videoWallpaper is null)
-        {
-            _logger.LogWarning("libvlc is not available, the video background stays a still image");
-            return;
-        }
-        _videoWallpaper.FrameReady += VideoWallpaper_FrameReady;
-        _videoWallpaper.Failed += VideoWallpaper_Failed;
-        _videoWallpaper.Play(file);
+        VideoPlayer.Visibility = Microsoft.UI.Xaml.Visibility.Visible;
+        VideoPlayer.Play(file);
         IsVideoPlaying = true;
-    }
-
-
-    /// <summary>
-    /// 把一帧画到壁纸上。
-    /// </summary>
-    private void VideoWallpaper_FrameReady(byte[] bgra, int width, int height)
-    {
-        // libvlc 在自己的线程上回调；壁纸是每帧都要重画的，直接投递到 UI 线程，
-        // 拿不到信号量就丢帧（宁可掉帧也不要排队堆积）。
-        if (!_videoSemaphore.Wait(0))
-        {
-            return;
-        }
-        var dispatcherQueue = DispatcherQueue;
-        bool queued = dispatcherQueue is not null && dispatcherQueue.TryEnqueue(() =>
-        {
-            try
-            {
-                if (_videoBitmap is null
-                    || _videoBitmap.PixelWidth != width || _videoBitmap.PixelHeight != height)
-                {
-                    _videoBitmap = new WriteableBitmap(width, height);
-                    VideoOutput.Source = _videoBitmap;
-                    VideoOutput.Visibility = Microsoft.UI.Xaml.Visibility.Visible;
-                }
-                using (var stream = _videoBitmap.PixelBuffer.AsStream())
-                {
-                    stream.Position = 0;
-                    stream.Write(bgra, 0, Math.Min(bgra.Length, (int)_videoBitmap.PixelBuffer.Length));
-                }
-                _videoBitmap.Invalidate();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Draw a video background frame");
-            }
-            finally
-            {
-                _videoSemaphore.Release();
-            }
-        });
-        if (!queued)
-        {
-            // The dispatcher is shutting down (window closing, application exiting): nobody will ever run the
-            // lambda, so its "finally" never releases the slot. Hand the slot back here, otherwise every later
-            // frame fails Wait(0) and the video background is stuck on the frame it reached.
-            _videoSemaphore.Release();
-            if (!_videoFrameDropped)
-            {
-                _videoFrameDropped = true;
-                _logger.LogWarning("The dispatcher refused a video background frame, the picture stays as it is");
-            }
-        }
-        else
-        {
-            _videoFrameDropped = false;
-        }
-    }
-
-
-    /// <summary>Set once per run of refused frames, so a dying window logs a single line instead of one per frame.</summary>
-    private bool _videoFrameDropped;
-
-
-    private void VideoWallpaper_Failed(string message)
-    {
-        _logger.LogError("Video background playback failed: {Message}", message);
-        DispatcherQueue?.TryEnqueue(() =>
-        {
-            IsVideoPlaying = false;
-            InAppToast.MainWindow?.Warning(Lang.AppBackground_VideoDecodingFailed);
-        });
     }
 
 
@@ -604,16 +521,8 @@ public sealed partial class AppBackground : UserControl
 
     private void DisposeVideoResource()
     {
-        if (_videoWallpaper is not null)
-        {
-            _videoWallpaper.FrameReady -= VideoWallpaper_FrameReady;
-            _videoWallpaper.Failed -= VideoWallpaper_Failed;
-            _videoWallpaper.Dispose();
-            _videoWallpaper = null;
-        }
-        _videoBitmap = null;
-        VideoOutput.Source = null;
-        VideoOutput.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
+        VideoPlayer.Stop();
+        VideoPlayer.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
         IsVideoPlaying = false;
         BackgroundImageSource = null;
     }
@@ -659,7 +568,7 @@ public sealed partial class AppBackground : UserControl
     {
         try
         {
-            if (_videoWallpaper is not null)
+            if (VideoPlayer.Source is not null)
             {
                 if (message.Activate)
                 {
@@ -681,7 +590,7 @@ public sealed partial class AppBackground : UserControl
     /// </summary>
     private void SetVideoPaused(bool paused, string reason)
     {
-        _videoWallpaper?.SetPaused(paused);
+        VideoPlayer.SetPaused(paused);
         if (_videoPaused != paused)
         {
             _videoPaused = paused;

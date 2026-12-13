@@ -5,6 +5,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:local="using:Starward.Features.Background"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:lin="using:Starward.Linux.Video"
              xmlns:sc="using:Starward.Controls"
              xmlns:swi="using:Scighost.WinUI.ImageEx"
              x:DefaultBindMode="OneWay"
@@ -24,12 +25,11 @@
                      Stretch="UniformToFill"
                      Style="{ThemeResource AppBackgroundImageExStyle}" />
 
-        <!--  视频壁纸逐帧写入这里。Win2D 的 CanvasImageSource 不是 XAML 认识的图像源，Uno 画不出来，所以用 WriteableBitmap 自己刷。  -->
-        <Image x:Name="VideoOutput"
-               HorizontalAlignment="Center"
-               VerticalAlignment="Center"
-               Stretch="UniformToFill"
-               Visibility="Collapsed" />
+        <!--  视频壁纸：mpv 把画面渲染进 GPU 纹理，这里直接以纹理作画，不经过 CPU 帧缓冲（见 docs/linux-port/porting-ledger.md §2.15）。  -->
+        <lin:MpvVideoSurface x:Name="VideoOutput"
+                             HorizontalAlignment="Stretch"
+                             VerticalAlignment="Stretch"
+                             Visibility="Collapsed" />
 
         <swi:ImageEx HorizontalAlignment="Center"
                      VerticalAlignment="Center"

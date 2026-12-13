@@ -629,6 +629,8 @@ P3 删掉 head 之后，上游对这些类型的反向依赖一并消失：
 
 证据（2026-12-13 本机实测）：绝区零游戏页壁纸连拍两张相隔 2 s 的截图，`compare -metric AE` = 143654（11.3% 像素变化），画面是逐渐推近的动画；解码器单测 `tests/Starward.Tests/Background/VideoWallpaperPlayerTests.cs` 用 `fixtures/video/sample.webm`（2 s、320×180、35 KB）断言「≥3 种不同帧、宽度压到 1280 以内」。截图 `screenshots/game-page-video-background-zzz.png`。
 
+**画质口径（2026-12-13 补记）**：上游这条链**不降级**——分辨率取 `PlaybackSession.NaturalVideoWidth/Height`（1080p 原尺寸），帧率跟随源（`VideoFrameAvailable` 逐帧触发），唯一的丢弃是 `_videoSemaphore.Wait(0)` 的忙则丢帧（防排队，不改画质）。它敢这么做的前提是整条链零 CPU 拷贝：MF/D3D11 纹理 → `CopyFrameToVideoSurface`（GPU→GPU）→ Win2D 合成表面 → DWM 模糊。我们这边因为 vmem 回调只能拿 CPU BGRA，硬解不可用，链路变成「软解 + swscale 缩放 + 三次整帧拷贝（原生→`byte[]`→`IBuffer`→`SKImage.FromPixelCopy`）+ 每帧 `DisposeTexture`/`CreateTexture`」，60 fps 源视频下每帧 3.5 MB×4 的流量与一次纹理重建。因此 `VideoWallpaperPlayer.MaxFrameEdge = 1280` 是**偏离上游的临时降级**，见例外表；优化方向是去掉它、复用纹理、把丢帧判断提到原生拷贝之前，而不是继续压画质。
+
 **顺带删掉的 Windows 残留**：`src/Starward/Features/Codec/VP9Helper.cs`（Windows VP9 Video Extensions 的注册表检测与 MF 变换注册）整删；`BackgroundViewPage.xaml` 里「建议安装 VP9 视频扩展」的提示行一并删掉——libvlc 自带 VP9/Vorbis。
 
 ## 3. 例外表（临时实现）
@@ -644,6 +646,7 @@ P3 删掉 head 之后，上游对这些类型的反向依赖一并消失：
 | `Features/Screenshot/ScrollViewerExtensions.cs` | 直接读 WinRT 私有接口（`7cc9bcb8-…`）的原始 vtable，WinRT 之外不存在 | `src/Starward.Linux/Screenshot/ScrollViewerExtensions.cs`（恒 false、设置空转） | 出现受支持的“缩放时忽略滚轮”手段 | 临时 |
 | `Microsoft.Windows.Storage.Pickers`（WinAppSDK 1.7 文件选择器） | WinAppSDK 专属命名空间，Uno 未提供 | `src/Starward.Linux/Storage/Pickers.cs`（转发到 Uno 的 `Windows.Storage.Pickers`，经 GTK/portal 弹窗；忽略 `WindowId`，不做所属窗口模态） | Uno 提供原生实现 | 临时 |
 | `Features/GameLauncher/GameLauncherPage.xaml`、`Features/GameInstall/PreDownloadButton.xaml`（文字阴影） | `cu:AttachedDropShadow` 在 Uno 7 上**运行时不可加载**：`CommunityToolkit.WinUI.Extensions` 8.2/8.3 的 `net9.0` 构建引用 `Microsoft.UI.Xaml.IDependencyObjectStoreProvider` 与 `DependencyObjectStore`，这两个类型在 Uno 7 已被删除（`ilspycmd -l i` 为空）；8.2 与 8.3 都一样，升版本不解决 | **2026-12-12 改为元素级补偿**：删掉 4 处 `cu:Effects.Shadow` 与两处 `AttachedDropShadow` 资源（含 `Border_TextShadowTarget`），四个位置写 `Shadow="{ThemeResource ThemeShadow}" Translation="0,2,8"`（上游 `App.xaml:26` 已有该资源）。差异：上游是字形投影、现在是元素轮廓投影 | CommunityToolkit 发布面向 Uno 7 的构建 | 临时（例外 E1）。元素级补偿已落地、页面加载无误，但两条提示行要特定状态才可见，实际投影未截到（`status.md` §4 P1 行） |
+| `Features/Background/AppBackground.xaml.cs`（视频壁纸分辨率） | 上游按 `NaturalVideoWidth/Height` 原尺寸上屏；我们走 CPU 帧链路（软解 + 三次整帧拷贝 + 每帧重建纹理），原尺寸在 1080p60 源上 CPU 占用高 | `src/Starward.Linux/Video/VideoWallpaperPlayer.cs` 的 `MaxFrameEdge = 1280`（等比压到 1280 边再放大到窗口） | 拷贝链优化落地（纹理复用 + 丢帧前置 + 必要时 GPU 路径）后移除，恢复 `R11.13` 的原尺寸原帧率 | 临时（降级） |
 | `Microsoft.Graphics.Canvas.Brushes` | Win2D 命名空间，Uno 无同名空间 | `src/Starward.Linux/Drawing/CanvasBrushes.cs`（只声明空命名空间，上游只用 XAML 画刷） | 上游用到具体 Win2D 画刷类型 | 临时 |
 
 ## 4. 临时页面清单（已清空）
