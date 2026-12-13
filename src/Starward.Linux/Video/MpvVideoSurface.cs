@@ -23,8 +23,15 @@ public sealed class MpvVideoSurface : SKCanvasElement
     private bool _renderContextFailed;
     private int _contextRetries;
     private bool _reportedBorrowFailure;
+    private int _nullImages;
+    private int _drawnImages;
+    private int _paints;
+    private void ReportCounters() => Logger.Info($"[diag] drawn={_drawnImages} null={_nullImages}");
     private bool _reportedFirstPaint;
     private bool _reportedContextMissing;
+    private bool _reportedContextLost;
+    private string? _playingFile;
+    private bool _frameCallbackAttached;
 
     // 设备像素尺寸，用来给 mpv 定渲染目标；跟着元素大小和 DPI 变。
     private int _targetWidth;
@@ -33,6 +40,9 @@ public sealed class MpvVideoSurface : SKCanvasElement
     public MpvVideoSurface()
     {
         IsHitTestVisible = false;
+        Loaded += (_, _) => Logger.Info($"[diag] loaded size={ActualWidth}x{ActualHeight} vis={Visibility}");
+        SizeChanged += (_, e) => Logger.Info($"[diag] size changed to {e.NewSize.Width}x{e.NewSize.Height}");
+        Unloaded += (_, _) => Logger.Info("[diag] unloaded");
     }
 
     /// <summary>当前播放的文件；null 表示还没开始。</summary>
@@ -55,6 +65,7 @@ public sealed class MpvVideoSurface : SKCanvasElement
         _file = file;
 
         // 播放器在 LinuxEntryPoint 里预热（mpv 句柄只能在 Uno 启动前创建），这里只接管它的"有新帧"回调。
+        if (_paints < 3) { Logger.Info("[diag] step A"); }
         MpvRenderPlayer? player = MpvRenderPlayer.Shared;
         if (player is null)
         {
@@ -85,12 +96,24 @@ public sealed class MpvVideoSurface : SKCanvasElement
 
     protected override void RenderOverride(SKCanvas canvas, Size area)
     {
+        if (_paints < 3 || _paints % 60 == 0)
+        {
+            Logger.Info($"[diag] paint #{_paints} area={area.Width}x{area.Height} file={(string.IsNullOrEmpty(_file) ? "none" : "set")} vis={Visibility}");
+        }
+
         if (area.Width < 1 || area.Height < 1)
         {
             return;
         }
 
-        if (_file is null)
+        // 实验开关：把 mpv 的 GL 纹理合成进 Uno 的 Skia 画布这条路还没走通（宿主 present 在同一上下文里
+        // 收尾，mpv 留下的状态会污染整窗）。默认关闭，只留静态海报，等渲染改到 paint 之外再打开。
+        if (Environment.GetEnvironmentVariable("STARWARD_MPV_EXPERIMENT") is not "1")
+        {
+            return;
+        }
+
+        if (_file is null || Environment.GetEnvironmentVariable("STARWARD_VIDEO_OFF") is "1")
         {
             return;
         }
@@ -115,44 +138,119 @@ public sealed class MpvVideoSurface : SKCanvasElement
             return;
         }
 
+        if (_paints < 3) { Logger.Info("[diag] passed the context null check"); }
         if (_renderContextFailed)
         {
+            if (_paints < 3) { Logger.Info("[diag] flagged: render context failed earlier"); }
             return;
         }
 
         MpvRenderPlayer? player = MpvRenderPlayer.Shared;
         if (player is null)
         {
+            if (_paints < 3) { Logger.Warn("[diag] return: no shared player"); }
             return;
         }
 
-        if (!player.EnsureRenderContext())
+        bool ready;
+        try
         {
-            _renderContextFailed = true;
+            ready = player.EnsureRenderContext();
+        }
+        catch (Exception ex)
+        {
+            Logger.Error($"video: creating the mpv render context threw {ex.GetType().Name}: {ex.Message}");
             return;
         }
 
-        if (player.Width == 0)
+        if (_paints < 3) { Logger.Info($"[diag] step B ready={ready}"); }
+        if (!ready)
         {
-            // 渲染上下文是这一帧才建起来的：下面的 Play 会把文件塞进去，画面下一帧出现。
-            player.Play(_file);
+            if (!_renderContextFailed)
+            {
+                _renderContextFailed = true;
+                Logger.Warn("video: the mpv render context could not be created; the video background stays on the still image");
+            }
+            return;
         }
 
+        if (!string.Equals(_playingFile, _file, StringComparison.Ordinal))
+        {
+            // 只在换文件时装载：渲染上下文是某一帧才建起来的，而宽度要等 EnsureTarget 才有，
+            // 用它判断"上下文刚建好"会让每一帧都重新 loadfile，解码永远起不来。
+            _playingFile = _file;
+            if (!_frameCallbackAttached)
+            {
+                // 没有"有新帧"的回调就没有任何东西会触发重绘，画面停在第一帧。
+                _frameCallbackAttached = true;
+                player.AttachFrameCallback(Invalidate);
+            }
+
+            try
+            {
+                player.Play(_file);
+            }
+            catch (Exception ex)
+            {
+                Logger.Error($"video: mpv refused to load {_file}: {ex.GetType().Name}: {ex.Message}");
+            }
+        }
+
+        if (_paints < 3) { Logger.Info("[diag] step C"); }
         double scale = XamlRoot?.RasterizationScale ?? 1;
         int width = Math.Max(1, (int)Math.Ceiling(area.Width * scale));
         int height = Math.Max(1, (int)Math.Ceiling(area.Height * scale));
         _targetWidth = width;
         _targetHeight = height;
+
+        // 宿主在另一个线程上 present，present 会把上下文解绑；SKCanvasVisual 在本回调之前绑的那一次随时
+        // 可能已经失效（实测一半的帧里 glXGetCurrentContext 已经是 0）。所以贴着 GL 调用重新取一次绑定，
+        // 并且用我们自己的入口点验证它真的生效，不生效就重试。
+        bool bound = EnsureVerifiedContext();
+        if (_paints < 3) { Logger.Info($"[diag] ctx before bind ok={bound} shared={player is not null} width={player.Width}"); }
+        if (!bound)
+        {
+            if (!_reportedContextLost)
+            {
+                _reportedContextLost = true;
+                Logger.Warn("video: the OpenGL context could not be bound; the video background is skipped");
+            }
+            return;
+        }
+
         player.EnsureTarget(width, height);
 
         if (player.HasPendingFrame())
         {
-            player.RenderFrame();
+            // mpv 会改动借来上下文里的绑定/视口/混合/程序对象，而这张画布还没画完；还原成进门时的样子，
+            // 否则 Skia 用脏状态画剩下的元素，表现是整窗变黑。
+            using (MpvGlState.Capture())
+            {
+                player.RenderFrame();
+            }
+        }
+
+        _paints++;
+        if (_paints <= 5)
+        {
+            Logger.Info($"[diag] entry ctx=0x{LibGl.glXGetCurrentContext():X} drawable=0x{LibGl.glXGetCurrentDrawable():X} version={(LibGl.glGetString(LibGl.Version) == IntPtr.Zero ? "none" : "ok")}");
+        }
+        if (_paints % 30 == 0)
+        {
+            var pixel = player.ReadCenterPixel();
+            Logger.Info($"[diag] painted: target centre={pixel.R},{pixel.G},{pixel.B},{pixel.A} hasPending={player.HasPendingFrame()}");
+            ReportCounters();
+        }
+        if (player.RenderedFrames == 0)
+        {
+            // 纹理还没被 mpv 画过，此时借用就是一张未定义的图（实测表现为整片噪点）。
+            return;
         }
 
         SKImage? image = player.TakeFrameImage(context);
         if (image is null)
         {
+            _nullImages++;
             if (!_reportedBorrowFailure)
             {
                 _reportedBorrowFailure = true;
@@ -160,10 +258,30 @@ public sealed class MpvVideoSurface : SKCanvasElement
             }
             return;
         }
+        _drawnImages++;
 
         SKRect source = new(0, 0, image.Width, image.Height);
         SKRect destination = Fill(source, (float)area.Width, (float)area.Height);
-        canvas.DrawImage(image, source, destination, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+        canvas.DrawImage(image, source, destination, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None));
+    }
+
+    /// <summary>
+    /// 重新绑定 GL 上下文并确认生效。宿主在另一个线程 present 时会解绑，<see cref="SKCanvasElement"/> 在回调
+    /// 之前绑的那一次因此可能已经失效；这里用不回滚的绑定重来一次，由外层的 restore 作用域负责收尾。
+    /// </summary>
+    private bool EnsureVerifiedContext(int attempts = 8)
+    {
+        for (int attempt = 0; attempt < attempts; attempt++)
+        {
+            if (EnsureRenderContext() && LibGl.glXGetCurrentContext() != IntPtr.Zero)
+            {
+                return true;
+            }
+
+            System.Threading.Thread.Sleep(1);
+        }
+
+        return false;
     }
 
     /// <summary>等比铺满目标框并居中裁切——与上游 <c>Stretch=UniformToFill</c> 的观感一致。</summary>

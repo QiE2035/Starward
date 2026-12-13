@@ -273,6 +273,8 @@ internal sealed class MpvRenderPlayer : IDisposable
         LibGl.glBindFramebuffer(LibGl.Framebuffer, _framebuffer);
         LibGl.glFramebufferTexture2D(LibGl.Framebuffer, LibGl.ColorAttachment0, LibGl.Texture2D, _texture, 0);
         int afterAttach = LibGl.glGetError();
+        LibGl.glClearColor(0f, 0f, 1f, 1f);
+        LibGl.glClear(LibGl.ColorBufferBit);
         uint status = LibGl.glCheckFramebufferStatus(LibGl.Framebuffer);
         if (status != LibGl.FramebufferComplete)
         {
@@ -332,6 +334,10 @@ internal sealed class MpvRenderPlayer : IDisposable
             parameters[3] = new Mpv.RenderParam { Type = Mpv.RenderParamInvalid, Data = IntPtr.Zero };
 
             int error = LibMpv.mpv_render_context_render(_renderContext, parameters);
+            if (error >= 0)
+            {
+                _renderedFrames++;
+            }
             if (error < 0 && !_reportedRenderError)
             {
                 _reportedRenderError = true;
@@ -422,44 +428,22 @@ internal sealed class MpvRenderPlayer : IDisposable
 
         if (_texture == 0 || _framebuffer == 0 || _width == 0 || _height == 0)
         {
+            if (!_reportedTargetFailure)
+            {
+                _reportedTargetFailure = true;
+                IntPtr version = LibGl.glGetString(0x1F02);
+                Logger.Warn($"[diag] no target: texture={_texture} fbo={_framebuffer} {_width}x{_height} glVersion={(version == IntPtr.Zero ? "none" : Marshal.PtrToStringAnsi(version))} ctx=0x{LibGl.glXGetCurrentContext():X} drawable=0x{LibGl.glXGetCurrentDrawable():X} err=0x{LibGl.glGetError():X}");
+            }
             return null;
         }
 
-        uint texture = 0;
-        LibGl.glGenTextures(1, out texture);
-        int previousFramebuffer = 0;
-        int previousTexture = 0;
-        LibGl.glGetIntegerv(LibGl.FramebufferBinding, out previousFramebuffer);
-        LibGl.glGetIntegerv(LibGl.TextureBinding2D, out previousTexture);
-
-        try
+        // 直接借用 mpv 渲染的那张纹理：本方法在 RenderFrame 之后同步调用，mpv 不会在同一线程上同时改写它，
+        // 少一次 blit 就少一次整帧拷贝，也避免中转 FBO 的通路问题（实测中转纹理读出来是黑的）。
+        uint texture = _texture;
+        if (!_dumpedFrame)
         {
-            LibGl.glBindTexture(LibGl.Texture2D, texture);
-            LibGl.glTexImage2D(LibGl.Texture2D, 0, (int)LibGl.Rgba8, _width, _height, 0, LibGl.Rgba, LibGl.UnsignedByte, IntPtr.Zero);
-
-            // 目标 FBO 复用：每帧只新建纹理，FBO 跟着尺寸走（每帧 gen/delete 一个 FBO 是白花的驱动开销）。
-            if (_blitFramebuffer == 0 || _blitSize != (_width, _height))
-            {
-                if (_blitFramebuffer != 0)
-                {
-                    int stale = _blitFramebuffer;
-                    LibGl.glDeleteFramebuffers(1, ref stale);
-                }
-                LibGl.glGenFramebuffers(1, out _blitFramebuffer);
-                _blitSize = (_width, _height);
-            }
-
-            LibGl.glBindFramebuffer(LibGl.Framebuffer, _blitFramebuffer);
-            LibGl.glFramebufferTexture2D(LibGl.Framebuffer, LibGl.ColorAttachment0, LibGl.Texture2D, texture, 0);
-
-            LibGl.glBindFramebuffer(LibGl.ReadFramebuffer, _framebuffer);
-            LibGl.glBindFramebuffer(LibGl.DrawFramebuffer, _blitFramebuffer);
-            LibGl.glBlitFramebuffer(0, 0, _width, _height, 0, 0, _width, _height, LibGl.ColorBufferBit, LibGl.LinearFilter);
-        }
-        finally
-        {
-            LibGl.glBindFramebuffer(LibGl.Framebuffer, previousFramebuffer);
-            LibGl.glBindTexture(LibGl.Texture2D, (uint)previousTexture);
+            _dumpedFrame = true;
+            DumpTexture(texture, _width, _height);
         }
 
         var info = new GRGlTextureInfo(LibGl.Texture2D, texture, LibGl.Rgba8);
@@ -467,8 +451,22 @@ internal sealed class MpvRenderPlayer : IDisposable
         SKImage? image = SKImage.FromAdoptedTexture(context, backendTexture, GRSurfaceOrigin.BottomLeft, SKColorType.Rgba8888, SKAlphaType.Opaque);
         if (image is null)
         {
-            LibGl.glDeleteTextures(1, ref texture);
             return null;
+        }
+
+        if (!_probedAdoption)
+        {
+            _probedAdoption = true;
+            try
+            {
+                using var probe = new SKBitmap(new SKImageInfo(1, 1, SKColorType.Bgra8888, SKAlphaType.Premul));
+                bool ok = image.ReadPixels(probe.Info, probe.GetPixels(), probe.RowBytes, 0, 0);
+                Logger.Info($"[diag] adopted readback ok={ok} pixel=0x{probe.GetPixel(0, 0):X8}");
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn($"[diag] adopted readback threw {ex.GetType().Name}: {ex.Message}");
+            }
         }
 
         _lastImage = image;
@@ -476,6 +474,36 @@ internal sealed class MpvRenderPlayer : IDisposable
     }
 
     private SKImage? _lastImage;
+    private bool _reportedTargetFailure;
+    private bool _dumpedFrame;
+    private bool _probedAdoption;
+    private int _renderedFrames;
+
+    /// <summary>已经成功画进目标纹理的帧数；0 表示纹理还没有内容，此时不能借给 Skia。</summary>
+    public int RenderedFrames => _renderedFrames;
+
+    private void DumpTexture(uint texture, int width, int height)
+    {
+        try
+        {
+            byte[] pixels = new byte[width * height * 4];
+            LibGl.glBindTexture(LibGl.Texture2D, texture);
+            LibGl.glGetTexImage(LibGl.Texture2D, 0, LibGl.Rgba, LibGl.UnsignedByte, pixels);
+            int error = LibGl.glGetError();
+            // BGRA in memory for Skia's RGBA8888 read; PNG encoder wants BGRA byte order.
+            using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Opaque));
+            Marshal.Copy(pixels, 0, bitmap.GetPixels(), pixels.Length);
+            using var image = SKImage.FromBitmap(bitmap);
+            using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+            using var stream = File.Create("/tmp/vframe.png");
+            data.SaveTo(stream);
+            Logger.Info($"[diag] dumped frame to /tmp/vframe.png error=0x{error:X}");
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"mpv: could not dump the frame: {ex.Message}");
+        }
+    }
 
     private int _blitFramebuffer;
 
@@ -594,4 +622,6 @@ internal static class Logger
     public static void Warn(string message) => Starward.Linux.Logger.Warn(message);
 
     public static void Info(string message) => Starward.Linux.Logger.Info(message);
+
+    public static void Error(string message) => Starward.Linux.Logger.Error(message);
 }
