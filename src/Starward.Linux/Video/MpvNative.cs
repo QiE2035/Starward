@@ -132,6 +132,12 @@ internal static class LibGl
 
     public const uint ColorBufferBit = 0x4000;
 
+    public const uint ReadFramebuffer = 0x8CA8;
+
+    public const uint DrawFramebuffer = 0x8CA9;
+
+    public const uint LinearFilter = 0x2601;
+
     public const int Back = 0x0405;
 
     [DllImport(Library, EntryPoint = "glClearColor")]
@@ -184,6 +190,9 @@ internal static class LibGl
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     public static extern void glFramebufferTexture2D(uint target, uint attachment, uint textureTarget, uint texture, int level);
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+    public static extern void glBlitFramebuffer(int srcX0, int srcY0, int srcX1, int srcY1, int dstX0, int dstY0, int dstX1, int dstY1, uint mask, uint filter);
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     public static extern void glGetIntegerv(uint name, out int value);

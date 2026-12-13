@@ -150,7 +150,7 @@ public sealed class MpvVideoSurface : SKCanvasElement
             player.RenderFrame();
         }
 
-        SKImage? image = player.BorrowImage(context);
+        SKImage? image = player.TakeFrameImage(context);
         if (image is null)
         {
             if (!_reportedBorrowFailure)

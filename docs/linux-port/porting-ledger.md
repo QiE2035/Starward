@@ -636,7 +636,7 @@ P3 删掉 head 之后，上游对这些类型的反向依赖一并消失：
 | 环节 | 上游做法 | Linux 事实 | 我们的做法 |
 |---|---|---|---|
 | 解码 | `MediaPlayer`（Media Foundation） | Uno 把 `CopyFrameToVideoSurface` 实现成 `TryRaiseNotImplemented`；libvlc 的 vmem 回调只能拿 CPU 帧，硬解在 vmem 下不可用（VLC 官方 header 原话） | `src/Starward.Linux/Video/MpvRenderPlayer.cs`：`libmpv` 的 render API（`MPV_RENDER_API_TYPE_OPENGL`）把帧画进我们建的纹理，`hwdec=auto` → NVIDIA 上走 `nvdec` |
-| 上屏 | `Image.Source = CanvasImageSource` | `CanvasImageSource` 不在 Uno 的渲染管线里；`SKCanvasElement` 可以在 Skia 帧画布上直接画 | `src/Starward.Linux/Video/MpvVideoSurface.cs`（`SKCanvasElement`）：每帧 `RenderFrame()` 后用 `SKImage.FromAdoptedTexture` 借用同一张纹理，`canvas.DrawImage` 等比铺满、居中裁切 |
+| 上屏 | `Image.Source = CanvasImageSource` | `CanvasImageSource` 不在 Uno 的渲染管线里；`SKCanvasElement` 可以在 Skia 帧画布上直接画 | `src/Starward.Linux/Video/MpvVideoSurface.cs`（`SKCanvasElement`）：每帧 `RenderFrame()`，`MpvRenderPlayer.TakeFrameImage()` 把渲染目标 blit 进一张新纹理再 `SKImage.FromAdoptedTexture`（复用同一张 adopted 纹理会被 Skia 的纹理缓存钉在第一次采样那一刻，表现为「mpv 在渲染、屏幕一直透明」），`canvas.DrawImage` 等比铺满、居中裁切 |
 | 上下文 | 无此问题（D3D11 单设备） | 画布所属的 `GRContext` 与 GL 上下文由 Uno 的 Skia 后端持有，`SKCanvasElement.RenderOverride` 拿不到 | fork 补丁 P33（`IGraphicsContextProvider` + `SKCanvasElement.RenderContext`）与 P34（`X11OpenGLGraphicsContext.MakeCurrent` 绑 pbuffer） |
 
 三个必须记住的坑（都真机踩过）：

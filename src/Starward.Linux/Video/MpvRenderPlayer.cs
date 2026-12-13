@@ -408,39 +408,78 @@ internal sealed class MpvRenderPlayer : IDisposable
         return (pixel[0], pixel[1], pixel[2], pixel[3]);
     }
 
-    public SKImage? BorrowImage(GRContext context)
+    /// <summary>把当前帧交给 Skia：blit 进一张全新的纹理，再由调用方画进画布。</summary>
+    /// <remarks>
+    /// 不能反复 adopted 同一张纹理——Skia 会按纹理把采样结果缓存住，画面就停在第一次采样那一刻
+    /// （真机表现：mpv 已经 60 fps 在渲染，屏幕却一直停在透明 / 页面底色，过几十秒某次重建纹理才突然出画）。
+    /// 这里每帧新建一张纹理做 GPU→GPU blit，仍然没有 CPU 往返；纹理随图像释放由 Skia 删除，
+    /// 上一帧的图像在下一次调用开头释放，保证绘制期间它还在。
+    /// </remarks>
+    public SKImage? TakeFrameImage(GRContext context)
     {
-        if (_texture == 0 || _width == 0 || _height == 0)
+        _lastImage?.Dispose();
+        _lastImage = null;
+
+        if (_texture == 0 || _framebuffer == 0 || _width == 0 || _height == 0)
         {
             return null;
         }
 
-        // FromAdoptedTexture 会接管纹理：图像一释放，Skia 就把这张 GL 纹理删掉。所以它必须和纹理同寿命、
-        // 不能在每帧里 using 掉——否则 frame 2 以后 mpv 画的是一张已经不存在的纹理，屏幕恒黑。
-        if (_adoptedImage is not null && _adoptedTexture == _texture && _adoptedSize == (_width, _height))
+        uint texture = 0;
+        LibGl.glGenTextures(1, out texture);
+        int previousFramebuffer = 0;
+        int previousTexture = 0;
+        LibGl.glGetIntegerv(LibGl.FramebufferBinding, out previousFramebuffer);
+        LibGl.glGetIntegerv(LibGl.TextureBinding2D, out previousTexture);
+
+        try
         {
-            return _adoptedImage;
+            LibGl.glBindTexture(LibGl.Texture2D, texture);
+            LibGl.glTexImage2D(LibGl.Texture2D, 0, (int)LibGl.Rgba8, _width, _height, 0, LibGl.Rgba, LibGl.UnsignedByte, IntPtr.Zero);
+
+            // 目标 FBO 复用：每帧只新建纹理，FBO 跟着尺寸走（每帧 gen/delete 一个 FBO 是白花的驱动开销）。
+            if (_blitFramebuffer == 0 || _blitSize != (_width, _height))
+            {
+                if (_blitFramebuffer != 0)
+                {
+                    int stale = _blitFramebuffer;
+                    LibGl.glDeleteFramebuffers(1, ref stale);
+                }
+                LibGl.glGenFramebuffers(1, out _blitFramebuffer);
+                _blitSize = (_width, _height);
+            }
+
+            LibGl.glBindFramebuffer(LibGl.Framebuffer, _blitFramebuffer);
+            LibGl.glFramebufferTexture2D(LibGl.Framebuffer, LibGl.ColorAttachment0, LibGl.Texture2D, texture, 0);
+
+            LibGl.glBindFramebuffer(LibGl.ReadFramebuffer, _framebuffer);
+            LibGl.glBindFramebuffer(LibGl.DrawFramebuffer, _blitFramebuffer);
+            LibGl.glBlitFramebuffer(0, 0, _width, _height, 0, 0, _width, _height, LibGl.ColorBufferBit, LibGl.LinearFilter);
+        }
+        finally
+        {
+            LibGl.glBindFramebuffer(LibGl.Framebuffer, previousFramebuffer);
+            LibGl.glBindTexture(LibGl.Texture2D, (uint)previousTexture);
         }
 
-        _adoptedImage?.Dispose();
-        _adoptedImage = null;
-
-        var info = new GRGlTextureInfo(LibGl.Texture2D, _texture, LibGl.Rgba8);
+        var info = new GRGlTextureInfo(LibGl.Texture2D, texture, LibGl.Rgba8);
         using var backendTexture = new GRBackendTexture(_width, _height, mipmapped: false, info);
-        _adoptedImage = SKImage.FromAdoptedTexture(context, backendTexture, GRSurfaceOrigin.BottomLeft, SKColorType.Rgba8888, SKAlphaType.Opaque);
-        if (_adoptedImage is null)
+        SKImage? image = SKImage.FromAdoptedTexture(context, backendTexture, GRSurfaceOrigin.BottomLeft, SKColorType.Rgba8888, SKAlphaType.Opaque);
+        if (image is null)
         {
+            LibGl.glDeleteTextures(1, ref texture);
             return null;
         }
 
-        _adoptedTexture = _texture;
-        _adoptedSize = (_width, _height);
-        return _adoptedImage;
+        _lastImage = image;
+        return image;
     }
 
-    private SKImage? _adoptedImage;
-    private uint _adoptedTexture;
-    private (int Width, int Height) _adoptedSize;
+    private SKImage? _lastImage;
+
+    private int _blitFramebuffer;
+
+    private (int Width, int Height) _blitSize;
 
     private void OnUpdate(IntPtr context)
     {
@@ -450,10 +489,8 @@ internal sealed class MpvRenderPlayer : IDisposable
 
     private void ReleaseTarget()
     {
-        _adoptedImage?.Dispose();
-        _adoptedImage = null;
-        _adoptedTexture = 0;
-        _adoptedSize = (0, 0);
+        _lastImage?.Dispose();
+        _lastImage = null;
 
         if (_framebuffer != 0)
         {
