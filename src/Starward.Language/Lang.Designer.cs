@@ -8287,6 +8287,24 @@ namespace Starward.Language {
                 return ResourceManager.GetString("UpdatePage_Architecture", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   查找类似 AUR package page 的本地化字符串。
+        /// </summary>
+        public static string UpdatePage_AurPackagePage {
+            get {
+                return ResourceManager.GetString("UpdatePage_AurPackagePage", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Version {0} is available (installed: {1}). Run pacman -Syu to update. 的本地化字符串。
+        /// </summary>
+        public static string UpdatePage_AurUpdateAvailable {
+            get {
+                return ResourceManager.GetString("UpdatePage_AurUpdateAvailable", resourceCulture);
+            }
+        }
         
         /// <summary>
         ///   查找类似 Build Time: 的本地化字符串。
@@ -8402,6 +8420,15 @@ namespace Starward.Language {
         public static string UpdatePage_UpdateNow {
             get {
                 return ResourceManager.GetString("UpdatePage_UpdateNow", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Starward is distributed through the AUR, so updates come from the package manager. Run pacman -Syu (or use your AUR helper) to upgrade. 的本地化字符串。
+        /// </summary>
+        public static string UpdatePage_UpdateThroughPackageManager {
+            get {
+                return ResourceManager.GetString("UpdatePage_UpdateThroughPackageManager", resourceCulture);
             }
         }
         

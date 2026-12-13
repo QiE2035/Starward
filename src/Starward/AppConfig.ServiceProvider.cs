@@ -100,8 +100,6 @@ public static partial class AppConfig
         sc.AddSingleton<PlayTimeRecordService>();
         sc.AddSingleton<PlayTimeStatsService>();
         sc.AddSingleton<GameNoticeService>();
-        sc.AddSingleton<SetupService>();
-
         sc.AddSingleton<GenshinGachaClient>();
         sc.AddSingleton<StarRailGachaClient>();
         sc.AddSingleton<ZZZGachaClient>();
@@ -133,7 +131,6 @@ public static partial class AppConfig
         sc.AddSingleton<SelfQueryClient>();
         sc.AddSingleton<SelfQueryService>();
 
-        sc.AddHttpClient<ReleaseClient>().ConfigStarwardHttpClient();
         sc.AddTransient<UpdateService>();
 
         sc.AddSingleton<GameInstallService>();

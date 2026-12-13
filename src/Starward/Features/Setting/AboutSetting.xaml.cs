@@ -1,6 +1,5 @@
-using CommunityToolkit.Mvvm.Input;
+﻿using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
-using NuGet.Versioning;
 using Starward.Features.Update;
 using System;
 using System.Threading.Tasks;
@@ -61,16 +60,20 @@ public sealed partial class AboutSetting : PageBase
         {
             LatestVersion = null;
             UpdateErrorText = null;
-            var release = await AppConfig.GetService<UpdateService>().GetLatestVersionAsync();
-            _ = NuGetVersion.TryParse(AppConfig.AppVersion, out var currentVersion);
-            _ = NuGetVersion.TryParse(release.Version, out var newVersion);
-            if (newVersion! > currentVersion!)
+            // 更新只查 AUR：拿到版本号就用 pacman 升级，不在这里下载任何东西（requirements.md R4.10）。
+            var status = await AppConfig.GetService<UpdateService>().CheckForUpdateAsync();
+            if (status.HasUpdate)
             {
-                new UpdateWindow { NewVersion = release }.Activate();
+                LatestVersion = status.AvailableVersion;
+                new UpdateWindow().Activate();
+            }
+            else if (status.Source is "unknown")
+            {
+                UpdateErrorText = status.Message;
             }
             else
             {
-                LatestVersion = release.Version;
+                LatestVersion = status.AvailableVersion ?? status.CurrentVersion;
             }
         }
         catch (Exception ex)

@@ -3128,4 +3128,13 @@ You are welcome to submit the exported data to the following repository:</value>
   <data name="AdvancedSetting_ItIsAlreadyAnInstalledVersionOrRunningOnARemovableStorageDeviceSoNoConversionIsNeeded" xml:space="preserve">
     <value>It is already an installed version or running on a removable storage device, so no conversion is needed.</value>
   </data>
+  <data name="UpdatePage_AurPackagePage" xml:space="preserve">
+    <value>AUR package page</value>
+  </data>
+  <data name="UpdatePage_AurUpdateAvailable" xml:space="preserve">
+    <value>Version {0} is available (installed: {1}). Run pacman -Syu to update.</value>
+  </data>
+  <data name="UpdatePage_UpdateThroughPackageManager" xml:space="preserve">
+    <value>Starward is distributed through the AUR, so updates come from the package manager. Run pacman -Syu (or use your AUR helper) to upgrade.</value>
+  </data>
 </root>
