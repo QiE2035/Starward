@@ -1,6 +1,7 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Runtime.InteropServices;
+using Starward.Linux.Storage;
 using Vanara.PInvoke;
 
 namespace Starward.Helpers;
@@ -11,48 +12,26 @@ internal static class DriveHelper
 
     public static unsafe bool IsDeviceRemovableOrOnUSB(string path)
     {
-        // Linux 侧只有「可移动介质」这一层：USB 盘在 /sys 里表现为 removable=1，够上游判断便携模式。
-        try
-        {
-            string full = Path.GetFullPath(path);
-            string? mount = full;
-            while (!string.IsNullOrEmpty(mount) && !Directory.Exists(Path.GetDirectoryName(mount)))
-            {
-                mount = Path.GetDirectoryName(mount);
-            }
-            DriveInfo drive = new DriveInfo(mount ?? full);
-            return drive.DriveType is DriveType.Removable;
-        }
-        catch { }
-        return false;
+        return IsDeviceRemovableOrOnUSBOrNull(path) is true;
+    }
+
+
+    /// <summary>
+    /// Same question with the "cannot tell" answer kept: <c>null</c> means the backing block device is unknown
+    /// (overlay, tmpfs, network mount). The boolean overload stays because upstream callers only need yes/no.
+    /// </summary>
+    public static bool? IsDeviceRemovableOrOnUSBOrNull(string path)
+    {
+        // removable=1 是内核给可移动介质的标记；U 盘另外在设备路径上出现 usbN 段。两者都读 sysfs。
+        return LinuxBlockDevice.IsRemovableOrOnUsb(path);
     }
 
 
     public static unsafe bool? IsDeviceSeekPenalty(string path)
     {
-        // /sys/block/<dev>/queue/rotational 为 1 表示机械盘（有寻道开销），0 表示 SSD。
-        try
-        {
-            string? device = new DriveInfo(Path.GetFullPath(path)).Name?.TrimEnd('/');
-            string? name = string.IsNullOrEmpty(device) ? null : Path.GetFileName(device);
-            if (string.IsNullOrEmpty(name))
-            {
-                return null;
-            }
-            string rotational = $"/sys/block/{name}/queue/rotational";
-            if (!File.Exists(rotational))
-            {
-                name = Directory.GetParent(device!)?.Name;
-                rotational = $"/sys/block/{name}/queue/rotational";
-            }
-            if (!File.Exists(rotational))
-            {
-                return null;
-            }
-            return File.ReadAllText(rotational).Trim() == "1";
-        }
-        catch { }
-        return null;
+        // <disk>/queue/rotational 为 1 表示机械盘（有寻道开销），0 表示 SSD。设备靠 /proc/self/mounts 定位，
+        // 不再拿 DriveInfo.Name（挂载点路径）去拼 /sys/block；认不出设备时返回 null（未知）。
+        return LinuxBlockDevice.IsRotational(path);
     }
 
 
