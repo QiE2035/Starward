@@ -7,7 +7,6 @@
 验收对象：`src/Starward/Features/` 下 **23 个功能目录 + 4 个基类文件**（口径见 `requirements.md` R5）。
 
 > 2026-12-13 口径：head（`src/Starward.LinuxApp`）已在 P3 删除，`src/Starward` 自己就是应用工程，本表判定标准是“**真机上上游代码的行为**是否可用”。
-> 仍提到 `Pages/*`、`Runtime/*` 等 head 时期产物的行属于历史证据，遇到时按 `status.md` §2 的现状理解；移植完成度只看 `porting-ledger.md`。
 
 ## 状态口径
 
@@ -51,10 +50,10 @@
 | 16 | RPC | ✅ | `Interop/SingleInstanceService.cs`（Unix socket 单实例 + 命令行转发） | 上游的 RPC 服务端能力未逐条对照 |
 | 17 | Screenshot | ✅ | **由上游 `ScreenshotPage` 执行**：多选/批量转换/管理截图文件夹工具栏真机渲染，截图 `screenshots/p4-screenshot-page.png`；XDG portal 截图链路早已验过（F27） | 批转/上传等外围操作未逐一验收；真机截图 `screenshots/p4-file-save-dialog.png`（GTK「Choose where to save the file」，原生保存对话框可用） |
 | 18 | SelfQuery | ✅ | **由上游 `SelfQueryPage` 执行**：账号记录页真机渲染（「输入 URL」+ 记录列表下拉），截图 `screenshots/p4-self-query.png`；服务层原样编译，6 例单测 | 整月重取依赖真实账号才可端到端验证 |
-| 19 | Setting | 🟡 | `Pages/SettingsPage`（版本与更新/系统集成/数据与日志/启动与记录/首页背景/手柄六个分区）；`Interop/AutostartRegistration.cs` 登录自启（5 例测试，真机隔离 XDG 验证写入 `autostart/com.starward.linux.desktop`） | 设置项未逐条对照上游清单；JSON 配置导入导出未迁；真机截图 `screenshots/p4-app-setting.png`（上游「应用设置 / 关于」页，版本号取自程序集） |
+| 19 | Setting | 🟡 | `Features/Setting/`（关于/常规/下载/文件管理/游戏截图/键盘快捷键/手柄增强/高级/工具箱九个分区，真机逐页切换）；`Interop/AutostartRegistration.cs` 登录自启（5 例测试，真机隔离 XDG 验证写入 `autostart/com.starward.linux.desktop`） | 设置项未逐条对照上游清单；JSON 配置导入导出未迁；真机截图 `screenshots/p4-app-setting.png`（上游「应用设置 / 关于」页，版本号取自程序集） |
 | 20 | Update | ✅ | `Update/AurPackageClient.cs`、`UpdateChecker.cs`（AUR RPC 版本对比 + 提示）、8 例单测 | 自更新交给 pacman（`requirements.md` `R4.10`）：上游 `Features/Update` 的 Windows 自更新路径缝掉，只留「查询 AUR 版本 + 提示升级命令」 |
 | 21 | UrlProtocol | ✅ | UrlScheme 注册写 `.desktop` + `mimeapps.list`（不调 `xdg-mime`） | — |
-| 22 | ViewHost | 🟡 | **窗口部分由上游 `MainWindow`/`MainView` 执行**（真机渲染，截图 `screenshots/upstream-shell.png`；`WindowBase`/`MainWindow` 的 Linux 缝见 `porting-ledger.md` §2.8）；托盘仍由移植侧实现：`Tray/StatusNotifierItemHost.cs`（SNI）、`Tray/DbusMenuHost.cs`（`com.canonical.dbusmenu`：GetLayout/GetProperty/GetGroupProperties/Event/EventGroup/AboutToShow(+Group)/Properties/Introspect）、`SecondaryWindow`（独立窗口内同页同参数，双窗口实测通过，截图 `screenshots/second-window.png`）；真机 `registered=True`，菜单点击「设置」跳到设置页（`screenshots/tray-menu-action.png`）、「退出」结束进程；单测 `DbusMenuHostTests`(5) | — | 窗口内 WebView 已实测：`SecondaryWindow.Open(typeof(HypLoginPage))` 的第二窗口里 SDK 页面正常渲染（截图 `screenshots/second-window-webview.png`，左侧还能看到 MangoHud 叠加，证明 HUD 透传同时生效） |
+| 22 | ViewHost | 🟡 | **窗口部分由上游 `MainWindow`/`MainView` 执行**（真机渲染，截图 `screenshots/upstream-shell.png`；`WindowBase`/`MainWindow` 的 Linux 缝见 `porting-ledger.md` §2.7）；托盘仍由移植侧实现：`Tray/StatusNotifierItemHost.cs`（SNI）、`Tray/DbusMenuHost.cs`（`com.canonical.dbusmenu`：GetLayout/GetProperty/GetGroupProperties/Event/EventGroup/AboutToShow(+Group)/Properties/Introspect）、`SecondaryWindow`（独立窗口内同页同参数，双窗口实测通过，截图 `screenshots/second-window.png`）；真机 `registered=True`，菜单点击「设置」跳到设置页（`screenshots/tray-menu-action.png`）、「退出」结束进程；单测 `DbusMenuHostTests`(5) | — | 窗口内 WebView 已实测：`SecondaryWindow.Open(typeof(HypLoginPage))` 的第二窗口里 SDK 页面正常渲染（截图 `screenshots/second-window-webview.png`，左侧还能看到 MangoHud 叠加，证明 HUD 透传同时生效） |
 | 23 | Widget | ✅ | `Widget/WidgetCardRenderer.cs`（600×608 2x，按游戏布局差异）、预览 `screenshots/widget-skia.png` / `screenshots/widget-skia-zzz.png` | zzz 的 survey/active 特色块、`zzz-letter` 水印、真实图标资源 |
 
 ## 汇总

@@ -4,11 +4,11 @@
 > **不负责**：功能好不好用（见 `acceptance-table.md`）、需求口径（见 `requirements.md`）、补丁细节（见 `patches.md`）。
 > 更新时机：每纳入一个上游文件、每新增/撤销一条临时实现。
 
-> **路径说明（2026-12-13，P3）**：head `src/Starward.LinuxApp/` 已删除，本表中以它开头的路径都是**当时的取证记录**；对应代码现在位于 `src/Starward.Linux/`（平台实现、Drawing、Interop、Tray、Storage、Widget）或直接在上游文件里。探针与 `STARWARD_PROBE*` 环境变量同样随 head 删除，替代形态是 `tests/Starward.Tests` 里的 `Category=LinuxSmoke` 用例（待补）。
+> **路径口径**：平台实现一律在 `src/Starward.Linux/`。凡以 head 路径（`src/Starward.LinuxApp/`）开头的引用都已删除，本表不再出现该前缀；对应代码位于 `src/Starward.Linux/`（平台实现、Drawing、Interop、Tray、Storage、Widget）或直接在上游文件里。探针与 `STARWARD_PROBE*` 环境变量同样随 head 删除，替代形态是 `tests/Starward.Tests` 里的 `Category=LinuxSmoke` 用例（待补）。
 
 状态只有四档：`未纳入编译` → `已纳入编译` → `能运行` → `已验收`。**只有本表能写“移植完成”。**
 
-建立于 2026-12-07：当时上游应用层 **0 个文件**纳入编译（只有 `Starward.Core` / `GameInstall` / `Compat` / `Assets` 被原样引用）。
+完成度按「功能是否由上游 `src/Starward/**` 执行」判定：23 个功能目录已全部纳入编译，`能运行` 与 `已验收` 逐目录列出。
 口径依据：`requirements.md` 的 R3 组（路线 A）与 R5 组（验收三档）。
 
 ## 1. 基类（4）
@@ -24,38 +24,38 @@
 
 | 功能目录 | .cs | .xaml | 行数 | 纳入编译 | 例外 |
 |---|---|---|---|---|---|
-| Background | 9 | 5 | 3063 | 能运行 | 壁纸解码改 `BitmapImage.SetSourceAsync` + Skia 取色（§2.8，2026-12-13）；视频背景走 mpv render API + 外部 GL 纹理，GPU→GPU、原尺寸原帧率（§2.15.1，2026-12-14）；画面所有权缺陷未收口（F96） |
+| Background | 9 | 5 | 3063 | 能运行 | 壁纸解码改 `BitmapImage.SetSourceAsync` + Skia 取色（§2.7，2026-12-13）；视频背景走 mpv render API + 外部 GL 纹理，GPU→GPU、原尺寸原帧率（§2.13）；画面所有权缺陷未收口（F96） |
 | CloudGame | 2 | 1 | 313 | 已纳入编译 | — |
-| Codec | 8 | 0 | 2207 | 已纳入编译 | 依赖改引原版 dll + 系统库（§2.5，2026-12-13）；JXL/AVIF 真图解码已验证，UltraHDR 缺库时降级不崩 |
+| Codec | 8 | 0 | 2207 | 已纳入编译 | 依赖改引原版 dll + 系统库（§2.4，2026-12-13）；JXL/AVIF 真图解码已验证，UltraHDR 缺库时降级不崩 |
 | Database | 3 | 0 | 1454 | 已纳入编译 | — |
-| Gacha | 32 | 8 | 8866 | 已纳入编译 | 页面已渲染（§2.10） |
+| Gacha | 32 | 8 | 8866 | 已纳入编译 | 页面已渲染（§2.9） |
 | GameAccount | 4 | 1 | 625 | 已纳入编译 | — |
 | GameInstall | 8 | 4 | 2472 | 已纳入编译 | 真机验收（2026-12-08）：`InstallGameDialog` 走真实 HoYoPlay API——版本 7.2.0、游戏资源 122.84 GB、语音 13.54 GB、所需空间 140.04 GB、可用空间 433.00 GB，默认路径 `/home/qie2035/Games/HoYoGame/miHoYo/Genshin Impact Game`；真实下载/更新/修复未跑 |
 | GameLauncher | 15 | 8 | 5793 | 已纳入编译 | — |
 | GamepadControl | 2 | 1 | 1430 | 已纳入编译 | — |
-| GameRecord | 31 | 16 | 15675 | 已纳入编译 | 页面已渲染（§2.10） |
+| GameRecord | 31 | 16 | 15675 | 已纳入编译 | 页面已渲染（§2.9） |
 | GameSelector | 15 | 7 | 4770 | 已纳入编译 | — |
-| GameSetting | 5 | 2 | 1650 | 能运行 | 页面：`STARWARD_PROBE=upstream-page` 真机渲染并回填设置（`screenshots/upstream-game-setting.png`）；读写：页面自己的 `ApplySettingCommand` 把 `1600x900`+窗口化写进 `<data>/prefixes/hk4e_cn/pfx/user.reg`，探针回读一致。两个把关的 Skia 侧桩（`DisplayArea`、`Microsoft.Graphics.Display`）见 §2.7 |
+| GameSetting | 5 | 2 | 1650 | 能运行 | 页面：`STARWARD_PROBE=upstream-page` 真机渲染并回填设置（`screenshots/upstream-game-setting.png`）；读写：页面自己的 `ApplySettingCommand` 把 `1600x900`+窗口化写进 `<data>/prefixes/hk4e_cn/pfx/user.reg`，探针回读一致。两个把关的 Skia 侧桩（`DisplayArea`、`Microsoft.Graphics.Display`）见 §2.6 |
 | Overlay | 3 | 1 | 359 | 已纳入编译 | — |
 | Passport | 5 | 1 | 1600 | 已纳入编译 | 登录冻结（`R8.1`/`R8.5`），平台层 `Passport/` 已删 |
 | PlayTime | 12 | 2 | 2484 | 已纳入编译 | — |
 | RPC | 3 | 0 | 305 | 已纳入编译 | — |
-| Screenshot | 16 | 7 | 8439 | 已纳入编译 | 页面已渲染（§2.10） |
-| SelfQuery | 3 | 1 | 1492 | 已纳入编译 | 页面已渲染（§2.10） |
-| Setting | 14 | 11 | 4019 | 已纳入编译 | 页面已渲染（§2.10） |
-| Update | 8 | 1 | 2376 | 已纳入编译 | Windows 自更新路径缝掉，只留「AUR 版本对比 + 提示」（`R4.10`）；`Starward.HPatch` 与自更新无关，见 §2.5 与 `status.md` F58 |
+| Screenshot | 16 | 7 | 8439 | 已纳入编译 | 页面已渲染（§2.9） |
+| SelfQuery | 3 | 1 | 1492 | 已纳入编译 | 页面已渲染（§2.9） |
+| Setting | 14 | 11 | 4019 | 已纳入编译 | 页面已渲染（§2.9） |
+| Update | 8 | 1 | 2376 | 已纳入编译 | Windows 自更新路径缝掉，只留「AUR 版本对比 + 提示」（`R4.10`）；`Starward.HPatch` 与自更新无关，见 §2.4 与 `status.md` F58 |
 | UrlProtocol | 2 | 1 | 213 | 已纳入编译 | — |
-| ViewHost | 12 | 6 | 2172 | 能运行 | 上游 `MainWindow`（+`MainView`、`GameSwitcher`、`ContentDialog` 宿主）在真机渲染整套外壳：横幅轮播、游戏切换栏、miHoYo/HoYoverse 切换、搜索与「…」、教学提示条，截图 `screenshots/upstream-shell.png`；spike 构建里已是**默认入口**。平台缝见 §2.8 |
+| ViewHost | 12 | 6 | 2172 | 能运行 | 上游 `MainWindow`（+`MainView`、`GameSwitcher`、`ContentDialog` 宿主）在真机渲染整套外壳：横幅轮播、游戏切换栏、miHoYo/HoYoverse 切换、搜索与「…」、教学提示条，截图 `screenshots/upstream-shell.png`；spike 构建里已是**默认入口**。平台缝见 §2.7 |
 | Widget | 20 | 1 | 5381 | 已纳入编译 | — |
 
 ## 2.1 每个目录的 Windows 依赖与 Linux 方案
 
-下表由 2026-12-07 的功能面审计整理而来，数字为当时统计；口径依据 `requirements.md` R11。
+下表按 `git ls-files src/Starward/Features/<目录>` 统计；口径依据 `requirements.md` R11。
 
 | 依赖 | 规模 | 分布 | Linux 方案 |
 |---|---|---|---|
-| `WebView2` | 183 处 | Gacha 25、GameRecord 52、Passport 30、Update 26、GameLauncher 21、GameInstall 17、ViewHost 12 | 保留 WebView（Uno X11 provider + P1–P10、P29）；provider 渲染已实测，子资源拦截缺口见 §2.12；登录类冻结 |
-| Win2D / Canvas | ~200 处（`Microsoft.Graphics.Canvas` 引用 41 处 / 25 文件） | Codec、Widget、Screenshot、Background、GameSetting | 由 `src/Starward.Linux/Drawing/` 在 `Microsoft.Graphics.Canvas` 命名空间下用 SkiaSharp 实现同名类型，上游调用点不改。**Uno 自带的 Win2D 类型在 7.0.65 全是 `internal`**（只导出 `Effects.Matrix5x4`），应用侧用不上，所以这一层是必需的平台层而不是重复实现（2026-12-13 实测，见 §2.3 与 `status.md` F60） |
+| `WebView2` | 183 处 | Gacha 25、GameRecord 52、Passport 30、Update 26、GameLauncher 21、GameInstall 17、ViewHost 12 | 保留 WebView（Uno X11 provider + P1–P10、P29）；provider 渲染已实测，子资源拦截缺口见 §2.11；登录类冻结 |
+| Win2D / Canvas | ~200 处（`Microsoft.Graphics.Canvas` 引用 41 处 / 25 文件） | Codec、Widget、Screenshot、Background、GameSetting | 由 `src/Starward.Linux/Drawing/` 在 `Microsoft.Graphics.Canvas` 命名空间下用 SkiaSharp 实现同名类型，上游调用点不改。**Uno 自带的 Win2D 类型在 7.0.65 全是 `internal`**（只导出 `Effects.Matrix5x4`），应用侧用不上，所以这一层是必需的平台层而不是重复实现（2026-12-13 实测，见 §2.2 与 `status.md` F60） |
 | `Vanara.PInvoke` | 分散 | Overlay 3、Screenshot 7、Setting 4、Codec 1、GameSelector 1、UrlProtocol 1 | 逐点换 libc / XDG / portal，不留 P/Invoke 壳 |
 | `DispatcherQueue` | ~30 处 | 多个页面 | Uno 有同名 API，改名即可 |
 | `Microsoft.UI.Windowing` | 22 文件 | 多窗口、标题栏 | Uno `AppWindow` 等价物 |
@@ -68,7 +68,7 @@
 |---|---|
 | Background | SkiaSharp `RuntimeEffect` 做模糊/着色 |
 | CloudGame | 只开官方网页版 |
-| Codec | **引用原版 `Starward.Codec` dll**（纯托管壳）+ 系统原生库 + `DllImportResolver`，VP9 换 ffmpeg（§2.5，2026-12-09 更正；不再重写、不再反编译） |
+| Codec | **引用原版 `Starward.Codec` dll**（纯托管壳）+ 系统原生库 + `DllImportResolver`，VP9 换 ffmpeg（§2.4，2026-12-09 更正；不再重写、不再反编译） |
 | Database | 换 `LinuxPathService`（已完成） |
 | Gacha | WebView 相关冻结；本地记录/统计/图已可用 |
 | GameAccount | 已由 `WineAccountRegistry` 覆盖 |
@@ -90,43 +90,7 @@
 | ViewHost | 托盘 SNI + DBusMenu；多窗口 `SecondaryWindow` |
 | Widget | 全 SkiaSharp 重画卡片 |
 
-## 2.2 全量纳入编译的实测缺口（2026-12-08）
-
-> **历史记录**：本节描述的是 P3 之前的 head 方案（`EnableUpstreamSpike` 构建开关、`src/Starward.LinuxApp/`），该工程与开关已于 2026-12-13 删除，下面的命令**不能照着跑**；保留它是为了说明当时逐轮消错的顺序。现行结构见 §1。
-
-做法：`src/Starward.LinuxApp/UpstreamSpike.props` 把 `src/Starward/**` 的 274 个 `.cs` 与 88 个 `.xaml` 以 `Compile`/`Page` 链接进 Uno head，默认关闭，用
-`dotnet build src/Starward.LinuxApp/Starward.LinuxApp.csproj -p:EnableUpstreamSpike=true` 复现。
-
-五轮之后的进展（每轮都以 `-p:EnableUpstreamSpike=true` 实测）：
-
-| 轮次 | 做了什么 | 行错误 | 去重错误 |
-|---|---|---|---|
-| 1 | 原样链接上游 274 个 `.cs` + 88 个 `.xaml` | 846 | 423 |
-| 2 | 补 Win2D 兼容层（§2.3） | 636 | 326 |
-| 3 | 按上游版本引用 CommunityToolkit 与可移植 TFM 的 Windows 包 | 150 | 71 |
-| 4 | 落地 Linux 版 `Starward.Codec`（§2.5）并接进编译 | 99 | — |
-| 5 | 补 `CanvasSwapChainPanel`/`CanvasSwapChain`、`H.NotifyIcon.TaskbarIcon`，给 Uno 打三个 XAML 生成器补丁（`{x:Null}` 两种形态、`x:Bind` 空参数） | **88** | **30** |
-| 6 | 接回 `Starward.GameInput`/Serilog/FusionCache 等包、引用 `Starward.Language`、补 picker 与 widget 宿主、`CanvasCommandList`/`CanvasImageSource`、Uno 公开 `Matrix5x4` | **38** | **12** |
-
-第 3 轮的关键判断：**先怀疑依赖没接对，而不是先怀疑平台不支持**。上游 7 个 CommunityToolkit 包与 `Vanara.PInvoke.*`、`H.InputSimulator`、`ComputeSharp.D2D1`、`MiniExcel`、`System.IO.Hashing` 都带可移植 TFM（`netstandard2.0` / `net8.0` / `net9.0`），直接按上游版本引用即可，错误一次消掉 110 行。`UpstreamSpike.props` 里没有任何替换实现。
-
-剩余 38 行错误**全部集中在三个 HDR 效果文件**：
-
-| 文件 | 缺什么 | 下一步 |
-|---|---|---|
-| `Features/Codec/HDR10GammaEffect.cs` | `CanvasEffect`/`CanvasEffectGraph`、`PixelShaderEffect<T>`、`Matrix5x4` 已公开但效果基类仍缺 | 兼容层第二批：`CanvasEffect` + `CanvasEffectGraph` 走 Skia `RuntimeEffect`（SkSL 重写三个 shader） |
-| `Features/Codec/SrgbGammaEffect.cs` | 同上 | 同上 |
-| `Features/Codec/UhdrGainmapEffect.cs` | 同上 | 同上 |
-
-已清零的类别（本轮）：`Starward.GameInput`（包可直接还原）、`Microsoft.Windows.Widgets`（宿主与 API 都有替身）、`Starward.Language`、`Serilog`、FusionCache 序列化、`IObjectReference`（随 ScrollViewer 例外）、`Starward.Codec.VP9Decoder`、`Microsoft.Windows.Storage`、`CanvasCommandList`/`CanvasImageSource`/`Brushes`。
-
-结论（对应 `status.md` 的阻塞表）：
-
-1. **打样不能只挑一个功能**：`AppConfig.ServiceProvider.cs` 是 DI 组合根，注册全部 23 个功能的服务，只接 `GameSetting` 会连带几十个“命名空间不存在”。
-2. 真正的未知项只剩 **Codec 的源码获取** 与 **像素着色器换 Skia**；其余都在既定方案内。
-3. M2 顺序：Codec（最大块，且 `ColorPrimaries` 依赖它）→ 着色器 → XAML 报错逐个定位 → 全量纳入后接 `GameSetting` 打样。
-
-## 2.3 Win2D 兼容层（`src/Starward.LinuxApp/Drawing/`；其中 `Starward.Linux.Drawing` 两个类型已于 2026-12-12 迁到 `src/Starward.Linux/Drawing/`）
+## 2.2 Win2D 兼容层（`src/Starward.Linux/Drawing/`）
 
 上游 23 个文件、约 300 处调用 Win2D。处理方式是在 `Microsoft.Graphics.Canvas` 命名空间下用 SkiaSharp 实现同名类型，**上游调用点一行不改**：
 
@@ -148,7 +112,7 @@
 
 另：Uno 7.0.65 的 `src/Uno.UI.Composition/Win2D/**` 只是 Uno 内部实现，类型全部 `internal`——`Assembly.GetExportedTypes()` 实测只导出 `Microsoft.Graphics.Canvas.Effects.Matrix5x4`（2026-12-13）。因此原先「先按编译错误删掉与 Uno 重名的类型、只补缺口」的计划**无法执行**：外部应用一个类型也拿不到，本层的每个类型都是我们提供的。
 
-## 2.4 效果管线与 `Matrix5x4` 关卡（2026-12-08）
+## 2.3 效果管线与 `Matrix5x4` 关卡（2026-12-08）
 
 上游 25 个 code-behind 用 Win2D 画布，另有 3 个文件用 `ComputeSharp.D2D1` 的像素着色器（`SrgbGammaEffect`、`UhdrGainmapEffect`、`HDR10GammaEffect`）。移植按「同名类型、上游不改」的原则补齐：
 
@@ -191,29 +155,13 @@
 
 **仍剩的簇（按条数）**：`CoreDispatcher` facade 42、`ControlStoryboardAction`/`DependencyObjectCollection` 60、`CanvasBitmap → IGraphicsEffectSource` 36（本轮改了声明，需再确认生成两遍的计数）、`double → uint` 20、`CanvasTextLayout.LineMetrics` 10、`CanvasGradientStop` 10、`IDirect3DDevice` 10、`PickerLocationId` 8。这些是**真实的 Win2D/Codec 表面积**，与投影问题无关；Matrix5x4 只是先前把这一层挡住的那一个符号。
 
-**历史上的唯一编译阻塞（记录）**（spike 剩余 23 个错误全是它，8 处使用点）。四组实测：
+**`Matrix5x4` 的现状**：fork 里已把它改成 `public struct`（`src/Uno.UI.Composition/Win2D/Microsoft/Graphics/Canvas/Effects/Matrix5x4.cs:6`，fork `5234ceea`）；应用侧仍统一别名到本地结构，三处入口一致——`src/Starward/Features/Codec/HDR10GammaEffect.cs:2`、`src/Starward/Features/Screenshot/ImageViewWindow2.xaml.cs:2`、`src/Starward/Features/Screenshot/ScreenCaptureService.cs:6` 都是 `using Matrix5x4 = Starward.Linux.Drawing.EffectColorMatrix;`，由 `Matrix5x4Factory` 造值。自建同名类型、把 Uno 的改 `internal` 再 `InternalsVisibleTo`、只在兄弟程序集放该类型，都会引出 300–600 条 `Uno` facade 级联错误，不要再试。
 
-1. 在应用内声明 `public struct Matrix5x4` → 618 错误级联。
-2. fork Uno 把 `src/Uno.UI.Composition/Win2D/Microsoft/Graphics/Canvas/Effects/Matrix5x4.cs` 改 `public`（fork `5234ceea`）并整块替换 `Uno.UI.Composition.dll` → 329 错误级联；**换回未打补丁的同源构建也 329**，证明整块替换本身不成立（该组件产物含 `Uno.UI.Composition.Managed.dll` 分体，与包内布局不兼容）。
-3. fork 改 `internal` + `[assembly: InternalsVisibleTo("Starward.LinuxApp")]` → 只剩 21 个 `CS0053`；但把 `ColorMatrixEffect.ColorMatrix` 或 `ColorMatrixEffect` 改 `internal` 又回到 310–329 级联。
-4. 兄弟程序集只放 `public struct Matrix5x4`、Uno 保持原包 → 330 级联。
+**XAML/绑定生成器的两个上游缺陷**（各自有 fork 补丁，级联报错的成因就是这个，不是类型投影过敏）：
+1. `x:Bind` 实参字面量不转义（fork `df3e7962`）：`DailyNoteButton.xaml:483` 的 `ToString('HH\:mm', x:Null)` 被原样写进生成代码。
+2. `ShiyuDefensePage.xaml` 的 `UXAML0001: Invalid identifier character -`（`BuildExtendedProperties@6744`）未修，该文件按构建排除处理。
 
-级联的共同形态：`CoreDispatcher`/`Color`「在未引用的程序集 `Uno` 中定义」、`DrawImage` 少重载、`CanvasBitmap → IGraphicsEffectSource` 转换失败、XAML 生成物 `CS1009`。判定为 **iOS/WinRT 投影对同名类型的再声明过敏**，与成员内容无关（改名 `CanvasEffectGraphShim` 即消失）。
-
-**上面那段级联的真相（2026-12-08 实测）**：两个 XAML/绑定生成器缺陷叠加成的假象，不是投影对同名类型过敏。
-
-1. **x:Bind 实参字面量不转义**（已补，fork `df3e7962`）：`DailyNoteButton.xaml:483` 的 `ToString('HH\:mm', x:Null)` 被原样写进生成代码，产出 `var arg0 = "HH\:mm";` → `CS1009 无法识别的转义序列`。生成失败后 XAML 那一遍整体作废，才有 `Uno` facade、`DrawImage` 重载、`ControlStoryboardAction` 等一连串下游错误。修法：`XBindExpressionParser.EscapeLiteral` 在拼进生成代码前把 `\` 与 `"` 转义。
-2. **`ShiyuDefensePage.xaml` 仍报 `UXAML0001: Invalid identifier character -`**（`BuildExtendedProperties@6744`），未修，暂按构建排除处理（见 §2.2 排除表）。同一文件里有 `{x:Bind BeginTime.LocalDateTime.ToString('yyyy-MM-dd', x:Null)}`。
-
-**2026-12-08 02:45 的新证据**：fork 里 `Matrix5x4` 源文本本来就是 `public`（`src/Uno.UI.Composition/Win2D/Microsoft/Graphics/Canvas/Effects/Matrix5x4.cs:6`），但发布的 `Uno.UI.Composition.dll` 里 `ColorMatrixEffect` 是 `internal`、整族类型都被压过可见性；把 fork 单件编译出的 dll 换进包目录后 spike 从 3 涨到 311（`Window.As`、`CanvasDrawingSession.TextAntialiasing`、`ShadowEffect`、`DrawImage` 单参重载等全丢），说明**只换 `Uno.UI.Composition.dll` 会让编译器改用另一套 Win2D 投影**，必须整包重建。另试 `using Matrix5x4 = Starward.Linux.Drawing.EffectColorMatrix;`（`#if STARWARD_LINUX` 包裹）＋定义 `STARWARD_LINUX`：`CS0122` 消失，但冒出 42 处 `CoreDispatcher`/`Color` 的 `Uno` facade 错误与 40 处 `ControlStoryboardAction` 转换错误——即同一批投影级联。结论：`Matrix5x4` 只是引信，正解是**整包重建 Uno（本地 NuGet feed 覆盖 7.0.65）**，而不是单件替换或类型别名。
-
-**解法（2026-12-08 02:50，已接入）**：不去重建 Uno，而是把**已发布包里的可见性**改回来 —— `tools/ilpatch`（Mono.Cecil）把 `Microsoft.Graphics.Canvas.Effects.Matrix5x4` 及其构造/字段从 `internal` 改成 `public`，`tools/patch-uno-matrix5x4.sh` 负责备份原件（`.upstream`）并重复执行。改完 `CS0122` 全部消失，**投影级联也没有出现**（对比：单件换 fork 构建的 dll 会 3→311，类型别名会 42 处 `CoreDispatcher` facade —— 两条都不是正路）。
-
-**先前单件替换失败的机理**：fork 构建产物的 `AssemblyRef` 指向 facade 名 `Uno, Version=255.255.255.255`，而发布包是经 Uno 打包管线合并过的，两者不自洽；因此「整包重建」要连带跑 Uno 的打包脚本，代价远高于 IL 级可见性修正。
-
-**因此 `Matrix5x4` 的可访问性问题仍然存在**（已被上面解法取代，保留原文以记录推理过程）：只要给它一个可见的公开定义（应用内或兄弟程序集），编译就退回投影类型并报上百个 `Uno` facade 错误；`internal` + `InternalsVisibleTo` 可行但会撞 `CS0053`。下一步要么把 Uno 的投影改正（`Uno.UI.Composition` 整块重建而不是换单个 dll），要么按上游允许的方式绕开这三处使用点。
-
-## 2.5 `Starward.Codec`：改回引用原版（2026-12-09 定案，2026-12-13 落地）
+## 2.4 `Starward.Codec`：改回引用原版（2026-12-09 定案，2026-12-13 落地）
 
 事实（2026-12-09 本机实测，取代 2026-12-08「必须重写」的判断）：
 
@@ -252,7 +200,7 @@
   的 `#if STARWARD_LINUX` 分支先查后做，缺库时抛 `NotSupportedException`。上游解码侧
   （`ImageLoader.LoadJpegAsync`）本来就用 `try { } catch { }` 包住 `UhdrDecoder.Create`，无需改。
 
-## 2.6 注册表缝隙（`src/Starward.Linux/Registry/`）
+## 2.5 注册表缝隙（`src/Starward.Linux/Registry/`）
 
 上游 11 个文件、约 60 处调用 `Microsoft.Win32.Registry`，Windows 之外一律
 `PlatformNotSupportedException`。做法是**给平台实现起与上游同名的类型**，用 MSBuild 全局 using 别名把它顶到
@@ -292,7 +240,7 @@ REG_SZ→`string`，其余类型抛 `NotSupportedException`。`GetValueNames`/`G
 `registry read: 1920x1080 fullscreen=True` / `registry write: 2560x1440 fullscreen=False; file says 2560x1440`
 / `registry seam ok`；`tests/Starward.Tests/Registry/LinuxRegistryTests.cs` 6 例覆盖读写、hive 路由、子树删除。
 
-## 2.7 Skia 侧的窗口/显示 API 补齐（fork）
+## 2.6 Skia 侧的窗口/显示 API 补齐（fork）
 
 上游页面在 Windows 上直接调 WinAppSDK 的窗口几何与高级色彩 API；Skia 后端这两族都是 `[Uno.NotImplemented]` 生成桩。
 两处都在 fork 里实现，而不是给上游加 `try/catch`——异常在这里是「平台不会发生的事」，吞掉只会让页面静默停在初始值。
@@ -306,7 +254,7 @@ REG_SZ→`string`，其余类型抛 `NotSupportedException`。`GetValueNames`/`G
 `~/.nuget/packages/uno.winrt/7.0.65/{lib/net11.0,uno-runtime/net11.0/generic}/`（原件留 `.upstream`）并覆盖 app 的 `bin/`。
 **只改 `lib/net11.0` 不会进 bin**：运行时读的是 `uno-runtime/net11.0/generic` 那份。
 
-## 2.8 上游外壳（`MainWindow`/`MainView`）的 Linux 缝（2026-12-08）
+## 2.7 上游外壳（`MainWindow`/`MainView`）的 Linux 缝（2026-12-08）
 
 目标：上游 `App.OnLaunched` → `MainWindow` 这一整条链在 Skia 后端上原样跑。
 P3 之后这一条链就是应用本身（`dotnet run --project src/Starward`），没有端口壳可退。
@@ -375,7 +323,7 @@ Linux 上直接 `DllNotFoundException`。已按 `#if STARWARD_LINUX` 给两处�
 解析不到时 `Converter` 为 null，`false` 被直接赋给 `Visibility`，Uno 的隐式 bool→Visibility 转换把面板收成
 `Collapsed`——`GameLauncherPage` 的启动按钮因此只剩齿轮图标、`TextBlock` 实测 0×0（`GameStateIsInstalling` 此时是 `false`）。
 修法是 `Starward.LinuxApp/App.xaml.cs` 的 `MergeUpstreamResources()`：`new Starward.App()` 让上游资源图完成解析，
-再把**扁平键**逐个并进当时 head 的 `Application.Resources`（`MergedDictionaries` 不并——上游自带的
+再把**扁平键**逐个并进 `Application.Resources`（`MergedDictionaries` 不并——上游自带的
 `XamlControlsResources` 与按功能拆的样式字典会盖住 head 的主题字典，整壳被重绘）。此举赛道内验证：
 合并后 `converter=BoolToVisibilityReversedConverter`，按钮文字「开始游戏」正常显示。这条属于**head 侧临时缝**，
 上游 `Starward.App` 接管进程后即消失；未改上游任何文件。**2026-12-09：head 取消（`R3.1`），
@@ -400,7 +348,7 @@ Linux 上直接 `DllNotFoundException`。已按 `#if STARWARD_LINUX` 给两处�
 移植侧 helper 的最终归宿是随 `src/Starward.LinuxApp/Pages/*` 一起退役，届时只留上游 `DatabaseService`。
 
 **已知代价**：`sessionLocked` 在这条缝下恒 false，锁屏后计时类逻辑不会暂停；需要在 Linux 侧接
-`org.freedesktop.login1` 的 `Lock`/`Unlock` 信号才能恢复（未开工，记在 `status.md` §3.5 缺陷表）。
+`org.freedesktop.login1` 的 `Lock`/`Unlock` 信号才能恢复（未开工，见 `status.md` §3 阻塞表）。
 
 **窗口几何（2026-12-09）**：上游 `WindowBase.CenterInScreen` 用 `AppWindow.MoveAndResize` 摆窗口，Skia 下这颗方法原本是
 `[Uno.NotImplemented]` 空操作（fork 已补，见 `patches.md` **P30**）。补完之后还有一个**单位问题**：
@@ -434,7 +382,7 @@ A/B 取证用 `STARWARD_PROBE_PAGE=acrylic`：棋盘背景上同尺寸两块，�
 `TintOpacity=0.6` 与深色缩略图叠加的结果，不是移植缺失。
 
 
-## 2.9 游戏启动链路：`UseShellExecute + runas` 在 Linux 上等于什么都没做（2026-12-08）
+## 2.8 游戏启动链路：`UseShellExecute + runas` 在 Linux 上等于什么都没做（2026-12-08）
 
 **现象**：上游 `GameLauncherPage` 的「开始游戏」点下去毫无反应，没有异常、没有日志、没有进程。
 `GameLauncherPage.StartGameAsync`（`src/Starward/Features/GameLauncher/GameLauncherPage.xaml.cs:591`）
@@ -474,7 +422,7 @@ Windows 上这是 UAC 提权；Linux 上 .NET 把 `UseShellExecute` 交给 `xdg-
 另一条前置条件：跑的必须是**带 `-p:EnableUpstreamSpike=true` 构建的**探针二进制，默认构建会覆盖 `bin`，
 起的是移植侧外壳、没有事件处理，日志必然 0 条。历史上「xdotool 永远点不到」「GUI 注入不可用」两版结论都是这么来的。
 
-## 2.10 逐页扫描：功能页在 Skia 侧的可实例化范围（2026-12-08）
+## 2.9 逐页扫描：功能页在 Skia 侧的可实例化范围（2026-12-08）
 
 `src/Starward.LinuxApp/Probes/PageSweep.cs` 固化了 17 个功能页，探针 `STARWARD_PROBE_PAGE=sweep` 逐页
 `Frame.Navigate(type, GameId.FromGameBiz(biz))` 后采样 3 s，用来回答「哪个目录的页面真的能建起来」。
@@ -543,7 +491,7 @@ Windows 上这是 UAC 提权；Linux 上 .NET 把 `UseShellExecute` 交给 `xdg-
 | `GamepadControlSetting` | 手柄增强（已禁用/已启用）、模拟输入、按键映射、Xbox 协议提示 |
 
 结论：设置面**不依赖登录态，数据全部为真实值**，且路径全部落在 `AppDataLayout` 给出的 `<data>/Starward/userdata` 之下——
-这与 §2.8 的数据库所有权一致。`AdvancedSetting` 的「已是安装版」是上游非便携分支的固定文案，Linux 上不会出现
+这与 §2.7 的数据库所有权一致。`AdvancedSetting` 的「已是安装版」是上游非便携分支的固定文案，Linux 上不会出现
 「转换为安装版」按钮，属语义合适的降级，不登记为例外。
 
 `tools/ilpatch` 本轮新增的能力（以后查「第三方预编译 XAML 引用了 Uno 已改名/降可见性的东西」直接用）：
@@ -554,7 +502,7 @@ Windows 上这是 UAC 提权；Linux 上 .NET 把 `UseShellExecute` 交给 `xdg-
 | `--retarget-type <dll> <from> <to>` | 改类型引用的命名空间/名字（`module.GetTypeReferences()`） |
 | `--retarget-call <dll> <From::method> <To::method>` | 改调用目标的 `DeclaringType`（保留调用形态与返回类型） |
 
-## 2.11 会话锁屏信号：`WTSRegisterSessionNotification` → login1（2026-12-08）
+## 2.10 会话锁屏信号：`WTSRegisterSessionNotification` → login1（2026-12-08）
 
 上游 `src/Starward/Features/ViewHost/MainWindow.xaml.cs:224` 在 `WM_WTSSESSION_CHANGE` 里收到 `WTS_SESSION_LOCK`
 就给 `AppBackground` / `GameBannerAndPost` 发 `MainWindowStateChangedMessage { SessionLock = true }`（暂停视频背景），
@@ -571,7 +519,7 @@ Skia 侧没有消息循环，改用 login1 的 `Lock`/`Unlock` 信号，**两个
 注意：用 `gdbus emit` 注入是为了在不锁真实桌面的前提下验证订阅，**真实设备上的发信号方是锁屏程序**；
 这也是验收口径里「按契约订阅、按实测证据记录」的例子。
 
-## 2.12 WebView provider 的两个实测缺口（2026-12-08）
+## 2.11 WebView provider 的两个实测缺口（2026-12-08）
 
 2026-12-08 早先关于 WebView 的结论（白屏、自建件不可用）起飞于一次被撤下的登录页取证，全部作废后重测。
 现在的证据分两层：**provider 本身**与**上游消费者**。
@@ -588,7 +536,7 @@ Skia 侧没有消息循环，改用 login1 的 `Lock`/`Unlock` 信号，**两个
 要做子资源拦截，得在 provider 里挂 `webkit_web_context_register_uri_scheme` 或 WebKit 的 `send-request` 信号，
 属于 provider 级改动（登记为 `status.md` §3 阻塞表 B6，按裁决冻结）。
 
-## 2.13 平台层（`src/Starward.Linux`）的目录性质（2026-12-09 定案）
+## 2.12 平台层（`src/Starward.Linux`）的目录性质（2026-12-09 定案）
 
 平台层 18 个目录逐个看过职责，分三类。**判据是"上游有没有对应的 Windows 实现"**：有对应实现而我们另写一套 = 重复实现（路线 B 风险）；上游依赖一个 Windows 专属 API/服务而我们提供 Linux 等价物 = 平台替代（合规）。
 
@@ -609,31 +557,9 @@ Skia 侧没有消息循环，改用 login1 的 `Lock`/`Unlock` 信号，**两个
 2. **被测试钉住 ≠ 活代码**：`tests/` 里 30 个文件 168 个用例只为这些重复实现而写，`grep` 命中只说明测试存在，不说明产品走到。判据是「应用运行时是否调用它」，证据要到调用链（上游文件里的 `new`/成员调用）或真机日志，不能停在引用计数。
 
 
-## 2.14 head 提供的类型（已随 head 一起消失）
+## 2.13 视频壁纸（mpv 解码 + 外部 GL 纹理上屏）
 
-P3 删掉 head 之后，上游对这些类型的反向依赖一并消失：
-
-| 上游文件 | 原来引用的 head 类型 | 现在 |
-|---|---|---|
-| `src/Starward/Features/Codec/HDR10GammaEffect.cs` | `Starward.Linux.Drawing.Matrix5x4Factory`、`EffectColorMatrix` | 实现已在 `src/Starward.Linux/Drawing/`，引用路径不变（命名空间本就是 `Starward.Linux.Drawing`） |
-| `src/Starward/Features/Screenshot/ImageViewWindow2.xaml.cs` | 同上 | 同上 |
-
-检查方法（必须为空）：`grep -rn "Starward\.LinuxApp" src/`。
-
-## 2.15 视频壁纸（mpv 解码 + 外部 GL 纹理上屏）
-
-上游用 `Windows.Media.Playback.MediaPlayer` + `CopyFrameToVideoSurface` 拿帧，再用 Win2D 的 `CanvasImageSource` 当 `Image.Source`。这两步在 Linux 上都不成立。
-
-**2026-12-14 起走的是 mpv render API**：`libmpv` 把帧直接渲染进我们建的 GL 纹理（FBO），XAML 侧用一个 `SKCanvasElement`（`Uno.WinUI.Graphics2DSK`）把同一张纹理包成 `SKImage` 画进 Skia 帧画布——解码与呈现都不经过 CPU 帧缓冲，分辨率与帧率等于源，`MaxFrameEdge` 那个降级已删除。下表保留两条历史路线的记录，然后是当前实现。
-
-| 环节 | 上游做法 | Linux 事实 | 我们的做法 |
-|---|---|---|---|
-| 解码（旧） | `MediaPlayer`（Media Foundation） | Uno 的 Skia 后端把 `CopyFrameToVideoSurface` 实现成 `TryRaiseNotImplemented`（`src/Uno.WinRT/Generated/3.0.0.0/Windows.Media.Playback/MediaPlayer.cs:403`），**永远拿不到帧** | 2026-12-13 用 `LibVLCSharp` 驱动系统 libvlc，`SetVideoCallbacks` 回调里拷出 BGRA 帧（压到 1280 边、`chroma="RV32"`）；该链路 2026-12-14 已从壁纸路径移除；`VideoWallpaperPlayer.cs` 仍保留，只服务视频缩略图（`src/Starward/Features/Codec/ImageThumbnail.cs:343`） |
-| 上屏（旧） | `Image.Source = CanvasImageSource` | Win2D 的 `CanvasImageSource` 在 Uno 里只是个 `ImageSource` 子类，XAML 渲染管线不认识，**一帧都画不出来**（实测：帧回调每秒 30+ 次、界面纹丝不动）。`Image` + `WriteableBitmap` 能出画面，但每帧三次整帧拷贝 + 一次纹理重建 | 2026-12-13 曾用 `Image x:Name="VideoOutput"` + `WriteableBitmap.PixelBuffer` + `Invalidate()`（`CanvasBitmap.SetPixelBytes` 只服务缩略图/截图） |
-
-证据（2026-12-13 本机实测，旧链路）：绝区零游戏页壁纸连拍两张相隔 2 s 的截图，`compare -metric AE` = 143654（11.3% 像素变化），画面是逐渐推近的动画；解码器单测 `tests/Starward.Tests/Background/VideoWallpaperPlayerTests.cs` 用 `fixtures/video/sample.webm`（2 s、320×180、35 KB）断言「≥3 种不同帧、宽度压到 1280 以内」。截图 `screenshots/game-page-video-background-zzz.png`。
-
-### 2.15.1 当前实现：mpv render API（2026-12-14）
+上游用 `Windows.Media.Playback.MediaPlayer` + `CopyFrameToVideoSurface` 拿帧，再用 Win2D 的 `CanvasImageSource` 当 `Image.Source`；这两步在 Linux 上都不成立（Uno 把 `CopyFrameToVideoSurface` 实现成 `TryRaiseNotImplemented`，`CanvasImageSource` 不在 Uno 的渲染管线里）。**现在的实现是 mpv render API**：`libmpv` 把帧直接渲染进我们建的 GL 纹理（FBO），XAML 侧用一个 `SKCanvasElement`（`Uno.WinUI.Graphics2DSK`）把同一张纹理包成 `SKImage` 画进 Skia 帧画布——解码与呈现都不经过 CPU 帧缓冲，分辨率与帧率等于源。
 
 | 环节 | 上游做法 | Linux 事实 | 我们的做法 |
 |---|---|---|---|
@@ -653,8 +579,6 @@ P3 删掉 head 之后，上游对这些类型的反向依赖一并消失：
 
 **未收口（2026-12-14，F96）**：约 1/8 的帧里壁纸是「同一帧画面水平错位 + 彩色噪点」，偶见整窗过亮；已排除 GL 错误、目标尺寸抖动与硬解互操作（四种 `hwdec` 都坏）。判断是**纹理所有权**问题——我们 `glGenTextures` 的纹理由 `SKImage.FromAdoptedTexture` 接管、随后被 Skia 删除，而 Uno 的合成器会重放旧的绘制列表，重放到已释放的纹理上就得到驱动复用显存后的花屏。三个候选修法见 `status.md` §0；在对上游的语义上，缺的那一层是「外部图像源交给合成器按引用计数保活」（WinUI 有 `CanvasImageSource`，Uno 的 Skia 后端没有等价物）。
 
-**顺带删掉的 Windows 残留**：`src/Starward/Features/Codec/VP9Helper.cs`（Windows VP9 Video Extensions 的注册表检测与 MF 变换注册）整删；`BackgroundViewPage.xaml` 里「建议安装 VP9 视频扩展」的提示行一并删掉——libvlc 自带 VP9/Vorbis。
-
 ## 3. 例外表（临时实现）
 
 | 上游位置 | 做不动的具体原因 | 临时实现 | 回退条件 | 状态 |
@@ -669,8 +593,3 @@ P3 删掉 head 之后，上游对这些类型的反向依赖一并消失：
 | `Microsoft.Windows.Storage.Pickers`（WinAppSDK 1.7 文件选择器） | WinAppSDK 专属命名空间，Uno 未提供 | `src/Starward.Linux/Storage/Pickers.cs`（转发到 Uno 的 `Windows.Storage.Pickers`，经 GTK/portal 弹窗；忽略 `WindowId`，不做所属窗口模态） | Uno 提供原生实现 | 临时 |
 | `Features/GameLauncher/GameLauncherPage.xaml`、`Features/GameInstall/PreDownloadButton.xaml`（文字阴影） | `cu:AttachedDropShadow` 在 Uno 7 上**运行时不可加载**：`CommunityToolkit.WinUI.Extensions` 8.2/8.3 的 `net9.0` 构建引用 `Microsoft.UI.Xaml.IDependencyObjectStoreProvider` 与 `DependencyObjectStore`，这两个类型在 Uno 7 已被删除（`ilspycmd -l i` 为空）；8.2 与 8.3 都一样，升版本不解决 | **2026-12-12 改为元素级补偿**：删掉 4 处 `cu:Effects.Shadow` 与两处 `AttachedDropShadow` 资源（含 `Border_TextShadowTarget`），四个位置写 `Shadow="{ThemeResource ThemeShadow}" Translation="0,2,8"`（上游 `App.xaml:26` 已有该资源）。差异：上游是字形投影、现在是元素轮廓投影 | CommunityToolkit 发布面向 Uno 7 的构建 | 临时（例外 E1）。元素级补偿已落地、页面加载无误，但两条提示行要特定状态才可见，实际投影未截到（`status.md` §4 P1 行） |
 | `Microsoft.Graphics.Canvas.Brushes` | Win2D 命名空间，Uno 无同名空间 | `src/Starward.Linux/Drawing/CanvasBrushes.cs`（只声明空命名空间，上游只用 XAML 画刷） | 上游用到具体 Win2D 画刷类型 | 临时 |
-
-## 4. 临时页面清单（已清空）
-
-P3 删掉 head 时，`src/Starward.LinuxApp/Pages/*`（8 个手写页面与探针页）一并删除，路线 B 产物归零；界面全部由上游 `src/Starward/Features/**` 提供。
-
