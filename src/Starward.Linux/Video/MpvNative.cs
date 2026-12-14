@@ -164,15 +164,6 @@ internal static class LibGl
     [DllImport(Library, EntryPoint = "glReadPixels")]
     public static extern void glReadPixels(int x, int y, int width, int height, uint format, uint type, [In, Out] byte[] pixels);
 
-    [DllImport(Library, EntryPoint = "glGetTexImage")]
-    public static extern void glGetTexImage(uint target, int level, uint format, uint type, byte[] pixels);
-
-    [DllImport("libGL.so.1", EntryPoint = "glXGetCurrentContext")]
-    public static extern IntPtr glXGetCurrentContext();
-
-    [DllImport("libGL.so.1", EntryPoint = "glXGetCurrentDrawable")]
-    public static extern IntPtr glXGetCurrentDrawable();
-
     [DllImport(Library, EntryPoint = "glGetString")]
     public static extern IntPtr glGetString(uint name);
 
@@ -211,30 +202,6 @@ internal static class LibGl
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     public static extern byte glIsFramebuffer(int framebuffer);
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern byte glIsEnabled(uint capability);
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern void glEnable(uint capability);
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern void glUseProgram(uint program);
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern void glBindVertexArray(uint array);
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern void glActiveTexture(uint texture);
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern void glViewport(int x, int y, int width, int height);
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern void glScissor(int x, int y, int width, int height);
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern void glGetIntegerv(uint name, [In, Out] int[] values);
 
     [DllImport(Library, EntryPoint = "glXGetProcAddress")]
     public static extern IntPtr glXGetProcAddress(byte[] name);
