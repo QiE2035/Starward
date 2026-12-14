@@ -24,7 +24,7 @@
 
 | 功能目录 | .cs | .xaml | 行数 | 纳入编译 | 例外 |
 |---|---|---|---|---|---|
-| Background | 9 | 5 | 3063 | 能运行 | 壁纸解码改 `BitmapImage.SetSourceAsync` + Skia 取色（§2.8，2026-12-13）；视频背景改 libvlc 解码 + `WriteableBitmap` 上屏，真机会动（§2.15，2026-12-13） |
+| Background | 9 | 5 | 3063 | 能运行 | 壁纸解码改 `BitmapImage.SetSourceAsync` + Skia 取色（§2.8，2026-12-13）；视频背景走 mpv render API + 外部 GL 纹理，GPU→GPU、原尺寸原帧率（§2.15.1，2026-12-14）；画面所有权缺陷未收口（F96） |
 | CloudGame | 2 | 1 | 313 | 已纳入编译 | — |
 | Codec | 8 | 0 | 2207 | 已纳入编译 | 依赖改引原版 dll + 系统库（§2.5，2026-12-13）；JXL/AVIF 真图解码已验证，UltraHDR 缺库时降级不崩 |
 | Database | 3 | 0 | 1454 | 已纳入编译 | — |
@@ -91,6 +91,8 @@
 | Widget | 全 SkiaSharp 重画卡片 |
 
 ## 2.2 全量纳入编译的实测缺口（2026-12-08）
+
+> **历史记录**：本节描述的是 P3 之前的 head 方案（`EnableUpstreamSpike` 构建开关、`src/Starward.LinuxApp/`），该工程与开关已于 2026-12-13 删除，下面的命令**不能照着跑**；保留它是为了说明当时逐轮消错的顺序。现行结构见 §1。
 
 做法：`src/Starward.LinuxApp/UpstreamSpike.props` 把 `src/Starward/**` 的 274 个 `.cs` 与 88 个 `.xaml` 以 `Compile`/`Page` 链接进 Uno head，默认关闭，用
 `dotnet build src/Starward.LinuxApp/Starward.LinuxApp.csproj -p:EnableUpstreamSpike=true` 复现。
@@ -626,7 +628,7 @@ P3 删掉 head 之后，上游对这些类型的反向依赖一并消失：
 
 | 环节 | 上游做法 | Linux 事实 | 我们的做法 |
 |---|---|---|---|
-| 解码（旧） | `MediaPlayer`（Media Foundation） | Uno 的 Skia 后端把 `CopyFrameToVideoSurface` 实现成 `TryRaiseNotImplemented`（`src/Uno.WinRT/Generated/3.0.0.0/Windows.Media.Playback/MediaPlayer.cs:403`），**永远拿不到帧** | 2026-12-13 用 `LibVLCSharp` 驱动系统 libvlc，`SetVideoCallbacks` 回调里拷出 BGRA 帧（压到 1280 边、`chroma="RV32"`）；该文件 2026-12-14 已删除 |
+| 解码（旧） | `MediaPlayer`（Media Foundation） | Uno 的 Skia 后端把 `CopyFrameToVideoSurface` 实现成 `TryRaiseNotImplemented`（`src/Uno.WinRT/Generated/3.0.0.0/Windows.Media.Playback/MediaPlayer.cs:403`），**永远拿不到帧** | 2026-12-13 用 `LibVLCSharp` 驱动系统 libvlc，`SetVideoCallbacks` 回调里拷出 BGRA 帧（压到 1280 边、`chroma="RV32"`）；该链路 2026-12-14 已从壁纸路径移除；`VideoWallpaperPlayer.cs` 仍保留，只服务视频缩略图（`src/Starward/Features/Codec/ImageThumbnail.cs:343`） |
 | 上屏（旧） | `Image.Source = CanvasImageSource` | Win2D 的 `CanvasImageSource` 在 Uno 里只是个 `ImageSource` 子类，XAML 渲染管线不认识，**一帧都画不出来**（实测：帧回调每秒 30+ 次、界面纹丝不动）。`Image` + `WriteableBitmap` 能出画面，但每帧三次整帧拷贝 + 一次纹理重建 | 2026-12-13 曾用 `Image x:Name="VideoOutput"` + `WriteableBitmap.PixelBuffer` + `Invalidate()`（`CanvasBitmap.SetPixelBytes` 只服务缩略图/截图） |
 
 证据（2026-12-13 本机实测，旧链路）：绝区零游戏页壁纸连拍两张相隔 2 s 的截图，`compare -metric AE` = 143654（11.3% 像素变化），画面是逐渐推近的动画；解码器单测 `tests/Starward.Tests/Background/VideoWallpaperPlayerTests.cs` 用 `fixtures/video/sample.webm`（2 s、320×180、35 KB）断言「≥3 种不同帧、宽度压到 1280 以内」。截图 `screenshots/game-page-video-background-zzz.png`。
@@ -647,7 +649,9 @@ P3 删掉 head 之后，上游对这些类型的反向依赖一并消失：
 
 证据（2026-12-14 本机实测，当前链路）：绝区零游戏页壁纸连拍两张相隔 2 s 的截图 `compare -metric AE` = 297728（16.9% 像素变化，`screenshots/mpv-video-background-zzz.png` 为其中一帧）；稳态 CPU 由 `/proc/<pid>/stat` 的 utime+stime 差值算出 **26.5%（单核）**，进程 RSS ≈ 1.4 GB。`hwdec=auto` 下 mpv 日志打印 `Using hardware decoding (nvdec).`。「是否真的硬解」在本机 8 秒同一段 1080p60 VP9 上的对照（`/tmp/mpvprobe/probe.c`，EGL 离屏）：`--hwdec=nvdec` 单核 11.7–17.6%、`--hwdec=no` 46.1%。
 
-**画质口径（2026-12-13 补记）**：上游这条链**不降级**——分辨率取 `PlaybackSession.NaturalVideoWidth/Height`（1080p 原尺寸），帧率跟随源（`VideoFrameAvailable` 逐帧触发），唯一的丢弃是 `_videoSemaphore.Wait(0)` 的忙则丢帧（防排队，不改画质）。它敢这么做的前提是整条链零 CPU 拷贝：MF/D3D11 纹理 → `CopyFrameToVideoSurface`（GPU→GPU）→ Win2D 合成表面 → DWM 模糊。旧链路（libvlc vmem）只能拿 CPU BGRA、硬解不可用，曾用 `MaxFrameEdge = 1280` 把 1080p 压到 1280 边再放大，那是一次**偏离上游的降级**。2026-12-14 换成 mpv render API 后该降级已删除：纹理按元素的设备像素尺寸建（1200×652 逻辑 × 1.5 = 1800×978），帧率跟随源，`R11.13` 的画质口径重新成立。
+**画质口径（2026-12-13 补记）**：上游这条链**不降级**——分辨率取 `PlaybackSession.NaturalVideoWidth/Height`（1080p 原尺寸），帧率跟随源（`VideoFrameAvailable` 逐帧触发），唯一的丢弃是 `_videoSemaphore.Wait(0)` 的忙则丢帧（防排队，不改画质）。它敢这么做的前提是整条链零 CPU 拷贝：MF/D3D11 纹理 → `CopyFrameToVideoSurface`（GPU→GPU）→ Win2D 合成表面 → DWM 模糊。旧链路（libvlc vmem）只能拿 CPU BGRA、硬解不可用，曾用 `MaxFrameEdge = 1280` 把 1080p 压到 1280 边再放大，那是一次**偏离上游的降级**（该常量现在只用于视频缩略图）。2026-12-14 换成 mpv render API 后该降级已删除：纹理按元素的设备像素尺寸建（1200×652 逻辑 × 1.5 = 1800×978），帧率跟随源，`R11.13` 的画质口径重新成立。
+
+**未收口（2026-12-14，F96）**：约 1/8 的帧里壁纸是「同一帧画面水平错位 + 彩色噪点」，偶见整窗过亮；已排除 GL 错误、目标尺寸抖动与硬解互操作（四种 `hwdec` 都坏）。判断是**纹理所有权**问题——我们 `glGenTextures` 的纹理由 `SKImage.FromAdoptedTexture` 接管、随后被 Skia 删除，而 Uno 的合成器会重放旧的绘制列表，重放到已释放的纹理上就得到驱动复用显存后的花屏。三个候选修法见 `status.md` §0；在对上游的语义上，缺的那一层是「外部图像源交给合成器按引用计数保活」（WinUI 有 `CanvasImageSource`，Uno 的 Skia 后端没有等价物）。
 
 **顺带删掉的 Windows 残留**：`src/Starward/Features/Codec/VP9Helper.cs`（Windows VP9 Video Extensions 的注册表检测与 MF 变换注册）整删；`BackgroundViewPage.xaml` 里「建议安装 VP9 视频扩展」的提示行一并删掉——libvlc 自带 VP9/Vorbis。
 

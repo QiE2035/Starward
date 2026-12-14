@@ -10,25 +10,32 @@
 
 ## 0. 进行中（开工前先看这一节）
 
+> 交接约定：进行中的工作必须有仓库痕迹——代码在分支上、状态写在这里。**不要用 `git stash` 承载未完成工作**（它不出现在 `git log`/`git status`/任何文档里，一次压缩之后就等于不存在）。
+
 | 项 | 值 |
 |---|---|
-| 任务 | 视频壁纸零拷贝已上屏，正在收尾：失败回退、性能 A/B、合回主分支 |
-| 分支 | `feat/mpv-surface`（`82d6f2e` 上屏、`3aa2994` 文档）；主分支 `feat/linux-uno` |
-| 状态 | mpv → 外部 GL 纹理 → Skia 已真机可见并持续播放（F93）；切游戏、改窗口大小都不破 |
-| 未收口 | `build-fallback`（mpv 不可用时回退静图，代码路径已在，未做失败注入验证）、`measure-merge`（合回 `feat/linux-uno`） |
-| 已知缺陷 | F94 的卡片行空白只是部分修复（冷启动后仍会空白，点渠道 tab 恢复）；F95 冷启动 / 切游戏后的头几秒只有页面底色 |
-| 下一步 | 合分支 → 补 F94/F95 → 用 mpv 不可用场景验回退 |
+| 当前任务 | **视频壁纸的画面所有权（F96）**：约 1/8 的帧花屏或空帧，已定性到「Skia 图像引用的归属」，下一步是取证判决 |
+| 分支 / HEAD | `feat/linux-uno`，`bc1c8a7`（工作树干净）；mpv 上屏那套已合回主分支 |
+| 时间线 | `tree-d0110a5c639ca52e`「视频壁纸所有权取证」：`b1-read` → `b1-repro` → `b1-verdict`（停下问用户）→ `b2-design`/`b2-implement`（若选 B2）→ `verify-quality` → `wrap-up` |
+| 已完成 | mpv render API 上屏（F93）、头几秒不出画（F95）、卡片行空白（F94）、回到「每帧给 Skia 一张新纹理」的可用版本（`6cf4841`）、在飞图像保留 48 帧 + 画完 `Flush` + 帧回调切 UI 线程（`bc1c8a7`） |
+| 未收口 | F96 坏帧未归零（~12%，正常帧亮度 0.33、坏帧 0.16–0.24 或 0.67）；F94 冷启动后仍会空白一次（点渠道 tab 恢复） |
+| 三个候选修法 | **B1** 若 Uno 没替我们持引用 → fork 里补引用保持；**B2** 若 Uno 结构上表达不了 → fork 里补「外部图像源」抽象（Skia 版 `CanvasImageSource`）；**A** 兜底：应用侧自持双缓冲 `SKSurface` + `Snapshot()`，不碰 fork |
+| 决策点（都还没批准） | ① `b1-verdict` 出结论后停下来问；② `b2-design` 完成后停下来问 |
+| 下一步 | 执行 `b1-read`（只读 Uno 源码，产出逐环节引用表）+ `b1-repro`（`/tmp` 最小复现，钉死「释放 → 花屏」因果） |
 
-> 规矩：不要用 `git stash` 承载未完成工作。状态放这里，代码放分支，两者都要能被下一个人（或下一个会话）直接看到。
+### 复现与取证配方（新会话直接照抄）
 
----|---|
-| 任务 | 视频壁纸零拷贝：mpv 渲染到 FBO，把纹理直接交给 Skia，替掉现在的 `libvlc → byte[] → WriteableBitmap → 上传` 全 CPU 路径 |
-| 分支 | `feat/mpv-surface`，WIP 提交 `87936ab`（未上屏验证，只到能编译的阶段） |
-| 主分支 | `feat/linux-uno`，HEAD `6319d96`；悬停背景的 F73 已在 07:49 由 `3aaf8b2` 修完，**不是待办** |
-| 卡点 | fork 侧 P33（`SKCanvasElement.RenderContext`）在工作区改完但**未提交**：`SKCanvasElement.cs`、`SKCanvasVisual.cs`、`SkiaDrawingFactory.cs` 三处修改加新增 `IGraphicsContextProvider.cs`；`MpvVideoSurface` 没在真机上跑过 |
-| 下一步 | 先让 fork 补丁编译通过 → surface 上屏 → 连拍两帧量 `compare -metric AE` → 再谈 CPU 降幅 |
-
-> 规矩：不要用 `git stash` 承载未完成工作。状态放这里，代码放分支，两者都要能被下一个人（或下一个会话）直接看到。
+| 项 | 值 |
+|---|---|
+| 构建 | `dotnet build src/Starward/Starward.csproj`；fork 改动要 `bash tools/build-uno-fork.sh --package` 投放（约 10 分钟，原件留 `.upstream`） |
+| 运行 | `env DISPLAY=:0 XAUTHORITY=$(ls /run/user/1000/xauth_* | head -1) XDG_DATA_HOME=<数据目录> setsid ./src/Starward/bin/Debug/net11.0-desktop/Starward > /tmp/out.log 2>&1 < /dev/null &` |
+| 数据目录 | 从 `~/.local/share/Starward` 复制一份到 `/tmp/sw-x` 再用（本机样本：`/tmp/sw-r1`，含两段 `.webm` 壁纸与 launcher 配置；`/tmp` 重启即失，按需重建） |
+| 杀进程 | **`pkill -x Starward`**；`pkill -f "…/Starward"` 会匹配到这条 shell 自己，把会话一起 SIGTERM |
+| 截图 | `import -window 0x1c00003`（真窗口 `0x1a00002` 的唯一子窗口；id 每次启动都变，用 `xwininfo -root -tree` 查）。`kwin-mcp screenshot(region)` 对本应用的子窗口返回纯黑 |
+| 坏帧判据 | 连拍 20 帧后 `magick x.png -format '%[fx:mean]'`：正常 **0.33**，坏帧 0.16–0.24（发暗/花屏）或 0.67 以上（整窗过亮） |
+| 鼠标 | `kwin-mcp` 用**逻辑坐标**；`window_geometry` 报的 `client` 原点是每次都要重读的（本机曾在 (168,122) 与 (200,28) 之间变过），`屏幕 = client 原点 + 客户端内坐标` |
+| fork | `~/projects/github/uno`，分支 `starward-linux`（工作树干净）；顶部提交 `d4f1620a`(P34) / `d742452a`(P33) / `3faed539`(P32) / `07aa7db3`(P31) |
+| 日志 | `<data>/Starward/logs/starward.log`（`Starward.Linux.Logger`，`INF/WRN`）与 `<data>/Starward/log/Starward_<yyMMdd>.log`（上游 Serilog） |
 
 ---
 
@@ -45,6 +52,8 @@
 | 应用层状态 | 上游工程**就是**应用：`src/Starward/**`（274 `.cs` + 88 `.xaml`）编译进唯一可执行文件，head、`Setup`、`Setup.Core` 之外的 Windows 专属工程、`Launcher`、`XamlProbe`、`publish.cs` 已删（P3，2026-12-13）。`Starward.Setup.Core` 保留：上游 `Features/Update` 要用它的 `ReleaseClient` 等类型 |
 
 ## 2. 已经能跑的东西
+
+> 表中部分证据产生于 P3 之前，用的是当时的探针（`STARWARD_PROBE*` 环境变量）——探针已随 head 删除，那些行证明的是**上游代码的行为**，不是现在可以照抄的复现步骤。
 
 | 能力 | 证据 |
 |---|---|
@@ -71,106 +80,12 @@
 |---|---|---|---|
 | B1 | **WebKitGTK 无法在“不改 URL”的前提下替换响应** | 米哈游登录页只能本地供给，origin 变成回环 → 跨源调 API 失败（`Network Error`）；公告页这类整站反代不受影响 | 已定性为平台能力缺口；上游 issue 草稿在 [`issues/webkitgtk-resource-replacement.md`](issues/webkitgtk-resource-replacement.md)，待提交。登录类功能全部冻结 |
 | B2 | 登录/战绩/抽卡刷新需要真账号 | 8 类功能只能验到“请求链路通、错误映射对” | 冻结，等用户提供账号或明确替代路径 |
-| B3 | Skia 绘制面只完成编译验证 | Win2D 面目前由 `src/Starward.LinuxApp/Drawing/` 的兼容层顶上（编译 0 错误），但该目录**反向依赖 head**：上游 `Features/Codec/HDR10GammaEffect.cs`、`Features/Screenshot/ImageViewWindow2.xaml.cs` 直接 `using Starward.Linux.Drawing`，**2026-12-12 已迁**到 `src/Starward.Linux/Drawing/`（F59），head 反向依赖已断。运行期只验过设置页一条链路 | `M3`/`M6`：先迁目录，再逐目录真机验收 |
+| B3 | Skia 绘制面（`src/Starward.Linux/Drawing/`，约 40 个 `Canvas*`/`Effect*` 类型）只完成编译验证 | 运行时只验过设置页、壁纸、截图这几条链路；`GameSetting` 的图形页签已渲染，但截图/HDR 取色与小组件未逐目录验收 | `M3`/`M6`：逐目录真机验收 |
 | B4 | 上游应用层已全部纳入编译；真机跑到「能运行」的只有 `GameSetting`（读 + 写，§3.4）、`ViewHost`（外壳，§3.5）、`GameLauncher`（启动链路，`porting-ledger` §2.9）与 `GameInstall`（选址对话框，§2.8 第六个缝） | 其余目录按 `R3.1` 口径**都还不算移植完成**；17 个功能页只验到 XAML 实例化与首次布局（`porting-ledger` §2.10），不证明数据面 | 编译 0 错误（§3.1）；按 §4 顺序逐目录推进 |
 | B5 | `hyg_cn`（官服星布谷地）从未在 dwproton 下拉起过 | 四款验收底线之一，未验证即无法结案 | 本机有 `~/Games/hyg_cn` 1.0.0（官方形状 `config.ini`），上游 `GameId.hyg_cn = ERYDdvf0w8`、数据库表映射齐全，只差真机跑一次 |
 | B6 | X11 WebView provider 只拦截**顶层导航**（`porting-ledger` §2.12） | 依赖 `fetch("https://starward.local/…")` 做宿主握手的页面（过场动画、更新日志）永远停在「无法连接 Starward」 | 按裁决冻结：WebView 全线暂不推进；补法方向记在 §2.12 |
 | B7 | ~~工程结构未收口~~ | 与 `R3.1`/`R4.11`/`R11.10`/`R12.2` 冲突；也是「同一件事两套实现」的来源 | **已解决（2026-12-13，P3）**：head 与 Windows 专属工程、`publish.cs` 已删；22 个上游文件的 38 处 `#if STARWARD_LINUX` 全部收敛为单向（269 行条件编译指令移除，`STARWARD_LINUX` 常量不再需要）；`MergeUpstreamResources()` 随 head 消失。遗留项已于 2026-12-13 清掉：`docs/linux-port/uno-patches/` 已删除 |
 | B8 | **`App.Exit` 之后进程在原生卸载阶段 abort**（`vkDestroyDevice`，NVIDIA 620.85.02） | 退出码 134，崩溃报告/核心转储里看不到「正常退出」；旧实现的 `Environment.Exit(0)` 把这个问题掩盖成正常 | 已定性归档 F84（含 gdb 栈与复现步骤），属 Uno X11/Vulkan 卸载路径或驱动，不在「移植改写上游语义」范围内，未修 |
-
-## 3.1 2026-12-08 实测：全量纳入编译已通过
-
-`-p:EnableUpstreamSpike=true`（`src/Starward.LinuxApp/UpstreamSpike.props` 把上游 274 个 `.cs` + 88 个 `.xaml` 链进 Uno head）现在是 **0 错误**。起点是 846 行 / 423 条去重，十七轮下来逐类消掉：Win2D 绘制面（`src/Starward.LinuxApp/Drawing/`，SkiaSharp 实现）、`Starward.Codec`（重写为 Linux 原生绑定）、ComputeSharp/HLSL 向量语义、XAML 侧的 CommunityToolkit 行为与模板控件、以及四处依赖缺陷（P11 `{x:Null}`、P12 字面量转义、P13 `Matrix5x4` 可见性、P18 负数字面量）。
-
-**这只证明编译通过**，不证明能运行：截图/HDR 采样、托盘、小组件宿主三类在运行期由 Linux 侧实现承担，见 `porting-ledger.md` 第 17 轮小节。下一步是把页面真正跑起来（`spike-run`）。
-
-> 2026-12-09：上面的 `EnableUpstreamSpike` 编译入口是**当时的 head 方案**，随 `R3.1` 落地会被删除（上游工程自己成为应用工程）；本节保留为 2026-12-08 的实测记录，不代表当前工程结构，见 `status.md` §3 阻塞表 `B7`。
-
-## 3.2 `Starward.Codec` 已重写为 Linux 版
-
-NuGet 的 `Starward.Codec 0.5.2` 只有 `net10.0-windows7.0`（libavif/libjxl/libultrahdr/lcms2/libvpx 的 P/Invoke 包装），Windows 的 DLL 名字在 Linux 上不存在。做法是取源码重建为 `src/Starward.Linux.Codec/`：同一批反编译源码、soname 改成 `${ORIGIN}` 相对查找，并排除 Media Foundation 解码器；真机 `avifVersion()` 返回 `1.4.2`。本机 `libultrahdr` 缺库，UltraHDR 走能力探测降级。
-
-## 3.3 注册表已接上 prefix（2026-12-08）
-
-上游 11 个文件约 60 处调 `Microsoft.Win32.Registry`。现在用全局 using 别名把 `Registry` 绑到
-`src/Starward.Linux/Registry/LinuxRegistry.cs`：游戏键读写 `<data>/prefixes/<folder>/pfx/user.reg`，
-其余 HKCU 键读写应用自己的 `<data>/user.reg`，上游调用点一行未改。详情与两个顺带修掉的
-`WineRegistryFile` 写入 bug 见 [`porting-ledger.md`](porting-ledger.md) §2.6。
-
-上游 `GameLauncherService`/`GameEntry` 这一环早已打通（探针 seed 一个假安装目录
-`<data>/userdata/probe-game/hk4e_cn/config.ini`，`version=5.2.0` 可回读），所以空页面从来不是数据问题；
-两处把关的 Skia 侧桩（`DisplayArea`、`Microsoft.Graphics.Display`）已经补完，见 §3.4。
-
-## 3.4 spike-run 已达成：上游 `GameSettingPage` 在真机读写设置（2026-12-08）
-
-`STARWARD_PROBE=upstream-page` 把上游页面导航进 Uno head，现在它按上游自己的代码走完整条链路：
-
-- 页面显示 `1920 × 1080`、全屏勾选、分辨率下拉选中 `1920 × 1080`（截图 `screenshots/upstream-game-setting.png`）；
-- HDR 区域出现「当前显示器不支持 HDR」InfoBar —— 这是 Skia 后端如实上报 SDR（P20），不是渲染错误；
-- 探针改值后调用页面自己的 `ApplySettingCommand`（`ApplySetting` 是 `[RelayCommand]`，按钮绑的就是它），
-  上游 `GameSettingService.SetGameResolutionSetting` 把 `1600 × 900`、全屏关写进
-  `<data>/prefixes/hk4e_cn/pfx/user.reg`，文件核对：`Is Fullscreen mode`=0、`Resolution Width`=0x640、
-  `Resolution Height`=0x384。
-
-达成它需要补两处 fork（`patches.md` P19/P20）：
-
-| 缺口 | 表现 | 补法 |
-|---|---|---|
-| `Microsoft.UI.Windowing.DisplayArea` 全桩 | `InitializeResolutionItem()` 抛 `NotImplementedException`（`OnLoaded` 是 `async void`，异常逃逸且无日志）→ 正文空白 | fork 里实现单显示器模型：`Primary` 由窗口像素尺寸推导，`GetFromWindowId` 按窗口中心归属，`CreateWatcher()` 仍抛 |
-| `Microsoft.Graphics.Display.DisplayInformation` 全桩 | `CreateForWindowId` 抛 `NotImplementedException`，被上游 `catch` 吞掉 → 分辨率/HDR 全不加载，页面恒 0×0 | fork 里报 SDR：sRGB 原色、白点 80 nit、无 HDR 元数据，`AdvancedColorInfoChanged` 无事件源 |
-
-投放注意：`Uno.WinRT.dll` 的运行时资产在 `~/.nuget/packages/uno.winrt/7.0.65/uno-runtime/net11.0/generic/`，
-只改 `lib/net11.0/` 不进 bin；`tools/build-uno-fork.sh --package` 两处都覆盖并保留 `.upstream`。
-
-## 3.5 upstream shell 已顶上来（2026-12-08）
-
-spike 构建里**默认入口已是上游外壳**：`App.OnLaunched` → 上游 `MainWindow` → `MainView`（横幅轮播、游戏切换栏、
-miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SHELL=port` 才回到移植侧的临时窗。
-真机日志：`upstream main: constructed, windowId=1` / `activated, content=Microsoft.UI.Xaml.Controls.Grid` /
-`t=0..7 root=Grid actual=819.2000122070312x512`（1024×640 窗口，scale 1.25）；截图 `screenshots/upstream-shell.png`。
-上游 `GameEntryService.GetInstalledEntries()` 在探针里读到 seed 的条目（`installed entries=1`、
-`hk4e_cn install path=<data>/userdata/probe-game/hk4e_cn`），说明数据链是通的。
-缝清单见 [`porting-ledger.md`](porting-ledger.md) §2.8。
-
-**输入注入：可用（2026-12-08 18:00 复测更正）**：早前两版结论（「`xdotool` 换算正确、点击可切页」与「本机 GUI 注入不可用」）
-都不作数，两次都是测量方法出错，不是后端缺陷。
-
-| 方式 | 原理 | 实测结果（2026-12-08 18:00） |
-|---|---|---|
-| `kwin-mcp`（KWin EIS，逻辑坐标） | 合成器侧注入 | ✔ `session_connect(wayland_display="wayland-1", dbus_address="unix:path=/run/user/1000/bus")` → `mouse_click(900,560)`，探针立刻打印 `pointer pressed 541.6,389.6` |
-| `dotool`（uinput，内核设备层） | 与合成器无关 | ✔ `printf 'click left\n' | dotool`，同一探针计数 1 → 2 |
-| `xdotool`（XTest，X11 协议） | 与窗口同处 Xwayland | ✔ `mousemove 900 500 click 1` → `pointer pressed 541.6,329.6`（前提：`DISPLAY=:0` + `XAUTHORITY=/run/user/1000/xauth_wYfiYb`） |
-
-**「计数为 0」的两个真因（都是取证侧，不是应用侧）**：
-
-0. 应用**不是** Wayland 原生窗口：Uno 7.0.65 只有 X11 宿主（`Uno.UI.Runtime.X11.X11ApplicationHost`），窗口挂在 Xwayland 上
-   （`xwininfo` 里是 `0x1600002 "Starward upstream probe" 1024x640+448+213`）。旧结论把它当 Wayland 客户端，才推出「xdotool 永远点不到」。
-1. 本会话的 shell 里 `WAYLAND_DISPLAY` / `DISPLAY` / `XAUTHORITY` 曾被清空（`echo` 出来为空），`kwin-mcp session_connect`
-   因此直接报 `No Wayland display available`——那是「工具连不上桌面」，不是「注入无效」；显式传 `wayland_display` 与 `dbus_address` 即恢复。
-2. 为验证默认构建跑过一次**不带** `-p:EnableUpstreamSpike=true` 的 `dotnet build`，把 `bin` 里的 spike 二进制覆盖成移植侧外壳，
-   探针根本没注册事件处理，日志自然 0 条。**探针验证前必须重建 spike**。
-
-复测前置条件：`XDG_RUNTIME_DIR=/run/user/1000`、`WAYLAND_DISPLAY=wayland-1`、`DISPLAY=:0`、
-`XAUTHORITY=/run/user/1000/xauth_wYfiYb`；运行时用系统 dotnet（`DOTNET_ROOT=/usr/share/dotnet`）即可，不再需要 aspnetcore 覆盖层（2026-12-08 20:13 复测：`Microsoft.AspNetCore.App 11.0.0` 已装在系统目录）。
-坐标换算：`kwin-mcp` 用逻辑坐标（物理 / 1.25），XAML 坐标 = 逻辑坐标 − 客户区原点 `(358,170)`。
-
-**已经收掉的三个问题（2026-12-08）**：
-
-- **两套数据库已合并**：`Starward.LinuxApp/App.xaml.cs` 构造里先 `AppDataLayout.EnsureSeeded()`，再把移植侧 helper 指向上游同一个目录
-  （`<data>/Starward/userdata`），两边落在同一个 `StarwardDatabase.db`（实测 `user_version=24`、`GameEntry` 行由上游
-  `GameEntryService.SetInstallPath` 写入后可直接读出）。上游另有一个 `GameFile.db`（`Starward.GameInstall.GameFileDatabase`），
-  那是上游自己的第二个文件，不是移植侧的分叉。
-- 指针输入的两版旧结论（坐标偏移/事件丢失、注入不可用）都已被上面的复测表取代，两个方向的旧说法都不要再引用。
-- **启动页壁纸发黑**：`AppBackground.CurrentGameId` 由 `MainView` 的 `x:Bind` 喂入，裸 `Frame` 探针没有任何人赋值，
-  `BackgroundImageSource` 恒为 null → 页面坐在黑底上。探针补上同一句赋值后，上游兜底图铺满整页（§2 截图）。
-  顺带修掉真实缺陷：上游六处 `@"Assets\..."` 用的是 Windows 分隔符，Linux 上 `File.Exists` 恒 false（见 [`porting-ledger.md`](porting-ledger.md) §2.8）。
-- **启动按钮只剩齿轮**：根因不在状态机也不在转换器，而是**上游 `App.xaml` 的资源图从未进入 head 的
-  `Application`**——`x:Bind` 生成的代码用 `ResourceResolverSingleton.ResolveResourceStatic("BoolToVisibilityReversedConverter", …)`
-  取转换器，取不到时 `Converter` 为 null，布尔 `false` 被直接赋给 `Visibility`，隐式 bool→Visibility 把面板收成 `Collapsed`。
-  当时的修法是 `MergeUpstreamResources()`（把资源图的扁平键并进 head），按钮文字随即恢复；**2026-12-12 这条缝已拆除**——
-  head 的 `App` 改为继承上游 `Starward.App`、删除 `src/Starward.LinuxApp/App.xaml`，资源图由上游 App.xaml 提供（`F61`）。
-  细节见 [`porting-ledger.md`](porting-ledger.md) §2.8「第四个依赖约束」。
-  同时探针给 seed 的安装目录补了一个空的 `YuanShen.exe`，让 `IsGameExeExistsAsync` 走“已安装”分支。
 
 ## 4. 下一步（按顺序）
 
@@ -185,6 +100,7 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
 | P4 | **功能面验收**：按 23 个目录推进 `已纳入编译 → 能运行 → 已验收`，优先 `ViewHost` → `GameSelector` → `GameLauncher` → `GameSetting` → `GameInstall` → `Setting` → 数据面（`Gacha`/`GameRecord`/`SelfQuery`） | 每个目录一条真机截图 + 结论进 `acceptance-table.md` | 🟡 进行中（2026-12-13）：核心四页真机通过 —— `ViewHost`（应用窗口）、`GameSelector`（tile 网格 + 底部渠道 tabs）、`GameLauncher`（横幅/活动公告资讯/计时/安装按钮）、`GameSetting`（四个页签全部渲染）；顺带修掉 `F67` FlipView 面板、`F68` 壁纸解码、`F69` 背景 null NRE。截图 `screenshots/p4-*.png` |
 | P5 | **观感对齐**：模糊、字体、控件细节；三处用户报的症状（颜色偏亮、卡片图被等比缩小、没有模糊）逐条对照 | 与上游截图并排看无明显差异；模糊在真实壁纸上可见 | 🟡 基本完成（2026-12-13）：① 颜色——head 的 App 换成继承上游 `Starward.App` 后按 Dark 解析，提示卡 `srgb(40,40,40)`、强调色 `#CBAD8E`（F56/F61）；② 卡片图——`ImageEx.MeasureOverride` 走父级盒子，tile 恢复 `120×120` 居中裁切（F54）；③ 模糊——Acrylic 在真实壁纸上可见（`AcrylicBrush` 走 `DrawEffectBackdrop`，棋盘 A/B 已验）；④ 中英文字体与上游一致（`Microsoft YaHei UI` 回落到系统 CJK 字体，无豆腐块）；⑤ 首页真机截图 `screenshots/p5-home.png`。未做：没有 Windows 侧像素级基线，只能靠人眼对照；`Shell/任务栏`、`Widget` 卡片的观感未逐项比对。另记一条非缺陷：左侧导航项按 `CurrentGameFeatureConfig.SupportedPages` 逐个显隐（`src/Starward/Features/ViewHost/MainView.xaml.cs:218-223`），所以「有些图标不见了」是上游规则 |
 | P6 | **结构收口**：环境变量三分类（`R12.7`）；删 `docs/linux-port/uno-patches/`（`patches.md` 改指 fork commit）；`packaging/aur/` 落地 `PKGBUILD`；删过期截图与死链自查 | `grep` 无 `uno-patches/` 引用；`makepkg` 能出包；链接检查 0 断链 | 🟡 部分完成（2026-12-13）：① `grep -rn "STARWARD_" src/` = 0，`GetEnvironmentVariable` 只剩 `HOME`/`PATH`/`XDG_*` 与可注入的读取器（8 处）；② `docs/linux-port/uno-patches/` 已删除，`patches.md`/`README.md` 全部改指 fork commit；③ `packaging/aur/` 落地 `PKGBUILD`、`starward-launcher.sh`（每次启动生成 JXL 裸名软链目录，接 `R11.2` 的两处 `NativeLibrary.Load`）、`starward.desktop`，用 `STARWARD_INSTALL_DIR=<build 目录> bash packaging/aur/starward-launcher.sh` 真机跑通（建库 v24、窗口正常）。④ 运维约定变成可执行断言：`tests/Starward.Tests/LinuxSmoke/PackagingSmokeTests.cs` 5 个用例（`Category=LinuxSmoke`）锁住「启动脚本覆盖全部裸名库」「版本特性仍生成」「无平台开关与 `STARWARD_*`」「无补丁文件引用」「启动脚本语法」。⑤ 截图与死链自查完成：`screenshots/` 从 70 张降到 50 张（删掉 head 时期的 `env-page*`/`settings-*`/`m0-*`/`m1-*`/`game-page*` 等 20 张无引用的孤儿），`docs/linux-port/**` 的 markdown 相对链接 **0 断链**。剩：`makepkg` 实包未跑（需要 Release 产物与 dotnet-sdk 环境） |
+| P7 | **视频壁纸零拷贝**（2026-12-14）：旧链路（libvlc vmem + `WriteableBitmap`）每帧软解、三次整帧拷贝、把 1080p 压到 1280 边；改为 mpv render API 把帧画进我们建的 GL 纹理、`SKCanvasElement` 直接画进 Skia 画布，帧率与分辨率都等于源；fork 侧 P33/P34，已合回主分支（`f0c038c`） | 壁纸 2 s 内 16.9% 像素变化、`Using hardware decoding (nvdec).`、画质口径 `R11.13` 成立 | 🟡 画面会间歇花屏（F96，约 12% 帧），取证见 §0 |
 
 已冻结、不进序列：登录类（`R8.1`/`R8.5`）、应用内自更新（`R4.10`）、Windows 目标（`R4.11`）、WebView 子资源拦截（`B6`）。
 
@@ -238,7 +154,7 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
 | F67 | 游戏设置对话框右侧全空 / 只换高亮不换页：`GameLauncherSettingDialog.xaml` 原来给 `FlipView` 指定了 `ItemsPanelTemplate`。**2026-12-13 订正**：真正的病因在“覆盖 `ItemsPanel`”本身——把那段 `ItemsPanel` 整段删掉、用 Uno 的默认面板后，五个 `FlipViewItem` 全部实例化，`NavigationView_ItemInvoked` 里的 `SelectedIndex++` 也真的翻页（真机逐页验证：基本信息 / 启动设置 / 自定义背景，内容各不相同）。此前“换成普通 `StackPanel`”只是治了“空白”，翻页仍旧失效，是一条错误的修法 |
 | F68 | Uno 未实现 `Windows.Graphics.Imaging.BitmapDecoder.CreateAsync`，壁纸路径直接抛 `NotImplementedException`：`AppBackground.SetImageBackgroundAsync` 失败后不设 `BackgroundImageSource`，`AppConfig.SetBg` 也不写，所以「上次的背景图」永远恢复不了、强调色也不更新。已改为 `BitmapImage.SetSourceAsync`（Uno 的 Skia 解码，webp 也吃）+ `PixelSampler.TryReadBgra`（`src/Starward.Linux/Imaging/PixelSampler.cs`，Skia 缩到 256 边）喂 `AccentColorHelper.GetAccentColor(byte[], w, h)`；修后真机 `Setting` 表写入 `Bg\|hk4e_cn-…\|<hash>.webp`，背景图正常显示 |
 | F69 | `BackgroundService.GetLastAppBackgroundFile(GameId)` 没挡 null：启动时 `CurrentGameId` 还是 null，`AppConfig.GetBg` 里 `gameId.ToString()` 直接 NRE（`AppConfig.Setting.cs:344`），启动日志一条 EROR。同文件里的 `TryGetCustomBgFilePath` 本来就挡了 null，这里补同样的判断（等价于上游自己的写法） |
-| F70 | Win2D 的 `CanvasImageSource` 不能当 XAML 图像源用：它是 `Microsoft.UI.Xaml.Media.ImageSource` 子类，但 Uno 的渲染管线只认自己实现的图像源，`Image.Source = CanvasImageSource` 一帧都画不出来（帧回调 30+ 次/秒、界面纹丝不动）。视频壁纸因此改走 `WriteableBitmap`：`AppBackground.xaml` 新增 `Image x:Name="VideoOutput"`，每帧写 `PixelBuffer` 后 `Invalidate()`（`WriteableBitmap.TryOpenSourceSync` 在 Skia 下走 `CompositionImageSurface.CopyPixels`，真机会动，11.3% 像素/2 s 变化）。另外 `MediaPlayer.CopyFrameToVideoSurface` 在 Skia 是 `TryRaiseNotImplemented`，解码改 libvlc（§2.15） |
+| F70 | Win2D 的 `CanvasImageSource` 不能当 XAML 图像源用：它是 `Microsoft.UI.Xaml.Media.ImageSource` 子类，但 Uno 的渲染管线只认自己实现的图像源，`Image.Source = CanvasImageSource` 一帧都画不出来（帧回调 30+ 次/秒、界面纹丝不动）。视频壁纸因此改走 `WriteableBitmap`：`AppBackground.xaml` 新增 `Image x:Name="VideoOutput"`，每帧写 `PixelBuffer` 后 `Invalidate()`（`WriteableBitmap.TryOpenSourceSync` 在 Skia 下走 `CompositionImageSurface.CopyPixels`，真机会动，11.3% 像素/2 s 变化）。另外 `MediaPlayer.CopyFrameToVideoSurface` 在 Skia 是 `TryRaiseNotImplemented`，解码改 libvlc（§2.15）。**2026-12-14 起上屏改走 mpv + `SKCanvasElement`（F93），这条 `WriteableBitmap` 链路只剩视频缩略图在用** |
 | F71 | 自定义背景导入必然失败：`BackgroundService.CheckBackgroundFileAvailableAsync`（`src/Starward/Features/Background/BackgroundService.cs:324`）用 `BitmapDecoder.CreateAsync` 校验图片，Uno 未实现（`NotImplementedException`），真机点“选择”后对话框报“发生未知错误”。改为图片走 `PixelSampler.TryReadBgra`（Skia）、视频只确认可读（解码归 libvlc），失败抛 `InvalidDataException` |
 | F72 | `PixelSampler` 曾把 `new SKImageInfo(0, 0, Bgra8888, Premul)` 传给 `SKBitmap.Decode`：Skia 将其视为“目标尺寸”，宽高为 0 时**恒定返回 null**，于是强调色取不到、自定义背景校验也永远失败。改为 `SKBitmap.Decode(data)` 按文件自身格式解码，色彩类型在 `Normalize` 里统一。`tests/Starward.Tests/Imaging/PixelSamplerTests.cs` 用 png/jpg/webp/bmp 四种夹具锁住该行为 |
 | F73 | 启动器配置面板（`LauncherConfigView`）里鼠标滑过游戏卡片，背景只出现一次、之后再划任何卡片都不显示：`src/Starward.Compat/ImageEx/ImageEx.cs` 只用 `BitmapImage.ImageOpened` 判定加载完成（`OnBitmapOpened` → `RaiseOpened`）。Skia 下解码缓存的命中会在 `new BitmapImage(uri)` 构造函数里同步完成，那个实例之后不再触发 `ImageOpened`，控件因此停在 `Loading` 状态；模板里 `Image` 的 Opacity 基础值 0，离开 `Loaded` 后动画值被回收成 0，背景就整块透明（看到的是页面自身的模糊背景）。先由 x:Bind 生成代码排除绑定猜想（Uno 生成的就是 `Mode = BindingMode.OneWay`，`LauncherConfigView_28961…cs:975`），再按真机埋点定位到事件缺失。修法：新增 `CompleteLoad()`（一次性）并把模板 `Image.ImageOpened`（每次赋 Source 都会触发）也作为完成路径，失败路径同样置位，只改兼容层不动上游 XAML。真机连划 6 次（绝区零 / 星穹铁道 / 崩坏3 / 星布谷地 / 绝区零 / 星穹铁道，含缓存命中重扫）每次背景都换且清晰：`screenshots/launcher-config-hover-zzz.png`、`launcher-config-hover-hsr.png`、`launcher-config-hover-bubu.png` |
@@ -246,7 +162,7 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
 | F80 | **退出路径绕过 `App.Exit`**：`src/Starward/Features/ViewHost/MainWindow.xaml.cs` 的关闭处理曾把上游 `App.Current.Exit()` 换成 `Starward.Linux.Platform.AppLifecycle.RequestExit()`，而 `src/Starward.Linux/Platform/AppLifecycle.cs:37-41` 那个事件**没有任何订阅者** → 直接 `Environment.Exit(0)`，跳过 `App.Exit`（`src/Starward/App.xaml.cs:179-196`）里的关窗（`MainWindow.Close`/`SystemTrayWindow.Close`）、`GamepadController.RestoreGamepadGuideButtonForGameBar()`、`AppInstance.GetCurrent().UnregisterKey()`、`DatabaseService.AutoBackupToAppDataLocal()` 与 `Application.Current.Exit()` 的 dispatcher 关停；日志与游玩时长数据同样被硬杀打断。修法：恢复上游语义——`AppWindow.Closing` 里先 `args.Cancel = true`（X11 主机 `SupportsClosingCancellation => true`），再按 `CloseWindowOption` 走 `Hide()` 或 `App.Current.Exit()`；`AppLifecycle.cs` 只剩退出这一个用途，**整个删掉**（`grep -rn AppLifecycle src tests` 无引用）。证据（`XDG_DATA_HOME=/tmp/semfix-e1`，`env -u MANGOHUD DISPLAY=:0 …`）：日志 `[close] close request from the compositor, option=Exit` → `[close] exiting through App.Exit: windows closed, instance key unregistered, database flushed`；运行中 `/run/user/1000/uno-appinstance/Starward.Main.sock` 存在、关闭后消失 ⇒ `AppInstance.UnregisterKey()` 真的执行了；`CloseWindowOption=Hide` 时日志 `[close] … option=Hide`、窗口 unmapped、进程存活 ⇒ cancel 生效。进程结束方式仍有缺陷，见 F84 |
 | F81 | **锁屏监视只发 Locked、且跨线程直接发消息**：`MainWindow.xaml.cs:53-56` 挂的是匿名 lambda，只发 `SessionLock=true`、无退订；`src/Starward.Linux/Platform/SessionLockMonitor.cs:58-72` 在 D-Bus 连接线程上直接 `Locked?.Invoke`，而接收方 `AppBackground.xaml.cs`、`GameBannerAndPost.xaml.cs`、`GameLauncherPage.xaml.cs` 都是 UI 对象（跨线程访问），且 `Unlocked` 无人订阅 ⇒ **锁屏一次后视频壁纸/横幅永久暂停**。修法：`Locked`/`Unlocked` 各一个命名处理函数，两个方向都映射（`Unlocked` → `SessionLock=false`，窗口可见时顺带 `Activate=true`）；事件回调里先 `DispatcherQueue.TryEnqueue` 再发消息；`Closed` 时退订（`MainWindow_Closed`）。证据（应用本体 + 自注入信号）：`gdbus emit --session --object-path /org/freedesktop/login1 --signal org.freedesktop.login1.Manager.Lock` → `[session] lock signal delivered on thread 19` / `[session] locked, pausing the background (dispatched to thread 10)`；`…Manager.Unlock` → `[session] unlock signal delivered on thread 19` / `[session] unlocked, visible=True, resuming the background (dispatched to thread 10)`。D-Bus 读线程(19) ≠ dispatcher 线程(10)，两个方向都到达；`AppBackground` 的恢复由 `SessionLock=false` 触发 `SetPaused(false)`（消息处理链 `MainWindowStateChangedMessage` → `AppBackground`） |
 | F82 | **`WindowBase` 的三处半截改动**（`src/Starward/Features/WindowBase.cs`）：① `Minimize()` 被换成 `AppWindow.SetPresenter(Overlapped)`，不最小化；② `SetIcon` 里第一段 `return;` 之后的上游 `LoadIcon`/`DestroyIcon` 13 行成了不可达死代码；③ 删掉了 `IsMaximizable=false; IsResizable=false`（主窗口变可缩放，上游是固定尺寸）。复核结论：**Minimize 不该按「后端没有最小化 API」登记例外**——Uno 的 `OverlappedPresenter` 有 `Minimize()`，`src/Uno.UI.Runtime.X11/UI/Windowing/X11NativeOverlappedPresenter.cs` 用 `XIconifyWindow` + `XFlush` 发 ICCCM `WM_CHANGE_STATE: IconicState`，合成器随后置 `_NET_WM_STATE_HIDDEN`，是真最小化。修法：`Minimize()` → `presenter.Minimize()`；死代码删除；`IsMaximizable/IsResizable=false` 照上游恢复到 `MainWindow` ctor。证据：`xwininfo`/`xprop` 于真机窗口（`0x1600002`，1800×978）：`_MOTIF_WM_HINTS = 0x3, 0x2c, 0xff` —— functions `0x2c` = CLOSE|MINIMIZE|MOVE，RESIZE(0x2) 与 MAXIMIZE(0x10) 均未置位，即 `IsResizable=false`/`IsMaximizable=false` 已生效；同一条 ICCCM 请求（`xdotool windowminimize <wid>`）后 `_NET_WM_STATE = _NET_WM_STATE_HIDDEN`、`Map State: IsUnMapped`，证明该请求在本机合成器上确实最小化。`Minimize()` 唯一调用点是 `MainWindow.OnGameStarted` 的 `StartGameAction.Minimize`，真机点选需要真启动一款游戏，本轮未执行 |
-| F83 | **视频壁纸信号量泄漏**：`src/Starward/Features/Background/AppBackground.xaml.cs` 的 `VideoWallpaper_FrameReady` 里 `_videoSemaphore.Wait(0)` 成功后若 `DispatcherQueue?.TryEnqueue(...)` 返回 false（关机/窗口销毁中），lambda 永不执行 → `finally` 不跑 → 信号量永久占用 → 之后每帧都 `Wait(0)` 失败，视频壁纸卡在第一帧不自愈。上游原写法有 `?? false` 兜底。修法：`bool queued = dispatcherQueue is not null && dispatcherQueue.TryEnqueue(...)`，`if (!queued)` 时**当场 `Release()`** 并记一次 WARN（`_videoFrameDropped` 保证一次运行只记一行，恢复入队后复位）。证据等级：代码级（与上游同形）+ `flock … dotnet build`、`dotnet test` 全绿；**没有运行时断言行**——失败分支要求 dispatcher 在关机/销毁期拒绝入队，无法稳定构造；而正常帧路径在隔离数据目录里也没跑起来（把 `Setting` 表 `Bg` 改成 `bg/` 里的 webm、`GameBackground` 改成 `1;<uid>` 后重启，主窗口仍停在静态启动页 banner——`import -window <wid>` 拍到的是启动页原图，说明帧回调从未进入，复现目录 `/tmp/semfix-e1`），所以本条是「按上游恢复兜底」，不是实测修复 |
+| F83 | **【历史：旧 libvlc 链路，2026-12-14 随 F93 删除】** **视频壁纸信号量泄漏**：`src/Starward/Features/Background/AppBackground.xaml.cs` 的 `VideoWallpaper_FrameReady` 里 `_videoSemaphore.Wait(0)` 成功后若 `DispatcherQueue?.TryEnqueue(...)` 返回 false（关机/窗口销毁中），lambda 永不执行 → `finally` 不跑 → 信号量永久占用 → 之后每帧都 `Wait(0)` 失败，视频壁纸卡在第一帧不自愈。上游原写法有 `?? false` 兜底。修法：`bool queued = dispatcherQueue is not null && dispatcherQueue.TryEnqueue(...)`，`if (!queued)` 时**当场 `Release()`** 并记一次 WARN（`_videoFrameDropped` 保证一次运行只记一行，恢复入队后复位）。证据等级：代码级（与上游同形）+ `flock … dotnet build`、`dotnet test` 全绿；**没有运行时断言行**——失败分支要求 dispatcher 在关机/销毁期拒绝入队，无法稳定构造；而正常帧路径在隔离数据目录里也没跑起来（把 `Setting` 表 `Bg` 改成 `bg/` 里的 webm、`GameBackground` 改成 `1;<uid>` 后重启，主窗口仍停在静态启动页 banner——`import -window <wid>` 拍到的是启动页原图，说明帧回调从未进入，复现目录 `/tmp/semfix-e1`），所以本条是「按上游恢复兜底」，不是实测修复 |
 | F84 | **卸载期的原生 abort（未修，不属本轮四条）**：`App.Exit` 执行完之后进程仍以 134 结束——`double free or corruption (out)`（`MANGOHUD=1` 时是 `libMangoHud` 里的 SIGSEGV）。gdb（`handle SIG34…SIG54 nostop noprint pass`）栈：`pthread_kill → raise → abort → libc → libnvidia-glcore.so.620.85.02 → libvulkan.so.1 → vkDestroyDevice`，线程是 `.NET TP Worker`，来自 `X11XamlRootHost` 的 `Closed` 续体（`_renderer?.Dispose()` → `X11VulkanGraphicsContext.Dispose` → `VulkanContext.Dispose`）。`VulkanContext.Dispose` 与 `VulkanDisplay.Dispose` 的销毁顺序（`DeviceWaitIdle` → image views → swapchain → pool → surface → `vkDestroyDevice`）本身没有问题，判为 NVIDIA 驱动/Uno 卸载路径问题，**不在本轮「移植改写了上游语义」的范围内**，未改代码；当年的 `Environment.Exit(0)` 只是把这个 abort 掩盖成了「正常退出」。复现：`env DISPLAY=:0 XAUTHORITY=/run/user/1000/xauth_ELYtCs XDG_DATA_HOME=/tmp/semfix-e1 ./src/Starward/bin/Debug/net11.0-desktop/Starward`，`wmctrl -i -c <wid>` 并以 `CloseWindowOption=Exit` 收尾 |
 | F85 | 注册表层只映射了中文服键（`Software\miHoYo\原神` 等 4 条），国际服键（`Genshin Impact`、`Cognosphere\Star Rail`、`ZenlessZoneZero`、`Honkai Impact 3`/`3rd`、`崩壊3rd`、`붕괴3rd`、`HYP\1_1`、`Cognosphere\HYP\1_0`、`云·原神`）**没有映射**，`LinuxRegistry.ResolvePath` 于是把它们拼到 `<data>/user.reg`（应用自己的 hive）：写成功、游戏读不到、读取回默认值，表现为「设置页保存成功但游戏内无效」。修法：映射表搬到 `src/Starward.Linux/Registry/GameRegistryKeys.cs`（14 条，最长键优先，键与 `src/Starward.Core/GameRegistry.cs` 的 `GamePath_*` 一一对应；`bh3_jp` 与 `bh3_tw` 共用 `崩壊3rd` 键无法区分，已注释），前缀内路径统一由 `WinePrefixLayout` 给出（`<prefix>/user.reg`，`drive_c`/`system.reg` 同根）；`Software\miHoYo\*`、`Software\Cognosphere\*` 下**未映射**的键抛 `RegistryKeyNotMappedException` 而不是静默落应用 hive。证据：`tests/Starward.Tests/Registry/LinuxRegistryPrefixTests.cs` 逐键跑 `Every_client_key_writes_into_its_own_prefix`（10 组 InlineData）、`An_unmapped_game_key_throws_instead_of_writing_the_app_hive`、`Application_keys_still_use_the_app_hive`；`tests/Starward.Tests/LinuxSmoke/RegistryPrefixSmokeTests.cs` 在 `/tmp` 造 `prefixes/hk4e_global/pfx/{system.reg,drive_c}` 后写入并打印落盘结果：`written to …/prefixes/hk4e_global/pfx/user.reg (exists: True)`、`app hive …/user.reg (exists: False)`，`user.reg` 内为 `[Software\\miHoYo\\Genshin Impact]` + `"GraphicsQuality"=dword:00000004` |
 | F86 | `WineRegistryFile.WriteAtomic` 会 `Directory.CreateDirectory`，写一个没启动过的游戏时凭空造出只含 `user.reg` 的裸 `pfx/`；`STEAM_COMPAT_DATA_PATH` 随后指向这个半成品前缀，Proton 不再初始化它，游戏同样读不到设置。修法：`WriteAtomic` 目录不存在时抛 `DirectoryNotFoundException`；`LinuxRegistry` 的写路径先过 `RegistryLocation.EnsurePrefixInitialized` → `WinePrefixLayout.IsInitialized`（目录存在，且 `system.reg` 或 `drive_c` 存在才算 Proton 建过），否则抛 `WinePrefixNotInitializedException`，由上层提示「先启动一次游戏」。证据：`Writing_into_a_prefix_proton_has_not_built_throws_and_creates_nothing`（断言目录仍不存在）、`A_half_built_prefix_with_only_user_reg_is_refused`、`tests/Starward.Tests/Registry/WineRegistryFileTests.cs` |
@@ -256,7 +172,7 @@ miHoYo/HoYoverse 切换、搜索与「…」、教学提示条），`STARWARD_SH
 | F90 | **托盘实现存在但从未启动**（根因）：`src/Starward/Features/ViewHost/MainWindow.xaml.cs` 的 ctor 里上游 `App.Current.EnsureSystemTray()` 被换成一句注释「托盘属于移植自己的 SNI host，随应用启动」，而**启动链（`Program.cs` / `LinuxEntryPoint` / `LinuxStartup`）里没有任何一处启动 `Starward.Linux.Tray`** → 683 行的 SNI 实现（`TrayService` / `StatusNotifierItemHost` / `DbusMenuHost` / `TaskbarIcon`）与它 9 个通过的单测全是死代码，真机上托盘图标从不出现，`CloseWindowOption=Hide` 于是等于「关掉窗口就找不回来」；那句话与事实相反，是这条缺陷的直接来源。修法（接法选 **(a)**：保持上游代码路径执行）：`App.EnsureSystemTray()` 回到 `MainWindow` ctor 的调用点，内部改为 `m_SystemTrayTask ??= StartSystemTrayAsync()`（第二个调用者共享同一 Task，幂等），`TrayService.StartAsync` 拿 `Tray/SystemTrayMenu.Build(Lang.MainPage_Launcer, Lang.Common_Exit)` 两行菜单——`show-main-window` → `EnsureMainWindow()`、`exit` → `Exit()`，与上游 `SystemTrayWindow.xaml` 的两个按钮（`ShowMainWindowCommand` / `ExitCommand`，文案同取 `Lang`）一一对应；上游**没有**「各游戏快捷启动」行，故不新增。`App.OnLaunched` 的 `--hide` 分支原 `new SystemTrayWindow()` 同样改为 `EnsureSystemTray()`；`App.Exit` 置 `IsExiting` 并在关窗前 `DisposeAsync` 掉 SNI 项（面板上的图标随之消失），`MainWindow.AppWindow_Closing` 在 `IsExiting` 时**不 cancel**（Uno X11 进程在最后一个窗口销毁时结束，`Application.Exit()` 本身不终止进程，见 F84 的收尾说明），其余情况照 F80 语义 `args.Cancel = true` 后按选项 `Hide()` / `Exit()`。窗口显隐另有一处真缺陷，见 F91。证据（真机 `:0`，`XDG_DATA_HOME=/tmp/sw-trayv`）：`busctl --user list` → `org.kde.StatusNotifierItem-476515-1  476515  Starward  qie2035  :1.1848`；`Properties.GetAll org.kde.StatusNotifierItem` → `Id=starward`、`Title=Starward`、`Status=Active`、`Category=ApplicationStatus`、`IconName=starward`、`Menu=/MenuBar`；`RegisteredStatusNotifierItems` 含 `org.kde.StatusNotifierItem-476515-1/StatusNotifierItem`（本机 KDE 的 `StatusNotifierWatcher` 在跑）；`GetLayout 0 -1` 两行 `启动器`(id 1) / `退出`(id 2)；`CloseWindowOption=Hide` 时 `wmctrl -c` → `Map State: IsUnMapped`、`wmctrl -l` 任务栏 0 项、进程存活；`Event 1 clicked` → `IsViewable`（`screenshots/tray-menu-restored.png`）；`Activate` → `IsViewable`；`Event 2 clicked` → 进程退出、`busctl` 里 SNI 项归零。两条宿主侧差异记录在案：`dbus-send` **不加 `--print-reply`** 时 `Tmds.DBus` 不把 `NoReplyExpected` 的调用派发给 `IPathHandler`（面板发 `Event` 都等回复，故非缺陷）；`busctl get-property`（走 `Properties.Get`）报 `Remote peer disconnected`，因为 shim 只实现了 `GetAll`。测试 `tests/Starward.Tests/Tray/SystemTrayMenuTests.cs` 5 passed，全量 `flock … dotnet test` 356 passed / 0 failed |
 | F91 | **窗口藏得下、回不来**（F90 接通托盘后暴露）：① `WindowBase.Hide()` 调 `AppWindow.Hide()`，而它是 `[Uno.NotImplemented]`（`Microsoft.UI.Windowing.AppWindow.Hide`，编译期 `Uno0001`、运行期空操作），所以「最小化到托盘」只是取消关窗、窗口照旧可见；② 就算补上映射，`X11WindowWrapper.ShowCore` 只在第一次 `Show` 时 `XMapWindow`（`WasShown` 之后不再映射），第二次 `Show()` 也是空操作；③ `WindowBase` ctor 里的 `WindowHandle=(IntPtr)AppWindow.Id.Value` 取到的是 Uno 的**递增窗口号**（实测 `AppWindow.Id.Value` = 2 → `0x2`），不是 X11 窗口 id，任何按它做的 X 调用都会打错对象。修法：新增 `src/Starward.Linux/Platform/X11WindowId.cs`（纯反射取 `AppWindow.NativeAppWindow.NativeWindow.WindowId`，不新增对 Uno 的编译期依赖；取不到返回 `Zero` 并 `Debug.WriteLine`）与 `src/Starward.Linux/Platform/X11WindowVisibility.cs`（`Hide` = `XUnmapWindow` + `XSync`；`Show` = `XMapWindow` + `XSync` + 30 ms 后**再** `XMapWindow`，然后 `XRaiseWindow` / `XSetInputFocus` / `XSync`——合上窗口后立刻重新映射时，合成器可能还在处理我们的 unmap，第一次 `MapRequest` 会被丢，且客户端一旦自认为已映射就不会再发，所以要有第二次请求），`WindowBase.Hide()`/`Show()` 各接一行。证据（真机 `:0`，`xwininfo -id 0x1200002`）：`CloseWindowOption=Hide` 下关窗 → `Map State: IsUnMapped`、`wmctrl -l` 任务栏 0 项、进程存活；托盘 `Activate` / 菜单「启动器」→ `IsViewable`、任务栏 1 项（`screenshots/tray-menu-restored.png` 是恢复后的主窗口）；同一数据目录连做 3 轮「关窗→托盘恢复」全部成功 |
 | F92 | **游戏页里所有页面都对鼠标无反应**（content 整片死区）：选中游戏后，Frame 内页面既没有 hover 也没有点击，Tab 也只在左侧导航条里打转；而导航条、`GameSwitcher`、`LauncherConfigView` 里的 tile 全部正常。根因不在我们的代码，而在 Uno 7.0.65 的 `SplitView`：模板的*打开*状态用 Storyboard 把 `LightDismissLayer`（`Fill="Transparent"`，`Grid.ColumnSpan=2` 覆盖整个内容区）设为 `Visible`，*关闭*状态（`ClosedCompactLeft` 等）改用 `VisualState.Setters` 只重设面板几何，不回收它 → 一旦 `NavigationView` 的面板展开过（`PaneDisplayMode=LeftCompact` 下为 `CompactOverlay`），这颗透明矩形就永久留在内容区之上并且可命中，把 Frame 里所有指针事件吃掉；面板项渲染在它之上，所以左侧仍可点。定位手段：在 `/tmp` 的仓库副本里加诊断（遍历视觉树打印 type/name/边界/`Visibility`/`IsHitTestVisible`/`Enabled`/`HitTestVisibility`），在点 (917,68) 的命中链上看到 `Rectangle name=LightDismissLayer 56,0 1144x652 vis=Visible htv=Visible`；把它的 `IsHitTestVisible` 置 false 后同一按钮的 hover 像素立刻由 `srgb(138,167,175)` 变 `srgb(148,174,182)`，确认因果。修法：fork `3faed539`（`SplitView.UpdateLightDismissLayer()`，见 `patches.md` P32），投放后真机点 `安装游戏` 弹出「选择安装路径」对话框（版本 1.0.0、资源 12.05 GB、语音 0.79 GB、可用 458.40 GB） |
-| F93 | **视频壁纸一直没真正走 GPU**：旧链路（libvlc vmem + `WriteableBitmap`）每帧软解、三次整帧拷贝、每帧重建纹理，还要把 1080p 压到 1280 边才勉强能看（违反 `R11.13` 的画质口径）。2026-12-14 换成 **mpv render API + 外部 GL 纹理**：`src/Starward.Linux/Video/MpvRenderPlayer.cs` 让 libmpv 直接渲染进我们建的纹理（`MPV_RENDER_API_TYPE_OPENGL`，`hwdec=auto` → 本机 `Using hardware decoding (nvdec).`），`src/Starward.Linux/Video/MpvVideoSurface.cs`（`SKCanvasElement`）每帧把同一张纹理包成 `SKImage` 画进 Skia 帧画布，解码与呈现都不经过 CPU。三个必须记住的坑：① `glTexImage2D` 内部格式 sized `GL_RGBA8`、外部格式 unsized `GL_RGBA`，两者都写 `0x8058` 会 `GL_INVALID_ENUM` → FBO `INCOMPLETE_ATTACHMENT` → mpv 静默进 dumb mode（全黑）；② `SKImage.FromAdoptedTexture` 是接管语义，每帧 `using` 掉等于每帧删掉自己的纹理（第 2 帧起屏幕恒黑），图像必须与纹理同寿命缓存；③ 外部渲染器在 paint 阶段要「当前上下文」，窗口默认帧缓冲对它不是完整 FBO（`glGetString(GL_VERSION)` 返回 NULL），要绑 pbuffer 且 `glXChooseFBConfig` 的每个 config 都试（FBConfig 不匹配时 `glXMakeCurrent` 静默失败），见 `patches.md` P33/P34。证据（真机 `:0`，`XDG_DATA_HOME=/tmp/sw-p10`）：绝区零页壁纸两帧相隔 2 s `compare -metric AE` = 297728（16.9% 变化）、截图 `screenshots/mpv-video-background-zzz.png`；稳态 CPU 由 `/proc/<pid>/stat` 差值算出 **26.5% 单核**、RSS ≈ 1.4 GB；`MaxFrameEdge` 降级已删，纹理按元素设备像素建（1800×978） |
+| F93 | **视频壁纸一直没真正走 GPU**：旧链路（libvlc vmem + `WriteableBitmap`）每帧软解、三次整帧拷贝、每帧重建纹理，还要把 1080p 压到 1280 边才勉强能看（违反 `R11.13` 的画质口径）。2026-12-14 换成 **mpv render API + 外部 GL 纹理**：`src/Starward.Linux/Video/MpvRenderPlayer.cs` 让 libmpv 直接渲染进我们建的纹理（`MPV_RENDER_API_TYPE_OPENGL`，`hwdec=auto` → 本机 `Using hardware decoding (nvdec).`），`src/Starward.Linux/Video/MpvVideoSurface.cs`（`SKCanvasElement`）每帧让 mpv 渲染进目标 FBO，再把目标 **blit 进一张新纹理** 包成 `SKImage`（复用同一张 adopted 纹理会被 Skia 的纹理缓存钉住，见 F95）画进 Skia 帧画布，解码与呈现都不经过 CPU。三个必须记住的坑：① `glTexImage2D` 内部格式 sized `GL_RGBA8`、外部格式 unsized `GL_RGBA`，两者都写 `0x8058` 会 `GL_INVALID_ENUM` → FBO `INCOMPLETE_ATTACHMENT` → mpv 静默进 dumb mode（全黑）；② `SKImage.FromAdoptedTexture` 是接管语义，每帧 `using` 掉等于每帧删掉自己的纹理（第 2 帧起屏幕恒黑），图像必须与纹理同寿命缓存；③ 外部渲染器在 paint 阶段要「当前上下文」，窗口默认帧缓冲对它不是完整 FBO（`glGetString(GL_VERSION)` 返回 NULL），要绑 pbuffer 且 `glXChooseFBConfig` 的每个 config 都试（FBConfig 不匹配时 `glXMakeCurrent` 静默失败），见 `patches.md` P33/P34。证据（真机 `:0`，`XDG_DATA_HOME=/tmp/sw-p10`）：绝区零页壁纸两帧相隔 2 s `compare -metric AE` = 297728（16.9% 变化）、截图 `screenshots/mpv-video-background-zzz.png`；稳态 CPU 由 `/proc/<pid>/stat` 差值算出 **26.5% 单核**、RSS ≈ 1.4 GB；`MaxFrameEdge` 降级已删，纹理按元素设备像素建（1800×978） |
 | F94 | **从游戏页返回后，游戏选择页的卡片行整排空白**：只剩模糊背景与底部渠道栏，悬停无处可响应；点一下底部渠道 tab 卡片立刻全部回来。根因是 Uno 与 WinUI 的一处行为差异——`CloseGameInfoGrid()` 把 `ListView_LauncherConfig.SelectedItem = null` 之后 `SelectedIndex` 仍停在旧值（真机探针：`close game info grid (index=0)`，再置空仍打出 `index=0`），于是 `ShowGameInfosIfNoGames()` 再把索引设回同一个 0 时 `SelectionChanged` 不触发，`GameInfos` 一直是 null。修法：`CloseGameInfoGrid()` 里补 `ListView_LauncherConfig.SelectedIndex = -1;`（`src/Starward/Features/GameSelector/LauncherConfigView.xaml.cs`）。证据：修后真机「悬停卡片 → 进游戏页 → 返回」卡片行正常显示。**2026-12-14 追加**：修得不彻底——冷启动后直接进选择页仍会整排空白（同一次会话里点渠道 tab 即恢复），说明除 `SelectionChanged` 之外还有一层：`GridView_GameInfos` 在 `Visibility` 由 `Collapsed` 翻回 `Visible` 的同一拍里换 `ItemsSource` 时容器没有重新生成，属 Uno 的容器回收行为，待单独处理 |
-| F96 | **视频壁纸的画面会间歇性损坏**（用户描述为“抽搐”）：约 10–15 % 的帧里壁纸是「同一帧画面被水平错位 + 彩色噪点」，或整窗异常发亮；其余帧完全正常。已排除：GL 错误（`mpv_render_context_render` 后 `glGetError` 40 帧全 0）、渲染目标尺寸抖动（`EnsureTarget` 只在 1536×960 → 1800×978 变过一次）、硬解特有（`hwdec=auto`/`nvdec`/`nvdec-copy`/`no` 四种都一样，软解 CPU 反而涨到 121 %）。现有改动把频率压下来了但没根治：`MpvRenderPlayer` 的在飞图像由“当帧就 Dispose”改成保留 48 帧、绘制后 `GRContext.Flush()`、mpv 帧回调改在 UI 线程合并成一次 `Invalidate`。判断是**纹理生命周期**问题——我们 `glGenTextures` 出来的纹理由 `SKImage.FromAdoptedTexture` 接管，Uno 的合成器却会重放旧的绘制列表，重放到已释放的纹理上就得到驱动复用内存后的花屏/空帧。下一步方向：不再借用裸纹理，改成把 mpv 的帧画进一张我们自己持有、双缓冲的 `SKSurface`，用 `Snapshot()` 交给画布（Skia 自己管引用计数） |
 | F95 | **视频壁纸的头几秒只有页面底色，几十秒后才出画**：现象是 mpv 已经在 60 fps 渲染（计数器 `draws=241 renders=240`），屏幕却一直停在透明，过约 20 s 某次重建纹理后突然正常。根因是 **Skia 会按纹理缓存采样结果**——`SKImage.FromAdoptedTexture` 复用同一张 GL 纹理时，画布拿到的永远是第一次采样那一刻的内容（那时纹理还是空的）。修法：`MpvRenderPlayer.TakeFrameImage()` 每帧把 mpv 的渲染目标 **blit 进一张新纹理** 再交给 Skia，目标 FBO 随尺寸复用（每帧 gen/delete 一个是白花的驱动开销）。仍是 GPU→GPU，没有 CPU 往返；实测首帧在页面打开 4 s 内可见，稳态 CPU 由 26.5% 降到 **23.2% 单核**，改窗口大小（960×560 → 纹理 1440×840）后画面自动跟随、无黑屏无拉伸 |
+| F96 | **视频壁纸的画面会间歇性损坏**（用户描述为“抽搐”）：约 10–15 % 的帧里壁纸是「同一帧画面被水平错位 + 彩色噪点」，或整窗异常发亮；其余帧完全正常。已排除：GL 错误（`mpv_render_context_render` 后 `glGetError` 40 帧全 0）、渲染目标尺寸抖动（`EnsureTarget` 只在 1536×960 → 1800×978 变过一次）、硬解特有（`hwdec=auto`/`nvdec`/`nvdec-copy`/`no` 四种都一样，软解 CPU 反而涨到 121 %）。现有改动把频率压下来了但没根治：`MpvRenderPlayer` 的在飞图像由“当帧就 Dispose”改成保留 48 帧、绘制后 `GRContext.Flush()`、mpv 帧回调改在 UI 线程合并成一次 `Invalidate`。判断是**纹理生命周期**问题——我们 `glGenTextures` 出来的纹理由 `SKImage.FromAdoptedTexture` 接管，Uno 的合成器却会重放旧的绘制列表，重放到已释放的纹理上就得到驱动复用内存后的花屏/空帧。下一步方向：不再借用裸纹理，改成把 mpv 的帧画进一张我们自己持有、双缓冲的 `SKSurface`，用 `Snapshot()` 交给画布（Skia 自己管引用计数） |

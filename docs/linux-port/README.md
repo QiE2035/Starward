@@ -20,6 +20,13 @@
 | 4 | [`acceptance-table.md`](acceptance-table.md) | 从“用户能不能用”的角度，每个功能什么状态 |
 | 5 | 按需 | `runtime.md`（运行时）、`ui-spec.md`（界面）、`patches.md`（补丁台账） |
 
+## 新会话接手顺序
+
+1. 读 [`status.md`](status.md) **§0「进行中」**：当前任务、分支与 HEAD、卡点、下一步、决策点，以及复现/取证配方。
+2. 开工前先看仓库本身，别只看这里：`git log --oneline -10`、`git status`、`grep -n "F9" docs/linux-port/status.md`（最新缺陷编号）。
+3. 要动的地方若在 `status.md` §0 的「决策点」里，先问，不要自行开工。
+4. 做完了把结果写回 `status.md` §0（以及对应的 F 编号）；历史不要塞回 `status.md`，进 `archive/`。
+
 ## 文档职责
 
 | 文件 | 唯一职责 | 明确不负责 | 更新时机 |
@@ -68,7 +75,7 @@ docs/linux-port/
 | prefix | Wine 前缀，隔离单元 = 一个游戏，位于 `~/.local/share/Starward/prefixes/<gameId>` |
 | runner | 拉起游戏的东西：dwproton（第一优先）、系统 wine、umu-run、自定义 |
 | dwproton | 本机 `compatibilitytools.d/dwproton`，Proton 变体；负责前缀、DXVK、盘符、`steam.exe` 启动者 |
-| P 编号 | `patches.md` 里的补丁编号（P1…P30） |
+| P 编号 | `patches.md` 里的补丁编号（P1…P34） |
 | F 编号 | 本机实测事实编号，分布在 `status.md`（现行）与 `archive/`（历史） |
 | 证据等级 | **本机实测** > **上游源码已读** > **外部转述待验**；文档必须标明 |
 
