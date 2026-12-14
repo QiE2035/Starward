@@ -9,6 +9,7 @@
 
 using System;
 using System.Runtime.InteropServices;
+using System.Threading;
 using Microsoft.UI.Xaml;
 using SkiaSharp;
 using Uno.WinUI.Graphics2DSK;
@@ -22,6 +23,8 @@ public sealed class MpvVideoSurface : SKCanvasElement
     private string? _file;
     private bool _renderContextFailed;
     private int _contextRetries;
+
+    private int _invalidatePending;
     private bool _reportedBorrowFailure;
     private bool _reportedFirstPaint;
     private bool _reportedContextMissing;
@@ -66,7 +69,7 @@ public sealed class MpvVideoSurface : SKCanvasElement
             return;
         }
 
-        player.AttachFrameCallback(Invalidate);
+        player.AttachFrameCallback(OnFrameReady);
         player.Play(file);
         Invalidate();
     }
@@ -145,11 +148,6 @@ public sealed class MpvVideoSurface : SKCanvasElement
         _targetHeight = height;
         player.EnsureTarget(width, height);
 
-        if (player.HasPendingFrame())
-        {
-            player.RenderFrame();
-        }
-
         SKImage? image = player.TakeFrameImage(context);
         if (image is null)
         {
@@ -164,6 +162,30 @@ public sealed class MpvVideoSurface : SKCanvasElement
         SKRect source = new(0, 0, image.Width, image.Height);
         SKRect destination = Fill(source, (float)area.Width, (float)area.Height);
         canvas.DrawImage(image, source, destination, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+
+        // 立刻把这张借来的纹理用掉：Skia 的绘制是排队的，若等到帧末才提交，中途我们又换了/删了纹理，
+        // 就会出现"一帧正常、一帧拼接/花屏"的交替（真机症状）。
+        context.Flush();
+    }
+
+    /// <summary>mpv 的渲染线程回调：把"该重画了"合并成一次 UI 线程的重绘请求。</summary>
+    private void OnFrameReady()
+    {
+        // 直接在这里调 Invalidate 会让合成器在另一条线程上被要求重画，实测整窗在两份内容之间来回跳（一半帧
+        // 是视频、一半帧是空背景）。挪回 UI 线程并合并同一时刻的多次请求。
+        if (Interlocked.Exchange(ref _invalidatePending, 1) != 0)
+        {
+            return;
+        }
+
+        if (!DispatcherQueue.TryEnqueue(() =>
+        {
+            Volatile.Write(ref _invalidatePending, 0);
+            Invalidate();
+        }))
+        {
+            Volatile.Write(ref _invalidatePending, 0);
+        }
     }
 
     /// <summary>等比铺满目标框并居中裁切——与上游 <c>Stretch=UniformToFill</c> 的观感一致。</summary>

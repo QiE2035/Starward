@@ -412,18 +412,20 @@ internal sealed class MpvRenderPlayer : IDisposable
     /// <remarks>
     /// 不能反复 adopted 同一张纹理——Skia 会按纹理把采样结果缓存住，画面就停在第一次采样那一刻
     /// （真机表现：mpv 已经 60 fps 在渲染，屏幕却一直停在透明 / 页面底色，过几十秒某次重建纹理才突然出画）。
-    /// 这里每帧新建一张纹理做 GPU→GPU blit，仍然没有 CPU 往返；纹理随图像释放由 Skia 删除，
-    /// 上一帧的图像在下一次调用开头释放，保证绘制期间它还在。
+    /// 这里每帧新建一张纹理做 GPU→GPU blit，仍然没有 CPU 往返；纹理随图像释放由 Skia 删除。
+    /// 释放必须延迟若干帧：Skia 的绘制是排队的，上一帧的图像在我们开始下一帧时可能还在队列里被采样，
+    /// 当场 Dispose 会把纹理删掉，合成器读到已释放的纹理——真机表现是**整个窗口闪烁/抽搐**（不只是壁纸）。
     /// </remarks>
     public SKImage? TakeFrameImage(GRContext context)
     {
-        _lastImage?.Dispose();
-        _lastImage = null;
-
         if (_texture == 0 || _framebuffer == 0 || _width == 0 || _height == 0)
         {
             return null;
         }
+
+        // 没有新帧就复用上一张：mpv 只在解码出帧时才写目标纹理，别的时候目标里是上一次的内容甚至半写状态，
+        // 每次重绘都 blit 一遍会读到中间态（真机症状：壁纸一阵有一阵没有、画面像抽搐）。
+        RenderFrame();
 
         uint texture = 0;
         LibGl.glGenTextures(1, out texture);
@@ -472,10 +474,22 @@ internal sealed class MpvRenderPlayer : IDisposable
         }
 
         _lastImage = image;
+        _inFlight.Enqueue(image);
+        while (_inFlight.Count > InFlightFrames)
+        {
+            _inFlight.Dequeue().Dispose();
+        }
+
         return image;
     }
 
+    /// <summary>画面上最多同时留几张图像；多留几帧是为了不删掉 Skia 队列里还没采样完的纹理。</summary>
+    private const int InFlightFrames = 48;
+
+    private readonly Queue<SKImage> _inFlight = new();
+
     private SKImage? _lastImage;
+
 
     private int _blitFramebuffer;
 
@@ -489,8 +503,11 @@ internal sealed class MpvRenderPlayer : IDisposable
 
     private void ReleaseTarget()
     {
-        _lastImage?.Dispose();
         _lastImage = null;
+        while (_inFlight.Count > 0)
+        {
+            _inFlight.Dequeue().Dispose();
+        }
 
         if (_framebuffer != 0)
         {
