@@ -39,7 +39,7 @@
 | Overlay | 3 | 1 | 359 | 已纳入编译 | — |
 | Passport | 5 | 1 | 1600 | 已纳入编译 | 登录冻结（`R8.1`/`R8.5`），平台层 `Passport/` 已删 |
 | PlayTime | 12 | 2 | 2484 | 已纳入编译 | — |
-| RPC | 3 | 0 | 305 | 已纳入编译 | — |
+| RPC | 3 | 0 | 305 | 已验收 | 2026-12-15：命名管道→Unix domain socket（`RpcService`/`RpcRunner`/`UnixSocketConnectionFactory`），`Program.Main` 恢复 `rpc` 入口；真机预下载跑通下载/进度/落盘/暂停/继续，见 `acceptance-table.md` 第 16 行、`status.md` F97 |
 | Screenshot | 16 | 7 | 8439 | 已纳入编译 | 页面已渲染（§2.9） |
 | SelfQuery | 3 | 1 | 1492 | 已纳入编译 | 页面已渲染（§2.9） |
 | Setting | 14 | 11 | 4019 | 已纳入编译 | 页面已渲染（§2.9） |

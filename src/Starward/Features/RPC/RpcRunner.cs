@@ -1,8 +1,9 @@
-﻿using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Windows.AppLifecycle;
 using Serilog;
@@ -12,11 +13,8 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
-using System.IO.Pipes;
 using System.Net;
 using System.Net.Http;
-using System.Security.AccessControl;
-using System.Security.Principal;
 using ZiggyCreatures.Caching.Fusion;
 
 namespace Starward.Features.RPC;
@@ -30,7 +28,8 @@ public static class RpcRunner
         {
             return;
         }
-        if (!AppConfig.IsAdmin || !AppInstance.FindOrRegisterForKey("Starward.RPC").IsCurrent)
+        // Linux has no UAC equivalent: the RPC process runs as the same user as the UI process.
+        if (!AppInstance.FindOrRegisterForKey("Starward.RPC").IsCurrent)
         {
             return;
         }
@@ -43,6 +42,7 @@ public static class RpcRunner
                 var p = Process.GetProcessById(pid);
                 p.EnableRaisingEvents = true;
                 p.Exited += (_, _) => Environment.Exit(0);
+                parentProcess = true;
             }
             catch { }
         }
@@ -78,19 +78,23 @@ public static class RpcRunner
                                               .CreateLogger();
         Log.Information($"Welcome to Starward RPC v{AppConfig.AppVersion}\r\nSystem: {Environment.OSVersion}\r\nCommand Line: {Environment.CommandLine}");
 
+        string socketPath = RpcService.SocketPath;
+        try
+        {
+            // Remove a socket left behind by a crashed RPC process.
+            File.Delete(socketPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning(ex, "Failed to remove stale RPC socket {SocketPath}", socketPath);
+        }
+
         builder.WebHost.ConfigureKestrel(serverOptions =>
         {
-            serverOptions.ListenNamedPipe(RpcService.PipeName, listenOptions =>
+            serverOptions.ListenUnixSocket(socketPath, listenOptions =>
             {
                 listenOptions.Protocols = HttpProtocols.Http2;
             });
-        }).UseNamedPipes(options =>
-        {
-            var defaultSecurity = new PipeSecurity();
-            var usersGroup = new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null);
-            defaultSecurity.AddAccessRule(new PipeAccessRule(usersGroup, PipeAccessRights.ReadWrite | PipeAccessRights.CreateNewInstance, AccessControlType.Allow));
-            options.PipeSecurity = defaultSecurity;
-            options.CurrentUserOnly = false;
         });
 
         builder.Services.AddGrpc(options =>
@@ -140,7 +144,16 @@ public static class RpcRunner
 
         app.MapGrpcService<GameInstallController>();
 
-        app.Run();
+        app.Start();
+        try
+        {
+            File.SetUnixFileMode(socketPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning(ex, "Failed to restrict RPC socket permissions {SocketPath}", socketPath);
+        }
+        app.WaitForShutdown();
     }
 
 

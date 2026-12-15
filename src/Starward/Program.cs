@@ -1,6 +1,7 @@
 global using Starward.Language;
 
 using System;
+using Starward.Features.RPC;
 using Starward.Linux.Hosting;
 using Starward.Linux.Platform;
 
@@ -13,7 +14,8 @@ namespace Starward;
 /// Linux only: the WinUI entry point (<c>Microsoft.UI.Xaml.Application.Start</c>) and its WinRT COM
 /// wrapper initialisation do not exist on the Uno Skia host, so the process boots through
 /// <see cref="LinuxEntryPoint"/> instead. The Windows-specific startup modes (activation redirect,
-/// RPC runner, <c>startgame</c>) went with it; their Linux equivalents live behind the normal UI.
+/// <c>startgame</c>) went with it. <c>rpc</c> stays: <see cref="RpcService"/> starts this same
+/// executable as a child process, and that child hands straight to <see cref="RpcRunner"/>.
 /// </remarks>
 public static class Program
 {
@@ -27,6 +29,12 @@ public static class Program
         // Directories, file log and database must exist before AppConfig reads the config file.
         LinuxStartup.Initialize();
         AppConfig.CheckEnviroment();
+
+        if (args.Length > 0 && args[0] is "rpc")
+        {
+            RpcRunner.Run(args);
+            return;
+        }
 
         LinuxEntryPoint.Run(args, () => new App());
     }
