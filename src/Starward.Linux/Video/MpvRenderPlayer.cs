@@ -8,6 +8,7 @@
 // 在这里就是 UI 线程的每一次 RenderOverride（Uno 的 Skia 后端在绘制时上下文是当前的）。
 
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using SkiaSharp;
 
@@ -51,8 +52,16 @@ internal sealed class MpvRenderPlayer : IDisposable
     private IntPtr _renderContext;
     private nint _getProcAddressPointer;
 
-    private uint _texture;
-    private int _framebuffer;
+    // 帧纹理环形池：mpv 每次渲染写进下一槽，Skia 以非拥有方式包装该槽纹理。
+    // 槽位要等若干新帧之后才回收/复用，期间仍在录制或呈现管线里的旧帧不会读到被覆盖的内容。
+    private const int FrameRingSize = 4;
+
+    private readonly FrameSlot?[] _slots = new FrameSlot?[FrameRingSize];
+    private readonly List<(FrameSlot Slot, long RetireAt)> _retiredSlots = new();
+    private int _nextSlot;
+    private FrameSlot? _lastSlot;
+    private long _frameSequence;
+
     private int _width;
     private int _height;
 
@@ -164,12 +173,14 @@ internal sealed class MpvRenderPlayer : IDisposable
                 parameters[2] = new Mpv.RenderParam { Type = Mpv.RenderParamAdvancedControl, Data = advancedControlPointer };
                 parameters[3] = new Mpv.RenderParam { Type = Mpv.RenderParamInvalid, Data = IntPtr.Zero };
 
+            // 建渲染上下文之前把上下文状态还原为 mpv 要求的默认值（此时上下文刚从 Skia 的 present 手里接过来）。
+            MpvGlState.ResetToDefaults();
             int error = LibMpv.mpv_render_context_create(out _renderContext, _mpv, parameters);
-                if (error < 0 || _renderContext == IntPtr.Zero)
-                {
-                    Logger.Warn($"mpv: render context creation failed ({Describe(error)})");
-                    return false;
-                }
+            if (error < 0 || _renderContext == IntPtr.Zero)
+            {
+                Logger.Warn($"mpv: render context creation failed ({Describe(error)})");
+                return false;
+            }
             }
             finally
             {
@@ -244,46 +255,155 @@ internal sealed class MpvRenderPlayer : IDisposable
         }
     }
 
-    /// <summary>把尺寸调整到给定像素大小，必要时重建纹理与 FBO（必须在上下文为当前时调用）。</summary>
+    /// <summary>
+    /// 把尺寸调整到给定像素大小：重建整组环形槽（每槽一张 RGBA8 纹理 + FBO）。
+    /// 旧槽不立刻删除——录制中的旧帧仍引用它们——而是放进退役队列，等 RingSize 个新帧之后回收。
+    /// 必须在上下文为当前时调用。
+    /// </summary>
     public void EnsureTarget(int width, int height)
     {
         width = Math.Max(1, width);
         height = Math.Max(1, height);
-        if (_texture != 0 && width == _width && height == _height)
+        if (_width == width && _height == height && AllSlotsValid())
         {
             return;
         }
 
-        ReleaseTarget();
+        RetireCurrentSlots();
 
+        bool complete = true;
+        for (int i = 0; i < FrameRingSize; i++)
+        {
+            _slots[i] = CreateSlot(width, height);
+            FrameSlot slot = _slots[i]!;
+            if (slot.Texture == 0 || slot.Framebuffer == 0)
+            {
+                complete = false;
+                break;
+            }
+        }
+
+        if (!complete)
+        {
+            // 首帧时 GL 上下文可能还没真正为当前（例如启动就落在视频页），这次创建的槽全作废，
+            // 下一帧重试，不能把 0 号纹理/0 号 FBO 缓存下来。
+            for (int i = 0; i < FrameRingSize; i++)
+            {
+                if (_slots[i] is { } broken)
+                {
+                    DeleteSlot(broken);
+                    _slots[i] = null;
+                }
+            }
+            _nextSlot = 0;
+            _lastSlot = null;
+            _width = 0;
+            _height = 0;
+            return;
+        }
+
+        _nextSlot = 0;
+        _lastSlot = null;
+        _width = width;
+        _height = height;
+    }
+
+    private bool AllSlotsValid()
+    {
+        for (int i = 0; i < FrameRingSize; i++)
+        {
+            if (_slots[i] is not { Texture: > 0, Framebuffer: > 0 })
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static FrameSlot CreateSlot(int width, int height)
+    {
+        var slot = new FrameSlot();
         LibGl.glGetIntegerv(LibGl.TextureBinding2D, out int previousTexture);
         LibGl.glGetIntegerv(LibGl.FramebufferBinding, out int previousFramebuffer);
 
         DrainGlErrors();
-        LibGl.glGenTextures(1, out _texture);
+        LibGl.glGenTextures(1, out slot.Texture);
         int afterGenTexture = LibGl.glGetError();
-        LibGl.glBindTexture(LibGl.Texture2D, _texture);
+        LibGl.glBindTexture(LibGl.Texture2D, slot.Texture);
         // internalformat 是 sized（GL_RGBA8），format 必须是 unsized 的 GL_RGBA —— 传成 RGBA8 会得到
         // GL_INVALID_ENUM，纹理建不出来，FBO 就一直是 INCOMPLETE_ATTACHMENT。
         LibGl.glTexImage2D(LibGl.Texture2D, 0, (int)LibGl.Rgba8, width, height, 0, LibGl.Rgba, LibGl.UnsignedByte, IntPtr.Zero);
         int afterTexImage = LibGl.glGetError();
 
-        LibGl.glGenFramebuffers(1, out _framebuffer);
+        LibGl.glGenFramebuffers(1, out slot.Framebuffer);
         int afterGenFramebuffer = LibGl.glGetError();
-        LibGl.glBindFramebuffer(LibGl.Framebuffer, _framebuffer);
-        LibGl.glFramebufferTexture2D(LibGl.Framebuffer, LibGl.ColorAttachment0, LibGl.Texture2D, _texture, 0);
+        LibGl.glBindFramebuffer(LibGl.Framebuffer, slot.Framebuffer);
+        LibGl.glFramebufferTexture2D(LibGl.Framebuffer, LibGl.ColorAttachment0, LibGl.Texture2D, slot.Texture, 0);
         int afterAttach = LibGl.glGetError();
         uint status = LibGl.glCheckFramebufferStatus(LibGl.Framebuffer);
         if (status != LibGl.FramebufferComplete)
         {
-            Logger.Warn($"mpv: the render target is incomplete (status=0x{status:X}, gl errors {afterGenTexture:X}/{afterTexImage:X}/{afterGenFramebuffer:X}/{afterAttach:X})");
+            Logger.Warn($"mpv: render target slot 0x{slot.Texture:X} is incomplete (status=0x{status:X}, gl errors {afterGenTexture:X}/{afterTexImage:X}/{afterGenFramebuffer:X}/{afterAttach:X})");
         }
 
         LibGl.glBindFramebuffer(LibGl.Framebuffer, previousFramebuffer);
         LibGl.glBindTexture(LibGl.Texture2D, (uint)previousTexture);
+        if (slot.Texture != 0 && slot.Framebuffer != 0)
+        {
+            // 后端纹理包装对象要活到槽退役：SKImage 的懒实例化路径会读它，不能随 TakeFrameImage 立刻 Dispose。
+            var info = new GRGlTextureInfo(LibGl.Texture2D, slot.Texture, LibGl.Rgba8);
+            slot.BackendTexture = new GRBackendTexture(width, height, mipmapped: false, info);
+        }
+        return slot;
+    }
 
-        _width = width;
-        _height = height;
+    private void RetireCurrentSlots()
+    {
+        long retireAt = _frameSequence + FrameRingSize;
+        for (int i = 0; i < _slots.Length; i++)
+        {
+            if (_slots[i] is { } slot)
+            {
+                _retiredSlots.Add((slot, retireAt));
+                _slots[i] = null;
+            }
+        }
+    }
+
+    private void CollectRetiredSlots()
+    {
+        for (int i = _retiredSlots.Count - 1; i >= 0; i--)
+        {
+            var (slot, retireAt) = _retiredSlots[i];
+            if (_frameSequence < retireAt)
+            {
+                continue;
+            }
+
+            DeleteSlot(slot);
+            _retiredSlots.RemoveAt(i);
+        }
+    }
+
+    private static void DeleteSlot(FrameSlot slot)
+    {
+        slot.Image?.Dispose();
+        slot.Image = null;
+        slot.BackendTexture?.Dispose();
+        slot.BackendTexture = null;
+        if (slot.Framebuffer != 0)
+        {
+            int framebuffer = slot.Framebuffer;
+            LibGl.glDeleteFramebuffers(1, ref framebuffer);
+            slot.Framebuffer = 0;
+        }
+
+        if (slot.Texture != 0)
+        {
+            uint texture = slot.Texture;
+            LibGl.glDeleteTextures(1, ref texture);
+            slot.Texture = 0;
+        }
     }
 
     /// <summary>mpv 是否有新帧等着渲染（必须在渲染线程调用）。</summary>
@@ -297,20 +417,25 @@ internal sealed class MpvRenderPlayer : IDisposable
         return (LibMpv.mpv_render_context_update(_renderContext) & Mpv.RenderUpdateFrame) != 0;
     }
 
-    /// <summary>把当前帧渲染进私有 FBO（必须在上下文为当前时调用）。</summary>
-    public void RenderFrame()
+    /// <summary>把当前帧渲染进指定槽的 FBO（必须在上下文为当前时调用）。</summary>
+    private void RenderFrame(FrameSlot slot)
     {
-        // mpv 把「调用前就存在的 GL 错误」当成自己的失败，看到就禁用对应特性，所以进它之前先清队列。
-        DrainGlErrors();
-
-        if (_renderContext == IntPtr.Zero || _framebuffer == 0)
+        if (_renderContext == IntPtr.Zero || slot.Framebuffer == 0)
         {
             return;
         }
 
+        // mpv render API 要求每次调用时上下文处于标准默认状态，而共享同一上下文的 Skia 刚用过它。
+        MpvGlState.ResetToDefaults();
+        // mpv 把「调用前就存在的 GL 错误」当成自己的失败，看到就禁用对应特性，所以进它之前先清队列。
+        DrainGlErrors();
+
+        LibGl.glGetIntegerv(LibGl.FramebufferBinding, out int previousFramebuffer);
+        LibGl.glGetIntegerv(LibGl.TextureBinding2D, out int previousTexture);
+
         var fbo = new Mpv.OpenGlFbo
         {
-            Fbo = _framebuffer,
+            Fbo = slot.Framebuffer,
             Width = _width,
             Height = _height,
             // 0 = let mpv pick; forcing GL_RGBA8 made mpv report INVALID_FRAMEBUFFER_OPERATION on its own passes.
@@ -343,17 +468,12 @@ internal sealed class MpvRenderPlayer : IDisposable
             fboHandle.Free();
             flipHandle.Free();
             blockHandle.Free();
+            LibGl.glBindFramebuffer(LibGl.Framebuffer, previousFramebuffer);
+            LibGl.glBindTexture(LibGl.Texture2D, (uint)previousTexture);
         }
 
         LibMpv.mpv_render_context_report_swap(_renderContext);
     }
-
-    /// <summary>把当前纹理借给 Skia 作为一张图像（不拷贝；调用方负责 Dispose 返回的图）。</summary>
-    /// <summary>当前借出的 GL 纹理名（诊断用）。</summary>
-    public uint TextureId => _texture;
-
-    /// <summary>诊断用：按 mpv 的同一条解析路径取函数指针。</summary>
-    public static IntPtr ResolveForDiagnostics(string name) => GlProcedureResolver.Resolve(name);
 
     /// <summary>清空 GL 错误队列（mpv 会把遗留错误算到自己头上）。</summary>
     private static void DrainGlErrors()
@@ -363,168 +483,69 @@ internal sealed class MpvRenderPlayer : IDisposable
         }
     }
 
-    /// <summary>目标 FBO 名（诊断用）。</summary>
-    public int FramebufferId => _framebuffer;
-
-    /// <summary>读目标纹理中心像素（诊断用：确认 mpv 真的把画面画进了这块纹理）。</summary>
-    /// <summary>诊断：在默认帧缓冲上 clear 成洋红再读回，判断本进程直连 libGL 的调用到底生不生效。</summary>
-    public (uint Pixel, int Error) ProbeDefaultFramebuffer()
-    {
-        LibGl.glBindFramebuffer(LibGl.Framebuffer, 0);
-        LibGl.glClearColor(1f, 0f, 1f, 1f);
-        LibGl.glClear(LibGl.ColorBufferBit);
-        byte[] pixel = new byte[4];
-        LibGl.glReadBuffer(LibGl.Back);
-        LibGl.glReadPixels(_width / 2, _height / 2, 1, 1, LibGl.Rgba, LibGl.UnsignedByte, pixel);
-        int error = LibGl.glGetError();
-        return (BitConverter.ToUInt32(pixel, 0), error);
-    }
-
-    public (byte R, byte G, byte B, byte A) ReadCenterPixel(bool verifyReadback = false)
-    {
-        if (_framebuffer == 0 || _width == 0 || _height == 0)
-        {
-            return (0, 0, 0, 0);
-        }
-
-        int previous = 0;
-        LibGl.glGetIntegerv(LibGl.FramebufferBinding, out previous);
-        LibGl.glBindFramebuffer(LibGl.Framebuffer, (int)_framebuffer);
-        LibGl.glDisable(LibGl.ScissorTest);
-        LibGl.glColorMask(1, 1, 1, 1);
-        LibGl.glReadBuffer(LibGl.ColorAttachment0Enum);
-
-        if (verifyReadback)
-        {
-            // Paint the target magenta first: if the readback below comes back magenta the read path works and an
-            // empty result means mpv never wrote into this texture.
-            LibGl.glClearColor(1f, 0f, 1f, 1f);
-            LibGl.glClear(LibGl.ColorBufferBit);
-        }
-
-        byte[] pixel = new byte[4];
-        LibGl.glReadPixels(_width / 2, _height / 2, 1, 1, LibGl.Rgba, LibGl.UnsignedByte, pixel);
-        LibGl.glBindFramebuffer(LibGl.Framebuffer, previous);
-        return (pixel[0], pixel[1], pixel[2], pixel[3]);
-    }
-
-    /// <summary>把当前帧交给 Skia：blit 进一张全新的纹理，再由调用方画进画布。</summary>
+    /// <summary>
+    /// 渲染 mpv 的当前帧到环形池的下一槽，返回一张以非拥有方式包装该槽纹理的 SKImage。
+    /// 纹理由本对象持有：Skia 丢弃 image 时不会删除 GL 纹理；槽位只在经过 RingSize 帧后才复用或回收。
+    /// </summary>
     /// <remarks>
-    /// 不能反复 adopted 同一张纹理——Skia 会按纹理把采样结果缓存住，画面就停在第一次采样那一刻
-    /// （真机表现：mpv 已经 60 fps 在渲染，屏幕却一直停在透明 / 页面底色，过几十秒某次重建纹理才突然出画）。
-    /// 这里每帧新建一张纹理做 GPU→GPU blit，仍然没有 CPU 往返；纹理随图像释放由 Skia 删除。
-    /// 释放必须延迟若干帧：Skia 的绘制是排队的，上一帧的图像在我们开始下一帧时可能还在队列里被采样，
-    /// 当场 Dispose 会把纹理删掉，合成器读到已释放的纹理——真机表现是**整个窗口闪烁/抽搐**（不只是壁纸）。
+    /// 每次调用都新建一张非拥有的 image 包装：不能把同一个 SKImage 反复交给 Skia，否则采样结果会卡在
+    /// 第一次（旧的真机症状：画面停在透明/底色）。本次仍然零 CPU 拷贝、零逐帧 glGenTextures/glBlitFramebuffer。
     /// </remarks>
     public SKImage? TakeFrameImage(GRContext context)
     {
-        if (_texture == 0 || _framebuffer == 0 || _width == 0 || _height == 0)
+        if (_renderContext == IntPtr.Zero || _width == 0 || _height == 0)
         {
             return null;
         }
 
-        // 没有新帧就复用上一张：mpv 只在解码出帧时才写目标纹理，别的时候目标里是上一次的内容甚至半写状态，
-        // 每次重绘都 blit 一遍会读到中间态（真机症状：壁纸一阵有一阵没有、画面像抽搐）。
-        RenderFrame();
-
-        uint texture = 0;
-        LibGl.glGenTextures(1, out texture);
-        int previousFramebuffer = 0;
-        int previousTexture = 0;
-        LibGl.glGetIntegerv(LibGl.FramebufferBinding, out previousFramebuffer);
-        LibGl.glGetIntegerv(LibGl.TextureBinding2D, out previousTexture);
-
-        try
+        FrameSlot? slot = _slots[_nextSlot];
+        if (slot is null)
         {
-            LibGl.glBindTexture(LibGl.Texture2D, texture);
-            LibGl.glTexImage2D(LibGl.Texture2D, 0, (int)LibGl.Rgba8, _width, _height, 0, LibGl.Rgba, LibGl.UnsignedByte, IntPtr.Zero);
-
-            // 目标 FBO 复用：每帧只新建纹理，FBO 跟着尺寸走（每帧 gen/delete 一个 FBO 是白花的驱动开销）。
-            if (_blitFramebuffer == 0 || _blitSize != (_width, _height))
-            {
-                if (_blitFramebuffer != 0)
-                {
-                    int stale = _blitFramebuffer;
-                    LibGl.glDeleteFramebuffers(1, ref stale);
-                }
-                LibGl.glGenFramebuffers(1, out _blitFramebuffer);
-                _blitSize = (_width, _height);
-            }
-
-            LibGl.glBindFramebuffer(LibGl.Framebuffer, _blitFramebuffer);
-            LibGl.glFramebufferTexture2D(LibGl.Framebuffer, LibGl.ColorAttachment0, LibGl.Texture2D, texture, 0);
-
-            LibGl.glBindFramebuffer(LibGl.ReadFramebuffer, _framebuffer);
-            LibGl.glBindFramebuffer(LibGl.DrawFramebuffer, _blitFramebuffer);
-            LibGl.glBlitFramebuffer(0, 0, _width, _height, 0, 0, _width, _height, LibGl.ColorBufferBit, LibGl.LinearFilter);
-        }
-        finally
-        {
-            LibGl.glBindFramebuffer(LibGl.Framebuffer, previousFramebuffer);
-            LibGl.glBindTexture(LibGl.Texture2D, (uint)previousTexture);
+            return null;
         }
 
-        var info = new GRGlTextureInfo(LibGl.Texture2D, texture, LibGl.Rgba8);
-        using var backendTexture = new GRBackendTexture(_width, _height, mipmapped: false, info);
-        SKImage? image = SKImage.FromAdoptedTexture(context, backendTexture, GRSurfaceOrigin.BottomLeft, SKColorType.Rgba8888, SKAlphaType.Opaque);
+        _frameSequence++;
+        CollectRetiredSlots();
+
+        _nextSlot = (_nextSlot + 1) % FrameRingSize;
+        _lastSlot = slot;
+        // 上一张图随槽位一起退场：先显式释放托管包装（在 UI 线程），不留给终结器线程去碰
+        // 属于这个 GRContext 的资源缓存。
+        slot.Image?.Dispose();
+        slot.Image = null;
+        RenderFrame(slot);
+
+        GRBackendTexture? backendTexture = slot.BackendTexture;
+        if (backendTexture is null)
+        {
+            return null;
+        }
+        SKImage? image = SKImage.FromTexture(context, backendTexture, GRSurfaceOrigin.BottomLeft, SKColorType.Rgba8888, SKAlphaType.Opaque);
+        slot.Image = image;
         if (image is null)
         {
-            LibGl.glDeleteTextures(1, ref texture);
-            return null;
-        }
-
-        _lastImage = image;
-        _inFlight.Enqueue(image);
-        while (_inFlight.Count > InFlightFrames)
-        {
-            _inFlight.Dequeue().Dispose();
+            if (!_reportedFailure)
+            {
+                _reportedFailure = true;
+                Logger.Warn($"mpv: SKImage.FromTexture returned null (slot texture=0x{slot.Texture:X} size={_width}x{_height})");
+            }
         }
 
         return image;
     }
 
-    /// <summary>画面上最多同时留几张图像；多留几帧是为了不删掉 Skia 队列里还没采样完的纹理。</summary>
-    private const int InFlightFrames = 48;
-
-    private readonly Queue<SKImage> _inFlight = new();
-
-    private SKImage? _lastImage;
-
-
-    private int _blitFramebuffer;
-
-    private (int Width, int Height) _blitSize;
+    private sealed class FrameSlot
+    {
+        public uint Texture;
+        public int Framebuffer;
+        public GRBackendTexture? BackendTexture;
+        public SKImage? Image;
+    }
 
     private void OnUpdate(IntPtr context)
     {
         // mpv 的线程调用；Invalidate 是线程安全的，但每帧只请求一次。
         _requestFrame?.Invoke();
-    }
-
-    private void ReleaseTarget()
-    {
-        _lastImage = null;
-        while (_inFlight.Count > 0)
-        {
-            _inFlight.Dequeue().Dispose();
-        }
-
-        if (_framebuffer != 0)
-        {
-            int framebuffer = _framebuffer;
-            LibGl.glDeleteFramebuffers(1, ref framebuffer);
-            _framebuffer = 0;
-        }
-
-        if (_texture != 0)
-        {
-            uint texture = _texture;
-            LibGl.glDeleteTextures(1, ref texture);
-            _texture = 0;
-        }
-
-        _width = 0;
-        _height = 0;
     }
 
     public void Dispose()
@@ -549,10 +570,17 @@ internal sealed class MpvRenderPlayer : IDisposable
             _mpv = IntPtr.Zero;
         }
 
-        // 纹理与 FBO 属于视频卡上的那个上下文，只能在上下文为当前时删。这里不删也没关系：上下文随窗口
+        // 槽纹理与 FBO 属于视频卡上的那个上下文，只能在上下文为当前时删。这里不删也没关系：上下文随窗口
         // 一起销毁，驱动会回收；但若以后换成可重建上下文的形态，需要在这里补一次带上下文的清理。
-        _texture = 0;
-        _framebuffer = 0;
+        for (int i = 0; i < _slots.Length; i++)
+        {
+            _slots[i] = null;
+        }
+
+        _retiredSlots.Clear();
+        _lastSlot = null;
+        _width = 0;
+        _height = 0;
     }
 
     private static string Describe(int error)

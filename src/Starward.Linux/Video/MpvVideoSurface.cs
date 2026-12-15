@@ -1,14 +1,13 @@
 // 视频壁纸的呈现元素：把 mpv 渲染出的 GL 纹理零拷贝地画进 Uno 的帧画布。
 //
-// 负责什么：布局（等比铺满、居中裁切）、按设备像素调整渲染目标、每帧把借来的 SKImage 画到画布上。
-// 不负责什么：解码与 FBO（MpvRenderPlayer）、什么时候播放哪个文件（AppBackground）。
+// 负责什么：布局（等比铺满、居中裁切）、按设备像素调整渲染目标、每帧把播放器环形池的 SKImage 画到画布上。
+// 不负责什么：解码、FBO 与槽纹理所有权（MpvRenderPlayer）、什么时候播放哪个文件（AppBackground）。
 // 何时更新：需要叠加色彩效果（与上游 CanvasEffect 对齐）、或要暴露暂停/淡入淡出时。
 //
 // 前提：Uno 的 Skia 后端在绘制时 GL 上下文是当前的，且 SKCanvasElement.RenderContext 给的就是这张画布
 // 所属的 GRContext（fork 补丁，见 patches.md P33）。没有它就没法把同一上下文里的纹理包成 SKImage。
 
 using System;
-using System.Runtime.InteropServices;
 using System.Threading;
 using Microsoft.UI.Xaml;
 using SkiaSharp;
@@ -26,7 +25,6 @@ public sealed class MpvVideoSurface : SKCanvasElement
 
     private int _invalidatePending;
     private bool _reportedBorrowFailure;
-    private bool _reportedFirstPaint;
     private bool _reportedContextMissing;
 
     // 设备像素尺寸，用来给 mpv 定渲染目标；跟着元素大小和 DPI 变。
@@ -154,7 +152,7 @@ public sealed class MpvVideoSurface : SKCanvasElement
             if (!_reportedBorrowFailure)
             {
                 _reportedBorrowFailure = true;
-                Logger.Warn($"video: the borrowed image was null (texture={player.TextureId} size={player.Width}x{player.Height})");
+                Logger.Warn($"video: the frame image was null (size={player.Width}x{player.Height})");
             }
             return;
         }
@@ -163,9 +161,10 @@ public sealed class MpvVideoSurface : SKCanvasElement
         SKRect destination = Fill(source, (float)area.Width, (float)area.Height);
         canvas.DrawImage(image, source, destination, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
 
-        // 立刻把这张借来的纹理用掉：Skia 的绘制是排队的，若等到帧末才提交，中途我们又换了/删了纹理，
-        // 就会出现"一帧正常、一帧拼接/花屏"的交替（真机症状）。
-        context.Flush();
+        // 这里绝不调用 context.Flush()：当前是 UI 线程的录制阶段，而 Uno 的 GRContext 正被
+        // X11RenderThread 用来提交上一帧；在这里 flush 会与渲染线程并发操作同一个 GrDrawingManager，
+        // 实测会踩坏 OpsTask（tryConcat 空指针）或在 bindTexture 里 SIGSEGV。
+        // 槽纹理由 MpvRenderPlayer 持有且延迟若干帧才复用，帧末由 Uno 正常提交即可。
     }
 
     /// <summary>mpv 的渲染线程回调：把"该重画了"合并成一次 UI 线程的重绘请求。</summary>
@@ -202,4 +201,3 @@ public sealed class MpvVideoSurface : SKCanvasElement
     /// <summary>设备像素下的渲染尺寸，供诊断用。</summary>
     public (int Width, int Height) TargetPixelSize => (_targetWidth, _targetHeight);
 }
-
