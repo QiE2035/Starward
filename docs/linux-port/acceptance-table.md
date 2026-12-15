@@ -32,7 +32,7 @@
 
 | # | 功能 | 状态 | 已落地 / 证据 | 缺口 |
 |---|---|---|---|---|
-| 1 | Background | 🟡 | **由上游 `AppBackground`/`BackgroundService` 执行**：图片壁纸（`BitmapImage.SetSourceAsync` + `PixelSampler` 取强调色）、视频壁纸（mpv render API → 外部 GL 纹理 → Skia 画布，硬解、原尺寸原帧率；约 1/8 帧会花屏，见 F96）、自定义背景导入（Skia 校验 + 复制到 `<UserData>/bg`）。截图 `screenshots/p4-game-launcher.png`、`screenshots/mpv-video-background-zzz.png` | 视频跳过/暂停只在窗口最小化时生效，未见真机异议；`F71`/`F72`（自定义背景校验与 Skia 解码）已于 2026-12-13 修掉 |
+| 1 | Background | 🟡 | **由上游 `AppBackground`/`BackgroundService` 执行**：图片壁纸（`BitmapImage.SetSourceAsync` + `PixelSampler` 取强调色）、视频壁纸（mpv render API → 外部 GL 纹理 → Skia 画布，硬解、原尺寸原帧率；F96 花屏已于 2026-12-15 修复）、自定义背景导入（Skia 校验 + 复制到 `<UserData>/bg`）。截图 `screenshots/p4-game-launcher.png`、`screenshots/mpv-video-background-zzz.png` | 视频跳过/暂停只在窗口最小化时生效，未见真机异议；`F71`/`F72`（自定义背景校验与 Skia 解码）已于 2026-12-13 修掉 |
 | 2 | CloudGame | ✅ | `Games/CloudGameService.cs`（三条官方云游戏页 URL、`/proc` 进程探测）+ 启动器「云游戏」按钮（portal 开网页），7 例单测，截图 `screenshots/cloud-game.png` | 真机已验：`STARWARD_PROBE=cloud STARWARD_PROBE_CLOUD=1` 触发按钮回调，`org.freedesktop.portal.OpenURI` 返回成功并记日志 `opened the cloud game page https://ys.mihoyo.com/cloud/#/download`，默认浏览器是 `microsoft-edge.desktop`；云游戏客户端在 Linux 不存在，`/proc` 探测恒 false 属平台事实（只开网页版） |
 | 3 | Codec | 🟡 | `Imaging/Thumbnailer.cs`、`ImageEffects.cs`（模糊/裁剪/压暗）、`WidgetCardRenderer` 共用；**游戏图标改为从启动器 API 拉取并缓存**：`Games/GameIconService.cs`（`GetAsync(GameInfo)`、md5 旁车判新旧、临时文件+Move 原子写、失败只 WARN 不抛；`GameIconServiceTests`(7) 含 `STARWARD_LIVE=1` 真机用例，实测 5 个游戏各下到 96×96 PNG），启动器详情区显示真实图标（截图 `screenshots/launcher-icon.png`）；HDR 亮度对话框的 JXR 依赖已定为构建期转 PNG（F28） | 上游 56 处 Win2D effect 链未逐条重画；`GenshinHDRLuminanceSettingDialog` 依赖 jxrlib（未装） |
 | 4 | Database | ✅ | `Data/StarwardDatabase.cs`（PRAGMA 迁移、Dapper 类型映射、KVT、备份）；与上游同表结构 | — |

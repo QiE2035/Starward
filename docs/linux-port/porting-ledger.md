@@ -564,7 +564,7 @@ Skia 侧没有消息循环，改用 login1 的 `Lock`/`Unlock` 信号，**两个
 | 环节 | 上游做法 | Linux 事实 | 我们的做法 |
 |---|---|---|---|
 | 解码 | `MediaPlayer`（Media Foundation） | Uno 把 `CopyFrameToVideoSurface` 实现成 `TryRaiseNotImplemented`；libvlc 的 vmem 回调只能拿 CPU 帧，硬解在 vmem 下不可用（VLC 官方 header 原话） | `src/Starward.Linux/Video/MpvRenderPlayer.cs`：`libmpv` 的 render API（`MPV_RENDER_API_TYPE_OPENGL`）把帧画进我们建的纹理，`hwdec=auto` → NVIDIA 上走 `nvdec` |
-| 上屏 | `Image.Source = CanvasImageSource` | `CanvasImageSource` 不在 Uno 的渲染管线里；`SKCanvasElement` 可以在 Skia 帧画布上直接画 | `src/Starward.Linux/Video/MpvVideoSurface.cs`（`SKCanvasElement`）：每帧 `RenderFrame()`，`MpvRenderPlayer.TakeFrameImage()` 把渲染目标 blit 进一张新纹理再 `SKImage.FromAdoptedTexture`（复用同一张 adopted 纹理会被 Skia 的纹理缓存钉在第一次采样那一刻，表现为「mpv 在渲染、屏幕一直透明」），`canvas.DrawImage` 等比铺满、居中裁切 |
+| 上屏 | `Image.Source = CanvasImageSource` | `CanvasImageSource` 不在 Uno 的渲染管线里；`SKCanvasElement` 可以在 Skia 帧画布上直接画 | `src/Starward.Linux/Video/MpvVideoSurface.cs`（`SKCanvasElement`）：`MpvRenderPlayer.TakeFrameImage()` 让 mpv 渲染进 4 槽环形池的下一槽（每槽自有 `GRBackendTexture`），用非拥有的 `SKImage.FromTexture` 包给画布（2026-12-15 起；旧 per-frame blit/FromAdoptedTexture 已删），`canvas.DrawImage` 等比铺满、居中裁切；调用 mpv 前由 `MpvGlState.ResetToDefaults()` 把上下文 GL 状态还原为默认 |
 | 上下文 | 无此问题（D3D11 单设备） | 画布所属的 `GRContext` 与 GL 上下文由 Uno 的 Skia 后端持有，`SKCanvasElement.RenderOverride` 拿不到 | fork 补丁 P33（`IGraphicsContextProvider` + `SKCanvasElement.RenderContext`）与 P34（`X11OpenGLGraphicsContext.MakeCurrent` 绑 pbuffer） |
 
 三个必须记住的坑（都真机踩过）：
@@ -577,7 +577,7 @@ Skia 侧没有消息循环，改用 login1 的 `Lock`/`Unlock` 信号，**两个
 
 **画质口径（2026-12-13 补记）**：上游这条链**不降级**——分辨率取 `PlaybackSession.NaturalVideoWidth/Height`（1080p 原尺寸），帧率跟随源（`VideoFrameAvailable` 逐帧触发），唯一的丢弃是 `_videoSemaphore.Wait(0)` 的忙则丢帧（防排队，不改画质）。它敢这么做的前提是整条链零 CPU 拷贝：MF/D3D11 纹理 → `CopyFrameToVideoSurface`（GPU→GPU）→ Win2D 合成表面 → DWM 模糊。旧链路（libvlc vmem）只能拿 CPU BGRA、硬解不可用，曾用 `MaxFrameEdge = 1280` 把 1080p 压到 1280 边再放大，那是一次**偏离上游的降级**（该常量现在只用于视频缩略图）。2026-12-14 换成 mpv render API 后该降级已删除：纹理按元素的设备像素尺寸建（1200×652 逻辑 × 1.5 = 1800×978），帧率跟随源，`R11.13` 的画质口径重新成立。
 
-**未收口（2026-12-14，F96）**：约 1/8 的帧里壁纸是「同一帧画面水平错位 + 彩色噪点」，偶见整窗过亮；已排除 GL 错误、目标尺寸抖动与硬解互操作（四种 `hwdec` 都坏）。判断是**纹理所有权**问题——我们 `glGenTextures` 的纹理由 `SKImage.FromAdoptedTexture` 接管、随后被 Skia 删除，而 Uno 的合成器会重放旧的绘制列表，重放到已释放的纹理上就得到驱动复用显存后的花屏。三个候选修法见 `status.md` §0；在对上游的语义上，缺的那一层是「外部图像源交给合成器按引用计数保活」（WinUI 有 `CanvasImageSource`，Uno 的 Skia 后端没有等价物）。
+**F96 已修复（2026-12-15）**：根因不是纹理所有权，而是 **GL 状态污染**——Skia 留在共享 GL 上下文里的非默认状态违背 mpv render API 的默认状态约定，硬件解码路径因此产出带噪点的帧。修法：`src/Starward.Linux/Video/MpvGlState.cs` 的 `ResetToDefaults()` 在 `mpv_render_context_create` / `mpv_render_context_render` 前重置状态；4 槽环形纹理池 + 非拥有 `SKImage.FromTexture`（方案 A；不碰上游 `CanvasImageSource` 抽象）；`RenderOverride` 去掉 `context.Flush()`；Uno fork `16cbd47e`（`patches.md` P35）用 `_glOwnerLock` 串行化 UI 线程 `MakeCurrent` 与渲染线程 `Present`。真机验证：槽回读逐帧噪声 0、截图干净、连续 40 s+ 无告警崩溃（详见 `status.md` F96）。
 
 ## 3. 例外表（临时实现）
 
