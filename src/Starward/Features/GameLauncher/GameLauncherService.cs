@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.Messaging;
+using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
 using Starward.Core;
 using Starward.Core.HoYoPlay;
@@ -405,8 +405,10 @@ internal partial class GameLauncherService
     public async Task<Process?> GetGameProcessAsync(GameId gameId, CancellationToken cancellation)
     {
         int currentSessionId = Process.GetCurrentProcess().SessionId;
-        var name = (await GetGameExeNameAsync(gameId, cancellation)).Replace(".exe", "");
-        return Process.GetProcessesByName(name).Where(x => x.SessionId == currentSessionId && !IsProcessPending(x)).FirstOrDefault();
+        var name = await GetGameExeNameAsync(gameId, cancellation);
+        // Linux：Wine 进程的 comm 会被内核截断到 15 字符，长 exe 名直接用 GetProcessesByName 查不到，
+        // 这里改为扫 /proc（comm 截断匹配 + cmdline 兜底）。
+        return Starward.Linux.Games.RunningGameProcess.Find(name, currentSessionId);
     }
 
 
@@ -423,21 +425,12 @@ internal partial class GameLauncherService
             {
                 return false;
             }
-            foreach (ProcessThread thread in process.Threads)
-            {
-                if (thread.ThreadState is not System.Diagnostics.ThreadState.Wait)
-                {
-                    return false;
-                }
-                else if (thread.WaitReason is not ThreadWaitReason.Suspended)
-                {
-                    return false;
-                }
-            }
-            return true;
+            // Linux：.NET 的 ProcessThread.ThreadState/WaitReason 在 Unix 上不可用（会抛异常，
+            // 原实现 catch 后返回 true，等于把所有游戏进程都当成挂起）。改读 /proc/<pid>/stat 的 state。
+            return Starward.Linux.Games.RunningGameProcess.IsStopped(process.Id);
         }
         catch { }
-        return true;
+        return false;
     }
 
 

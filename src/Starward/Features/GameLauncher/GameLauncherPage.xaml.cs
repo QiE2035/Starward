@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
@@ -524,7 +524,10 @@ public sealed partial class GameLauncherPage : PageBase
         if (newValue != null)
         {
             processTimer?.Start();
-            RunningGameInfo = $"{newValue.ProcessName}.exe ({newValue.Id})";
+            // Linux/Wine 进程的 ProcessName 来自 /proc/<pid>/comm，本身已带 .exe；不能再拼一次。
+            RunningGameInfo = newValue.ProcessName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+                ? $"{newValue.ProcessName} ({newValue.Id})"
+                : $"{newValue.ProcessName}.exe ({newValue.Id})";
             RunningGameService.AddRuninngGame(CurrentGameBiz, newValue);
         }
         else

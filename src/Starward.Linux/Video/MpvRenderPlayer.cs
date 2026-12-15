@@ -173,9 +173,22 @@ internal sealed class MpvRenderPlayer : IDisposable
                 parameters[2] = new Mpv.RenderParam { Type = Mpv.RenderParamAdvancedControl, Data = advancedControlPointer };
                 parameters[3] = new Mpv.RenderParam { Type = Mpv.RenderParamInvalid, Data = IntPtr.Zero };
 
-            // 建渲染上下文之前把上下文状态还原为 mpv 要求的默认值（此时上下文刚从 Skia 的 present 手里接过来）。
+            // 建渲染上下文之前把上下文状态还原为 mpv 要求的默认值（此时上下文刚从 Skia 的 present 手里接过来），
+            // 建完再原样还回去，不让 mpv 留下的默认状态骗过 Skia 的 GL 状态缓存。
+            bool captured = MpvGlState.TryCapture(out var previousState);
             MpvGlState.ResetToDefaults();
-            int error = LibMpv.mpv_render_context_create(out _renderContext, _mpv, parameters);
+            int error;
+            try
+            {
+                error = LibMpv.mpv_render_context_create(out _renderContext, _mpv, parameters);
+            }
+            finally
+            {
+                if (captured)
+                {
+                    MpvGlState.Restore(previousState);
+                }
+            }
             if (error < 0 || _renderContext == IntPtr.Zero)
             {
                 Logger.Warn($"mpv: render context creation failed ({Describe(error)})");
@@ -426,12 +439,12 @@ internal sealed class MpvRenderPlayer : IDisposable
         }
 
         // mpv render API 要求每次调用时上下文处于标准默认状态，而共享同一上下文的 Skia 刚用过它。
+        // 先把 Skia 的状态记下来，mpv 用完再原样还回去——否则 mpv 留下的默认状态（program/纹理/FBO/混合）
+        // 会让 Skia 的状态缓存以为自己还绑着东西，后续绘制打到错误目标或混合错误，表现为整窗透明闪烁。
+        bool captured = MpvGlState.TryCapture(out var previousState);
         MpvGlState.ResetToDefaults();
         // mpv 把「调用前就存在的 GL 错误」当成自己的失败，看到就禁用对应特性，所以进它之前先清队列。
         DrainGlErrors();
-
-        LibGl.glGetIntegerv(LibGl.FramebufferBinding, out int previousFramebuffer);
-        LibGl.glGetIntegerv(LibGl.TextureBinding2D, out int previousTexture);
 
         var fbo = new Mpv.OpenGlFbo
         {
@@ -468,8 +481,10 @@ internal sealed class MpvRenderPlayer : IDisposable
             fboHandle.Free();
             flipHandle.Free();
             blockHandle.Free();
-            LibGl.glBindFramebuffer(LibGl.Framebuffer, previousFramebuffer);
-            LibGl.glBindTexture(LibGl.Texture2D, (uint)previousTexture);
+            if (captured)
+            {
+                MpvGlState.Restore(previousState);
+            }
         }
 
         LibMpv.mpv_render_context_report_swap(_renderContext);
