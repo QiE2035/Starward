@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "forks": {
+    "uno": {
+      "repository": "https://github.com/QiE2035/uno.git",
+      "branch": "linux-fixes",
+      "commit": "5f852a18d48061c8457abbb21bc1fc1a5dada5c9",
+      "release": "https://github.com/QiE2035/uno/releases/download/linux-fixes-7.0.65",
+      "packages": {
+        "uno.winui.7.0.65.nupkg": "d7e4e4c327625589cb1f0e304b5dfb471d610811a7816c981e2fa73742ee0524",
+        "uno.winrt.7.0.65.nupkg": "9fc83c04ea931c9dacca52b5539ce86b407d01422defd9da4ed518e6c12462cf",
+        "uno.winui.runtime.x11.7.0.65.nupkg": "7a9340e32073e7cc53f9410cbe0393d45cdc5b0aa4df167e55627bffde2798ca",
+        "uno.winui.webview.x11.7.0.65.nupkg": "4b9b0b34a7c6f08f5cbdebb41d505b9004532abcd1bb1c85a43645bb945e63a7",
+        "uno.winui.composition.skia.7.0.65.nupkg": "e9f6012b2944ba74f873c99aa7e70f9ebe7b387f6e6a05b889866f7a9b8b1871",
+        "uno.winui.graphics2dsk.7.0.65.nupkg": "39f6bbd62049d50edf8378c8bd2170aafbd3c8660b6ed6320153350b902f29b1"
+      }
+    },
+    "communitytoolkit": {
+      "repository": "https://github.com/QiE2035/Windows.git",
+      "branch": "linux-fixes",
+      "commit": "ca03b890be890cdf04e29a60e6aadcc9ab37e4a7",
+      "release": "https://github.com/QiE2035/Windows/releases/download/linux-fixes-8.2.251219",
+      "submodules": {
+        "tooling": {
+          "repository": "https://github.com/QiE2035/Tooling-Windows-Submodule.git",
+          "commit": "03dd4494db396e67bd446800b6837903f453ae41"
+        }
+      },
+      "packages": {
+        "CommunityToolkit.WinUI.Animations.8.2.251219.nupkg": "60f7e71cc886dd026ad6d2dbdcc173379b59617a5283f3c5a466b5cdffd8557f",
+        "CommunityToolkit.WinUI.Behaviors.8.2.251219.nupkg": "641bf573ba2e6f213f0d07c7f09a8bf58a3d38fea1b743eb71db8522d7ab79f2",
+        "CommunityToolkit.WinUI.Controls.Primitives.8.2.251219.nupkg": "688eb0726c55ed063f9105209513bf55fb22a9342a4b600b3c23cd21df6caf86",
+        "CommunityToolkit.WinUI.Controls.Segmented.8.2.251219.nupkg": "f08a28a7dc63ca222eced49a9b47714608206e0b2ce68423372b537d3e878af0",
+        "CommunityToolkit.WinUI.Extensions.8.2.251219.nupkg": "e71ee1269509c13b49af4c22b0a79537f59109f31045ded165ed915665e6b1ae",
+        "CommunityToolkit.WinUI.Helpers.8.2.251219.nupkg": "697da51870bd84351e557b47379e8f5fffe13860717455b5b1283aac4b990993"
+      }
+    }
+  }
+}

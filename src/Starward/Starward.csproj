@@ -5,8 +5,8 @@
 
 	  Responsible for: the application executable — upstream sources, the Linux platform seams in
 	                   src/Starward.Linux, resources and the package set that restores on Linux.
-	  Not responsible for: platform implementation details (src/Starward.Linux), UI components the
-	                       platform lacks (src/Starward.Compat), or the toolkit runtime identity shim.
+	  Not responsible for: platform implementation details (src/Starward.Linux), or UI components the
+	                       platform lacks (src/Starward.Compat).
 	  Update when: upstream changes its package set, or a Windows-only package gains a Linux equivalent.
 	-->
 	<PropertyGroup>
@@ -71,11 +71,6 @@
 			<HintPath>..\..\third_party\Starward.Codec\0.5.2\Starward.Codec.dll</HintPath>
 			<Private>true</Private>
 		</Reference>
-		<!-- The toolkit packages were compiled against the Uno 6 assembly split; this stub keeps the
-		     assembly name resolvable. See tools/uno-ui-toolkit-shim. -->
-		<Reference Include="Uno">
-			<HintPath>facade\Uno.dll</HintPath>
-		</Reference>
 	</ItemGroup>
 
 	<ItemGroup>
@@ -85,7 +80,6 @@
 		<ProjectReference Include="..\Starward.Language\Starward.Language.csproj" />
 		<ProjectReference Include="..\Starward.Linux\Starward.Linux.csproj" />
 		<ProjectReference Include="..\Starward.Setup.Core\Starward.Setup.Core.csproj" />
-		<ProjectReference Include="..\..\tools\uno-ui-toolkit-shim\Uno.UI.Toolkit.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>
