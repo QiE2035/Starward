@@ -303,7 +303,7 @@ internal static class ImageThumbnail
 
 
 
-    private static readonly SemaphoreSlim VideoSemaphore = new(1);
+    private static readonly SemaphoreSlim VideoSemaphore = new(1, 1);
 
     /// <summary>视频缩略图的宽度，高度按比例换算（与静态图的 412x232 目标一致）。</summary>
     private const int ThumbnailWidth = 412;

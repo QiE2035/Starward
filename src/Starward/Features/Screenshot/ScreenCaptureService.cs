@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Logging;
+﻿using Microsoft.Extensions.Logging;
 using Microsoft.Graphics.Canvas;
 using Microsoft.Graphics.Canvas.Effects;
 // Uno keeps Matrix5x4 internal, so the port aliases Win2D's matrix to its own type (same seam as
@@ -42,7 +42,7 @@ internal class ScreenCaptureService
 
     private ConcurrentDictionary<nint, ScreenCaptureContext> _captureContexts = new();
 
-    private static SemaphoreSlim _encodeSlim = new(1);
+    private static SemaphoreSlim _encodeSlim = new(1, 1);
 
 
     public ScreenCaptureService(ILogger<ScreenCaptureService> logger)

@@ -529,6 +529,10 @@ public sealed partial class GameLauncherPage : PageBase
                 ? $"{newValue.ProcessName} ({newValue.Id})"
                 : $"{newValue.ProcessName}.exe ({newValue.Id})";
             RunningGameService.AddRuninngGame(CurrentGameBiz, newValue);
+            if (CurrentGameBiz.Game is GameBiz.hyg)
+            {
+                GameLauncherService.FreePlanetClipCursor();
+            }
         }
         else
         {
