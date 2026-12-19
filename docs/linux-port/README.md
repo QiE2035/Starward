@@ -36,7 +36,7 @@
 | `status.md` | 当前状态、阻塞、下一步 | 历史、需求、决策依据 | 每次实质推进后 |
 | `porting-ledger.md` | 上游文件覆盖率与例外 | 功能是否好用 | 每纳入/替换一个上游文件 |
 | `acceptance-table.md` | 功能可用性与替代手段 | 移植完成度 | 功能行为变化 |
-| `patches.md` | 每处 fork/patch 的动机、位置、跟随方式 | 功能设计 | 新增或撤销补丁 |
+| `patches.md` | 每处 fork 依赖补丁与平台替代的动机、位置、跟随方式 | 功能设计 | 新增或撤销补丁/平台替代 |
 | `runtime.md` | dwproton 路径与兜底 runner 的机制、env/argv、进程观测 | 安装/账号/界面 | 运行时行为或实测结论变化 |
 | `ui-spec.md` | 页面结构与交互规格 | 实现状态 | 界面口径变化 |
 | `archive/` | 历史过程稿、旧版本文档、变更日志 | **一切现行依据** | 只进不出，不维护 |
@@ -54,7 +54,7 @@ docs/linux-port/
   acceptance-table.md    功能可用性
   runtime.md             dwproton 运行时与兜底 runner
   ui-spec.md             页面规格
-  patches.md             fork / patch / shim 台账
+  patches.md             fork 依赖补丁与平台替代台账
   screenshots/           证据截图（文件名即证据，正文按名引用）
   logs/                  实测日志摘录（install / webres）
   fixtures/              测试夹具样本（UIGF 等）
@@ -62,7 +62,7 @@ docs/linux-port/
   archive/               历史归档：不维护、不作为依据
 ```
 
-仓库根目录另有：`packaging/aur/`（AUR 打包，替代 Windows 的 `publish.cs`，见 `requirements.md` §19）、`tools/`（fork 构建与投放脚本）。
+仓库根目录另有：`packaging/aur/`（AUR 打包，替代 Windows 的 `publish.cs`，见 `requirements.md` §19）、`forks.lock.json` + `tools/forks.sh`（fork 产物锁定与同步到 `artifacts/forks-feed`）、`nuget.config`（仓库内包缓存与 source mapping）。
 
 ## 术语
 
@@ -75,7 +75,7 @@ docs/linux-port/
 | prefix | Wine 前缀，隔离单元 = 一个游戏，位于 `~/.local/share/Starward/prefixes/<gameId>` |
 | runner | 拉起游戏的东西：dwproton（第一优先）、系统 wine、umu-run、自定义 |
 | dwproton | 本机 `compatibilitytools.d/dwproton`，Proton 变体；负责前缀、DXVK、盘符、`steam.exe` 启动者 |
-| P 编号 | `patches.md` 里的补丁编号（P1…P34） |
+| P 编号 | `patches.md` 里的依赖补丁编号 |
 | F 编号 | 本机实测事实编号，分布在 `status.md`（现行）与 `archive/`（历史） |
 | 证据等级 | **本机实测** > **上游源码已读** > **外部转述待验**；文档必须标明 |
 

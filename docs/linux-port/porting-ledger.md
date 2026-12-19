@@ -155,10 +155,10 @@
 
 **仍剩的簇（按条数）**：`CoreDispatcher` facade 42、`ControlStoryboardAction`/`DependencyObjectCollection` 60、`CanvasBitmap → IGraphicsEffectSource` 36（本轮改了声明，需再确认生成两遍的计数）、`double → uint` 20、`CanvasTextLayout.LineMetrics` 10、`CanvasGradientStop` 10、`IDirect3DDevice` 10、`PickerLocationId` 8。这些是**真实的 Win2D/Codec 表面积**，与投影问题无关；Matrix5x4 只是先前把这一层挡住的那一个符号。
 
-**`Matrix5x4` 的现状**：fork 里已把它改成 `public struct`（`src/Uno.UI.Composition/Win2D/Microsoft/Graphics/Canvas/Effects/Matrix5x4.cs:6`，fork `5234ceea`）；应用侧仍统一别名到本地结构，三处入口一致——`src/Starward/Features/Codec/HDR10GammaEffect.cs:2`、`src/Starward/Features/Screenshot/ImageViewWindow2.xaml.cs:2`、`src/Starward/Features/Screenshot/ScreenCaptureService.cs:6` 都是 `using Matrix5x4 = Starward.Linux.Drawing.EffectColorMatrix;`，由 `Matrix5x4Factory` 造值。自建同名类型、把 Uno 的改 `internal` 再 `InternalsVisibleTo`、只在兄弟程序集放该类型，都会引出 300–600 条 `Uno` facade 级联错误，不要再试。
+**`Matrix5x4` 的现状**：fork 里已把它改成 `public struct`（`src/Uno.UI.Composition/Win2D/Microsoft/Graphics/Canvas/Effects/Matrix5x4.cs:6`，fork `52ae6417`）；应用侧仍统一别名到本地结构，三处入口一致——`src/Starward/Features/Codec/HDR10GammaEffect.cs:2`、`src/Starward/Features/Screenshot/ImageViewWindow2.xaml.cs:2`、`src/Starward/Features/Screenshot/ScreenCaptureService.cs:6` 都是 `using Matrix5x4 = Starward.Linux.Drawing.EffectColorMatrix;`，由 `Matrix5x4Factory` 造值。自建同名类型、把 Uno 的改 `internal` 再 `InternalsVisibleTo`、只在兄弟程序集放该类型，都会引出 300–600 条 `Uno` facade 级联错误，不要再试。
 
 **XAML/绑定生成器的两个上游缺陷**（各自有 fork 补丁，级联报错的成因就是这个，不是类型投影过敏）：
-1. `x:Bind` 实参字面量不转义（fork `df3e7962`）：`DailyNoteButton.xaml:483` 的 `ToString('HH\:mm', x:Null)` 被原样写进生成代码。
+1. `x:Bind` 实参字面量不转义（fork `c96d6d64`）：`DailyNoteButton.xaml:483` 的 `ToString('HH\:mm', x:Null)` 被原样写进生成代码。
 2. `ShiyuDefensePage.xaml` 的 `UXAML0001: Invalid identifier character -`（`BuildExtendedProperties@6744`）未修，该文件按构建排除处理。
 
 ## 2.4 `Starward.Codec`：改回引用原版（2026-12-09 定案，2026-12-13 落地）
@@ -250,9 +250,9 @@ REG_SZ→`string`，其余类型抛 `NotSupportedException`。`GetValueNames`/`G
 | `Microsoft.UI.Windowing.DisplayArea` | `Primary`、`GetFromWindowId`、`GetFromPoint`、`OuterBounds`、`WorkArea`、`FindAll`（6 个功能） | `src/Uno.WinRT/Microsoft/UI/Windowing/DisplayArea.cs`；`Primary` 由窗口像素尺寸（`DisplayInformation.GetOrCreateForWindowId(AppWindow.MainWindowId)`）推导，`GetFromWindowId` 按窗口中心归属，单显示器模型 | `CreateWatcher()` 抛 `NotImplementedException`；多显示器/热插拔未建模（Linux 多屏后可扩展） |
 | `Microsoft.Graphics.Display.DisplayInformation` / `DisplayAdvancedColorInfo` | `CreateForWindowId(WindowId)`、`AdvancedColorInfoChanged`、`GetAdvancedColorInfo()`、`IsAdvancedColorKindAvailable` | `src/Uno.WinRT/Microsoft/Graphics/Display/DisplayInformation.cs` 与 `DisplayAdvancedColorInfo.cs`；报 SDR：sRGB 原色、SDR 白点 80 nit、`MaxLuminance`=80、无 HDR 元数据 | `GetColorProfile()`/`GetColorProfileAsync()` 抛 `NotSupportedException`（无每窗口色彩配置）；`AdvancedColorInfoChanged` 无事件源。HDR 直通归合成器（`requirements.md`） |
 
-投放：`tools/build-uno-fork.sh --package` 负责把 `Uno.WinRT.dll` 写回
-`~/.nuget/packages/uno.winrt/7.0.65/{lib/net11.0,uno-runtime/net11.0/generic}/`（原件留 `.upstream`）并覆盖 app 的 `bin/`。
-**只改 `lib/net11.0` 不会进 bin**：运行时读的是 `uno-runtime/net11.0/generic` 那份。
+打包：Uno fork 的 `build/linux-packages.sh` 把 `Uno.WinRT.dll` 同时装进 `uno.winrt` 的
+`lib/net11.0/` 与 `uno-runtime/net11.0/generic/` 后发布到 GitHub Release，由 `forks.lock.json` + `tools/forks.sh sync` 进入仓库内 feed（见 `patches.md`）。
+运行时读的是 `uno-runtime/net11.0/generic` 那份，`lib/net11.0` 只供编译/引用。
 
 ## 2.7 上游外壳（`MainWindow`/`MainView`）的 Linux 缝（2026-12-08）
 
@@ -450,12 +450,12 @@ Windows 上这是 UAC 提权；Linux 上 .NET 把 `UseShellExecute` 交给 `xdg-
 | 16 | `ShiyuDefensePage` | GameRecord | 渲染 819×512 |
 | 17 | `DeadlyAssaultPage` | GameRecord | 渲染 819×512 |
 
-首轮有 2 页失败，各自暴露一个平台缺口，都已修掉（台账 P22–P24）：
+首轮有 2 页失败，各自暴露一个平台缺口，都已修掉（台账 P23/P24 与 CommunityToolkit fork）：
 
 | 页面 | 异常 | 根因 | 修法 |
 |---|---|---|---|
 | `GenshinBeyondGachaPage` | `NullReferenceException` at `Microsoft.UI.Xaml.Controls.Pivot.SynchronizeSelectedItem()` | XAML 里声明 `PivotItem` 并设 `SelectedIndex` 时，`ItemCollectionChanged` 先于 `OnApplyTemplate` 触发，而 `_staticHeader` 在 `OnApplyTemplate` 里才赋值 | fork 的 `Pivot.cs`：方法开头 `if (_staticHeader is null) return;`，并把索引访问改成带 `Children.Count` 的越界保护 |
-| `StygianOnslaughtPage` | `MissingMethodException` / `MethodAccessException` | `CommunityToolkit.WinUI.Controls.Segmented` 的 Uno 资产（8.2.251219）编自 Uno 6：`Background` setter 编成 `FrameworkElement.BackgroundProperty`（该 DP 在 `Control`/`Panel`/`Border` 上），且 `FrameworkTemplateBuilder` 还叫 `Microsoft.UI.Xaml.FrameworkTemplateBuilder`（Uno 7 是 `Uno.UI.FrameworkTemplateBuilder`），四个模板工厂构造函数在 Uno 里是 `internal` 而 WinUI 是公开 | `tools/patch-toolkit-segmented.sh`（`ilpatch --retarget-call` 10 处 + `--retarget-type` 1 处）；fork 把 `FrameworkTemplate`/`ControlTemplate`/`DataTemplate`/`ItemsPanelTemplate` 的 `(object?, FrameworkTemplateBuilder?)` 构造函数改 public |
+| `StygianOnslaughtPage` | `MissingMethodException` / `MethodAccessException` | `CommunityToolkit.WinUI.Controls.Segmented` 的 Uno 资产（8.2.251219）编自 Uno 6：`Background` setter 编成 `FrameworkElement.BackgroundProperty`（该 DP 在 `Control`/`Panel`/`Border` 上），且 `FrameworkTemplateBuilder` 还叫 `Microsoft.UI.Xaml.FrameworkTemplateBuilder`（Uno 7 是 `Uno.UI.FrameworkTemplateBuilder`），四个模板工厂构造函数在 Uno 里是 `internal` 而 WinUI 是公开 | `CommunityToolkit.WinUI.*` 8.2.251219 六个包已由 CommunityToolkit fork 按 Uno 7.0.65/net11.0 重建（不再需要 IL 改包）；Uno fork 另把 `FrameworkTemplate`/`ControlTemplate`/`DataTemplate`/`ItemsPanelTemplate` 的 `(object?, FrameworkTemplateBuilder?)` 构造函数改 public |
 
 ### 2.10.2 首屏数据面：空状态是设计，不是缺陷（2026-12-08）
 
@@ -493,14 +493,6 @@ Windows 上这是 UAC 提权；Linux 上 .NET 把 `UseShellExecute` 交给 `xdg-
 结论：设置面**不依赖登录态，数据全部为真实值**，且路径全部落在 `AppDataLayout` 给出的 `<data>/Starward/userdata` 之下——
 这与 §2.7 的数据库所有权一致。`AdvancedSetting` 的「已是安装版」是上游非便携分支的固定文案，Linux 上不会出现
 「转换为安装版」按钮，属语义合适的降级，不登记为例外。
-
-`tools/ilpatch` 本轮新增的能力（以后查「第三方预编译 XAML 引用了 Uno 已改名/降可见性的东西」直接用）：
-
-| 模式 | 用途 |
-|---|---|
-| `--find-type <dll\|dir> <fullName>` | 扫 `TypeReferences`，找出哪个程序集引用了某个类型，避免在十六进制里猜 |
-| `--retarget-type <dll> <from> <to>` | 改类型引用的命名空间/名字（`module.GetTypeReferences()`） |
-| `--retarget-call <dll> <From::method> <To::method>` | 改调用目标的 `DeclaringType`（保留调用形态与返回类型） |
 
 ## 2.10 会话锁屏信号：`WTSRegisterSessionNotification` → login1（2026-12-08）
 
@@ -577,7 +569,7 @@ Skia 侧没有消息循环，改用 login1 的 `Lock`/`Unlock` 信号，**两个
 
 **画质口径（2026-12-13 补记）**：上游这条链**不降级**——分辨率取 `PlaybackSession.NaturalVideoWidth/Height`（1080p 原尺寸），帧率跟随源（`VideoFrameAvailable` 逐帧触发），唯一的丢弃是 `_videoSemaphore.Wait(0)` 的忙则丢帧（防排队，不改画质）。它敢这么做的前提是整条链零 CPU 拷贝：MF/D3D11 纹理 → `CopyFrameToVideoSurface`（GPU→GPU）→ Win2D 合成表面 → DWM 模糊。旧链路（libvlc vmem）只能拿 CPU BGRA、硬解不可用，曾用 `MaxFrameEdge = 1280` 把 1080p 压到 1280 边再放大，那是一次**偏离上游的降级**（该常量现在只用于视频缩略图）。2026-12-14 换成 mpv render API 后该降级已删除：纹理按元素的设备像素尺寸建（1200×652 逻辑 × 1.5 = 1800×978），帧率跟随源，`R11.13` 的画质口径重新成立。
 
-**F96 已修复（2026-12-15）**：根因不是纹理所有权，而是 **GL 状态污染**——Skia 留在共享 GL 上下文里的非默认状态违背 mpv render API 的默认状态约定，硬件解码路径因此产出带噪点的帧。修法：`src/Starward.Linux/Video/MpvGlState.cs` 的 `ResetToDefaults()` 在 `mpv_render_context_create` / `mpv_render_context_render` 前重置状态；4 槽环形纹理池 + 非拥有 `SKImage.FromTexture`（方案 A；不碰上游 `CanvasImageSource` 抽象）；`RenderOverride` 去掉 `context.Flush()`；Uno fork `16cbd47e`（`patches.md` P35）用 `_glOwnerLock` 串行化 UI 线程 `MakeCurrent` 与渲染线程 `Present`。真机验证：槽回读逐帧噪声 0、截图干净、连续 40 s+ 无告警崩溃（详见 `status.md` F96）。
+**F96 已修复（2026-12-15）**：根因不是纹理所有权，而是 **GL 状态污染**——Skia 留在共享 GL 上下文里的非默认状态违背 mpv render API 的默认状态约定，硬件解码路径因此产出带噪点的帧。修法：`src/Starward.Linux/Video/MpvGlState.cs` 的 `ResetToDefaults()` 在 `mpv_render_context_create` / `mpv_render_context_render` 前重置状态；4 槽环形纹理池 + 非拥有 `SKImage.FromTexture`（方案 A；不碰上游 `CanvasImageSource` 抽象）；`RenderOverride` 去掉 `context.Flush()`；Uno fork `a5c490cc`（`patches.md` P35）用 `_glOwnerLock` 串行化 UI 线程 `MakeCurrent` 与渲染线程 `Present`。真机验证：槽回读逐帧噪声 0、截图干净、连续 40 s+ 无告警崩溃（详见 `status.md` F96）。
 
 ## 3. 例外表（临时实现）
 

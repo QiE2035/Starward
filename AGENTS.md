@@ -69,16 +69,15 @@
    例：`pacman` 的内部库布局是私有格式，优先 `pacman -Q`；wine 注册表格式二十年稳定且我们已实测字节级无损，可直读，但关键写入后用 `wine reg query` 回验。
 3. **热路径禁止 spawn**：每帧、每秒级循环里调用外部进程，是这条规则真正要禁止的东西。系统信息走事件/缓存/API。
 
-### fork 即用，PR 顺带
+### fork 即用，PR 顺带（2026-12-20 用户裁定）
 
-- 本地 fork 一律放在 `/home/qie2035/projects/github/<repo>`（不放 `/tmp`，重启会丢），改动提交在专用分支上；构建与投放用 `tools/build-uno-fork.sh`。
-- **补丁的权威形态是 fork 分支上的 commit**；`docs/linux-port/uno-patches/` 里的 `.patch` 只是历史备份，不再新增（M6 删除该目录）。
-
-- 上游缺什么，直接 fork 改，本地配置立刻用起来；不提"等上游合并后再做"的路径。
-- 提交 PR 是顺带的礼貌，不是前置条件。
-- 每处 fork / patch 必须记进 patch 台账：改了什么、为什么、如何跟随上游更新。
-- 本地 shim 只允许作为"上游合并前的临时垫片"，且必须挂上游 issue 编号。
-- 已存在的 shim 需要补账：`src/Starward.Linux/Tray/StatusNotifierItemHost.cs` 用低层 `Tmds.DBus.Protocol` 手写 `Properties.GetAll`（高层 0.21.2 报 `UnknownMethod`），要么 fork 修 `Tmds.DBus`，要么挂 issue 并标注"临时垫片"。
+- **依赖缺能力就 fork 依赖源码改依赖**，不在应用层绕路：不做假程序集/门面（shim/facade）、不做构建期 IL 改包、不覆盖 `~/.nuget/packages`。fork 范围不限于 Uno（CommunityToolkit、tooling 等同样）。
+- **fork 只做通用修复**：不含 Starward 专属逻辑、命名或提交信息；Starward 特有的绕路与配置留在本项目（登记在 `patches.md` 的「平台替代（非依赖补丁）」表）。
+- 本地 fork 放在 `/home/qie2035/projects/github/<repo>`（不放 `/tmp`）；补丁的权威形态是 fork 分支上的 commit。
+- 依赖消费统一走仓库内 feed：`forks.lock.json` 固定 fork 的 repo/branch/commit 与 GitHub Release 上 `.nupkg` 的 sha256；`tools/forks.sh sync` 同步到 `artifacts/forks-feed`（`build-local` 可从本地 fork 重建）；根 `nuget.config` 用 `globalPackagesFolder=.nuget/packages` + `packageSourceMapping` 消费，包缓存隔离在仓库内。fork 的构建/打包脚本在 fork 仓库（`build/linux-packages.sh`）；产物发布到 GitHub Release，不发布到 nuget.org。
+- 上游缺什么，直接 fork 改，本地配置立刻用起来；不提"等上游合并后再做"的路径。提交 PR 顺带。
+- 每处 fork / 平台替代必须记进 `patches.md`：改了什么、为什么、如何跟随上游更新。
+- 平台替代（无公开源码的依赖如 Scighost.WinUI、Windows 专用 API 如 WinAppSDK Widgets/Pickers、Win2D/ComputeSharp 绘制面、Codec 原生适配）不属于依赖补丁，登记在 `patches.md`「平台替代（非依赖补丁）」表。
 
 ### 主线优先级
 
