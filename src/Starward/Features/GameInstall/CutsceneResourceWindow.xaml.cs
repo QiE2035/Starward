@@ -109,9 +109,9 @@ public sealed partial class CutsceneResourceWindow : WindowBase
 
 
 
-    private const string CNVideoPath = @"YuanShen_Data\StreamingAssets\VideoAssets\StandaloneWindows64";
+    private static readonly string CNVideoPath = Path.Combine("YuanShen_Data", "StreamingAssets", "VideoAssets", "StandaloneWindows64");
 
-    private const string OSVideoPath = @"GenshinImpact_Data\StreamingAssets\VideoAssets\StandaloneWindows64";
+    private static readonly string OSVideoPath = Path.Combine("GenshinImpact_Data", "StreamingAssets", "VideoAssets", "StandaloneWindows64");
 
     private const string CorsHeaders = """
         Access-Control-Allow-Origin: *

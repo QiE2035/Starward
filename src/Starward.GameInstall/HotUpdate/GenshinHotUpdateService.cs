@@ -102,7 +102,7 @@ public class GenshinHotUpdateService
     private static async Task<bool> CheckChannelNameAndScriptVersionAsync(ServerRegion region, string installPath, string version, CancellationToken cancellation)
     {
         string folder = region is ServerRegion.miHoYo ? "YuanShen_Data" : "GenshinImpact_Data";
-        string channelName = Path.Combine(installPath, folder, @"Persistent\ChannelName");
+        string channelName = Path.Combine(installPath, folder, "Persistent", "ChannelName");
         if (!File.Exists(channelName))
         {
             return false;
@@ -111,7 +111,7 @@ public class GenshinHotUpdateService
         {
             return false;
         }
-        string scriptVersion = Path.Combine(installPath, folder, @"Persistent\ScriptVersion");
+        string scriptVersion = Path.Combine(installPath, folder, "Persistent", "ScriptVersion");
         if (!File.Exists(scriptVersion))
         {
             return false;
@@ -123,12 +123,12 @@ public class GenshinHotUpdateService
     private static async Task<bool> CheckBaseResVersionHashAsync(ServerRegion region, string installPath, CancellationToken cancellation)
     {
         string folder = region is ServerRegion.miHoYo ? "YuanShen_Data" : "GenshinImpact_Data";
-        string base_res_version_hash = Path.Combine(installPath, folder, @"Persistent\base_res_version_hash");
+        string base_res_version_hash = Path.Combine(installPath, folder, "Persistent", "base_res_version_hash");
         if (!File.Exists(base_res_version_hash))
         {
             return false;
         }
-        string res_version_streaming = Path.Combine(installPath, folder, @"StreamingAssets\res_versions_streaming");
+        string res_version_streaming = Path.Combine(installPath, folder, "StreamingAssets", "res_versions_streaming");
         if (!File.Exists(res_version_streaming))
         {
             return false;
@@ -143,12 +143,12 @@ public class GenshinHotUpdateService
     private static async Task<bool> CheckDownloadPrefAsync(ServerRegion region, string installPath, string version, CancellationToken cancellation)
     {
         string folder = region is ServerRegion.miHoYo ? "YuanShen_Data" : "GenshinImpact_Data";
-        string path_pref = Path.Combine(installPath, folder, @"Persistent\DownloadPref");
+        string path_pref = Path.Combine(installPath, folder, "Persistent", "DownloadPref");
         if (!File.Exists(path_pref))
         {
             return false;
         }
-        string res_version_streaming = Path.Combine(installPath, folder, @"StreamingAssets\res_versions_streaming");
+        string res_version_streaming = Path.Combine(installPath, folder, "StreamingAssets", "res_versions_streaming");
         if (!File.Exists(res_version_streaming))
         {
             return false;
@@ -187,7 +187,7 @@ public class GenshinHotUpdateService
     private async Task<bool> CheckPatchDoneAsync(ServerRegion region, string installPath, string version, RegionInfo regionInfo, CancellationToken cancellation)
     {
         string folder = region is ServerRegion.miHoYo ? "YuanShen_Data" : "GenshinImpact_Data";
-        string path_patchdone = Path.Combine(installPath, folder, @"Persistent\PatchDone");
+        string path_patchdone = Path.Combine(installPath, folder, "Persistent", "PatchDone");
         if (!File.Exists(path_patchdone))
         {
             return false;
@@ -212,22 +212,22 @@ public class GenshinHotUpdateService
     private async Task<bool> CheckRevisionAsync(ServerRegion region, string installPath, string version, RegionInfo regionInfo, CancellationToken cancellation)
     {
         string folder = region is ServerRegion.miHoYo ? "YuanShen_Data" : "GenshinImpact_Data";
-        string res_revision = Path.Combine(installPath, folder, @"Persistent\res_revision");
+        string res_revision = Path.Combine(installPath, folder, "Persistent", "res_revision");
         if (!File.Exists(res_revision) || await File.ReadAllTextAsync(res_revision, cancellation) != regionInfo.ResVersionConfig.Version.ToString())
         {
             return false;
         }
-        string data_revision = Path.Combine(installPath, folder, @"Persistent\data_revision");
+        string data_revision = Path.Combine(installPath, folder, "Persistent", "data_revision");
         if (!File.Exists(data_revision) || await File.ReadAllTextAsync(data_revision, cancellation) != regionInfo.ClientDataVersion.ToString())
         {
             return false;
         }
-        string silence_revision = Path.Combine(installPath, folder, @"Persistent\silence_revision");
+        string silence_revision = Path.Combine(installPath, folder, "Persistent", "silence_revision");
         if (!File.Exists(silence_revision) || await File.ReadAllTextAsync(silence_revision, cancellation) != regionInfo.ClientSilenceDataVersion.ToString())
         {
             return false;
         }
-        string audio_revision = Path.Combine(installPath, folder, @"Persistent\audio_revision");
+        string audio_revision = Path.Combine(installPath, folder, "Persistent", "audio_revision");
         if (!File.Exists(audio_revision))
         {
             return false;
