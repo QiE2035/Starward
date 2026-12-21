@@ -42,7 +42,6 @@ public sealed partial class CutsceneResourceWindow : WindowBase
 
     private void InitializeWindow()
     {
-        AppWindow.TitleBar.ExtendsContentIntoTitleBar = true;
         Title = Lang.GameLauncherSettingDialog_CutsceneResourceManagement;
         RootGrid.RequestedTheme = ShouldAppsUseDarkMode() ? ElementTheme.Dark : ElementTheme.Light;
         AdaptTitleBarButtonColorToActuallTheme();

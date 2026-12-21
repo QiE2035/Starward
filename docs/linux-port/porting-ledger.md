@@ -515,7 +515,7 @@ Skia 侧没有消息循环，改用 login1 的 `Lock`/`Unlock` 信号，**两个
 注意：用 `gdbus emit` 注入是为了在不锁真实桌面的前提下验证订阅，**真实设备上的发信号方是锁屏程序**；
 这也是验收口径里「按契约订阅、按实测证据记录」的例子。
 
-## 2.11 WebView provider 的实测缺口与修复（2026-12-08；2026-12-20 更新）
+## 2.11 WebView provider 的实测缺口与修复（2026-12-08；2026-12-21 更新）
 
 2026-12-08 早先关于 WebView 的结论（白屏、自建件不可用）起飞于一次被撤下的登录页取证，全部作废后重测。
 现在的证据分两层：**provider 本身**与**上游消费者**。
@@ -542,6 +542,15 @@ Skia 侧没有消息循环，改用 login1 的 `Lock`/`Unlock` 信号，**两个
 进程存活，页面刷新为「文件 259 / 310」「大小 38.75 GB / 47.20 GB」，`CutsceneBlockList.jsonl` 写入
 51 个唯一条目且与删除文件一致，日志无 critical/异常；测试后已从 `/home/qie2035/Games/hk4e_cn-bak`
 恢复 51 个文件并移除 blocklist。过场动画的更新（下载/恢复）与热更新判定仍未真机回归。
+
+2026-12-21 追加窗口关闭：`CutsceneResourceWindow.InitializeWindow()` 原先设置
+`AppWindow.TitleBar.ExtendsContentIntoTitleBar = true`。Uno X11 在该模式下把 Motif decorations 设为 0，
+隐藏窗口管理器标题栏；而 Linux 上 `AppWindowTitleBar.IsCustomizationSupported()` 返回 false，
+`WindowChrome` 不会显示 XAML 标题栏按钮，资源管理页面自身也没有关闭按钮，于是窗口没有任何关闭入口。
+现在移除该设置，让窗口管理器绘制系统标题栏（标题由 P37 的 `_NET_WM_NAME` UTF-8 正确显示）。
+真机隔离验证：点击系统标题栏关闭按钮与按 Alt+F4 均关闭资源管理窗口，Starward 主进程存活，
+日志无 exception/critical/崩溃；证据见 `status.md` F104 与 `screenshots/cutscene-window-close.png`。
+这属于应用侧窗口适配，不改 Uno fork；若将来需要自定义标题栏，再单独评估 X11 caption 按钮与 WebView 子窗口层级方案。
 
 ## 2.12 平台层（`src/Starward.Linux`）的目录性质（2026-12-09 定案）
 

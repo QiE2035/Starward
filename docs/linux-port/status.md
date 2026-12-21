@@ -4,7 +4,7 @@
 > **不负责**：需求口径（见 `requirements.md`）、覆盖率（见 `porting-ledger.md`）、功能可用性（见 `acceptance-table.md`）、历史（见 `archive/`）。
 > 更新时机：每次实质推进、每次阻塞或解阻之后。只写“现在”，历史进 `archive/changelog.md`。
 
-最后更新：2026-12-20。
+最后更新：2026-12-21。
 
 ---
 
@@ -14,12 +14,12 @@
 
 | 项 | 值 |
 |---|---|
-| 当前任务 | **原神过场动画资源管理 Linux 修复（2026-12-20 完成）**：X11 窗口标题 UTF-8（P37）、WebView 原生子窗口置顶（P38）、`WebResourceRequested` 页面 `fetch` 脚本消息桥（P3，B6 解除）、过场动画/热更新反斜杠路径改 `Path.Combine`；真机隔离验证加载 310/310 条资源（F103）；随后修复删除过场动画时的崩溃（P39，Uno `38200e97`），真机验证取消一集 51 个文件删除成功且进程存活 |
+| 当前任务 | **过场动画资源管理窗口关闭方式修复（2026-12-21 完成，F104）**：`CutsceneResourceWindow` 不再把内容扩展到标题栏，恢复 X11 窗口管理器标题栏（系统关闭按钮、中文标题与最小化/最大化）；真机验证标题栏关闭按钮与 Alt+F4 均能关闭窗口且进程存活 |
 | 分支 / HEAD | `feat/linux-uno`（远端 `my-fork`）；Uno fork `linux-fixes` 顶部 `38200e97`；CommunityToolkit fork `linux-fixes` 顶部 `ca03b890`（tooling `03dd4494`） |
-| 时间线 | `tree-a6e7c568ef08aeec`「原神过场动画资源管理 Linux 修复」（活跃）；上一条 `tree-f534d7541f3b3a57`「依赖引入收口：通用 fork 与仓库内 feed」已完成 |
-| 已完成 | 依赖引入收口（F102）；过场动画管理：标题、置顶、fetch 桥、路径修正与删除崩溃修复（2026-12-20，F103、P39）；此前：mpv render API 上屏（F93）、F95、F94、F96 坏帧修复、RPC 预下载修复（F97）、视频壁纸 CPU 判定（F98）、三缺陷修复代码与单测（F99–F101） |
+| 时间线 | `tree-d4da8f2090f4cb87`「资源管理窗口关闭方式修复」（已完成）；上一条 `tree-a6e7c568ef08aeec`「原神过场动画资源管理 Linux 修复」已完成；更早 `tree-f534d7541f3b3a57`「依赖引入收口：通用 fork 与仓库内 feed」已完成 |
+| 已完成 | 过场动画资源管理窗口关闭方式修复（2026-12-21，F104）；依赖引入收口（F102）；过场动画管理：标题、置顶、fetch 桥、路径修正与删除崩溃修复（2026-12-20，F103、P39）；此前：mpv render API 上屏（F93）、F95、F94、F96 坏帧修复、RPC 预下载修复（F97）、视频壁纸 CPU 判定（F98）、三缺陷修复代码与单测（F99–F101） |
 | 未收口 | 过场动画的更新/下载与热更新判定未真机回归（删除已验：取消一集 51 个文件后无崩溃并写入 blocklist，测试文件已从备份恢复）；XHR 未桥接；F99–F101 三项修复待真机复验；F94 冷启动后仍会空白一次（点渠道 tab 恢复）；9.78 GB 预下载全程已由用户真机跑完（2026-12-16 确认），Post 配置键（`predownload`）写入未单独核对；安装/更新流程回归未跑（`pd-regress`） |
-| 下一步 | 提交本次 `feat/linux-uno` 改动；真机回归过场动画的更新与热更新判定（删除已验证）；再验 F99–F101（图标间距、视频壁纸下进出选择页不透明、开始游戏后切走再切回仍显示运行中计时器）；剩余项：`pd-regress`（安装/更新回归）、F94 冷启动空白（§3 阻塞表） |
+| 下一步 | 真机回归过场动画的更新与热更新判定（删除已验证）；再验 F99–F101（图标间距、视频壁纸下进出选择页不透明、开始游戏后切走再切回仍显示运行中计时器）；剩余项：`pd-regress`（安装/更新回归）、F94 冷启动空白（§3 阻塞表） |
 
 ### 复现与取证配方（新会话直接照抄）
 
@@ -180,3 +180,4 @@
 | F101 | **开始游戏后切换过游戏，再回来显示「开始游戏」按钮而不是运行中计时器（2026-12-16 修复代码，待真机复验）**：`GameLauncherService.GetGameProcessAsync` 用 Windows 口径的 `Process.GetProcessesByName` 查进程，Linux 下 Wine 进程的 `/proc/<pid>/comm` 被内核截断到 15 字符，长 exe 名（如 `ZenlessZoneZero.exe`）查不到；且 `IsProcessPending` 遍历 `process.Threads` 在 Unix 上不可用，异常被 catch 后返回 `true`，等于所有进程都被判为挂起 → 切换游戏重查时恒为 null，状态退回未运行。修法：新增 `src/Starward.Linux/Games/RunningGameProcess.cs`，扫 `/proc` 以 comm 精确/15 字符截断匹配 + cmdline[0] 路径兜底，按会话过滤并取最早启动的同名进程；`IsProcessPending` 改读 `/proc/<pid>/stat` 的 state（`T`/`t` 判挂起）；`GameLauncherPage` 的 `RunningGameInfo` 兼容 ProcessName 已带 `.exe`。单测 5 passed；真机复验待做 |
 | F102 | **依赖引入收口（2026-12-20）**：依赖缺能力统一改为 fork 依赖源码改依赖（通用修复，不含 Starward 专属命名，范围不限 Uno）。Uno fork `QiE2035/uno` 分支 `linux-fixes`（基础整理 `5f852a18`，当前 `38200e97`，含 X11 修复 P3/P37/P38/P39；从旧 `starward-linux` 整理提交信息并把 Starward 字样清出注释）、CommunityToolkit fork `QiE2035/Windows` 分支 `linux-fixes`（`ca03b890`，基于 `a6b4dc45` 把 6 个包按 Uno 7.0.65/net11.0 重建，子模块 tooling fork `03dd4494`）、tooling 子模块 fork。两个 fork 的 `build/linux-packages.sh` 产出 `.nupkg` + `SHA256SUMS`，发布到 GitHub Release（Uno tag `linux-fixes-7.0.65`、Windows tag `linux-fixes-8.2.251219`）。本仓库根 `forks.lock.json` 锁定 repo/branch/commit/URL/sha256，`tools/forks.sh sync` 下载校验到 `artifacts/forks-feed`（`verify` OK），根 `nuget.config` 设 `globalPackagesFolder=.nuget/packages` 和 `packageSourceMapping`（Uno 6 包 + `CommunityToolkit.WinUI.*` → `starward-forks`，其余 → `nuget.org`）。旧 `src/Starward/facade`、`tools/uno-ui-toolkit-shim`、`tools/mkfacade`、`tools/make-uno-facade.sh`、`tools/ilpatch`、`tools/patch-*.sh`、`tools/build-uno-fork.sh` 已删除；`~/.nuget/packages` 的 12 个 `.upstream` 原件已恢复并删除备份。验证：清空 `.nuget` 与 obj 后 `dotnet restore Starward.slnx` 成功且 `project.assets.json` 的 packageFolders 指向仓库内 `.nuget/packages`、`Uno.UI.dll` 哈希与 fork 构建产物一致、CTK 包为 `lib/net11.0` 重建版；`dotnet build Starward.slnx` 0 错误；真机隔离数据目录启动窗口 1500×845 渲染正常、日志无 `Uno.UI.Toolkit`/`BackgroundProperty`/`FrameworkTemplateBuilder` 异常。 |
 | F103 | **原神过场动画资源管理在 Linux 打通（2026-12-20）**：① X11 窗口标题改用 `_NET_WM_NAME`（UTF8_STRING，`X11WindowWrapper`，Uno `9454abee`），新窗标题「Starward · 过场动画资源管理」正确；② X11 原生子窗口（WebKitGTK 视图）在宿主映射后重新置顶（`X11XamlRootHost` + `X11NativeElementHostingExtension`，Uno `b8103148`），页面不再被 XAML 内容窗口遮挡；③ B6 子资源握手用脚本消息桥（`X11NativeWebView.WebResourceRequested.cs` + `X11NativeWebView.cs`，Uno `6ac7a695`），`fetch` 经 `unoWebView` → `WebResourceRequested` → `__unoWebResourceBridgeDispatch`，避开 WebKitGTK 混合内容拦截；④ `CutsceneResourceWindow.xaml.cs` 的 `CNVideoPath/OSVideoPath` 与 `GenshinHotUpdateService.cs` 11 处反斜杠路径改 `Path.Combine`；⑤ 删除一集后崩溃的修复（Uno `38200e97`，P39）：`UserContentManagerOnScriptMessageReceived` 在两个早退分支前未 `GC.SuppressFinalize(value)`，JSValue 已随 `result.Dispose()` 释放而 wrapper finalizer 再次 `g_object_remove_toggle_ref` → SIGSEGV / GLib critical；现在在 `result.Dispose()` 后立即抑制 wrapper finalizer。真机隔离数据（`/tmp/sw-cutscene-verify`，`XDG_DATA_HOME` 重定向）打开「游戏设置 → 资源管理 → 管理资源」：页面显示「文件 310 / 310」「大小 47.20 GB / 47.20 GB」与按分类的 310 条资源，日志无异常。删除已验：取消一集（51 个 `.usm`、8.45 GB）并应用后进程存活、页面刷新「文件 259 / 310」「大小 38.75 GB / 47.20 GB」、`CutsceneBlockList.jsonl` 写入 51 个唯一项且与删除文件一致、日志无 critical/异常；测试后已从备份恢复 51 个文件并移除 blocklist（游戏目录恢复 310 个文件）。重建后的包内 `Uno.UI.WebView.X11.dll`（`90bc1a33…`，与 `.nuget/packages`、`artifacts/forks-feed` nupkg 一致）复验同一删除流程通过，`dotnet test Starward.slnx --no-build` 361/361。更新（下载/恢复）与 `GlobalHotUpdate` 判定待后续真机回归。 |
+| F104 | **过场动画资源管理窗口缺少关闭方式（2026-12-21）**：`CutsceneResourceWindow.InitializeWindow()` 原先设置 `AppWindow.TitleBar.ExtendsContentIntoTitleBar = true`，Uno X11 在该模式下隐藏窗口管理器标题栏；Linux 上 `AppWindowTitleBar.IsCustomizationSupported()` 返回 false，`WindowChrome` 不显示 XAML caption buttons，远程页面自身也没有关闭按钮 → 窗口没有可见关闭入口。修复：移除该设置，恢复窗口管理器标题栏（标题通过 P37 的 `_NET_WM_NAME` UTF-8 正确显示「过场动画资源管理」）。真机隔离验证（`XDG_DATA_HOME=/tmp/sw-cutscene-verify`）：窗口 frame 624×824、client 624×796；点击标题栏关闭按钮后窗口消失、进程 371426 存活；重开窗口后 Alt+F4 同样关闭且进程存活，`app.log` 无 exception/GLib critical/stack smashing；页面正常加载（当时已有 34 项 blocklist，显示「文件 276 / 310」「大小 42.93 GB / 47.20 GB」）。截图 `screenshots/cutscene-window-close.png`。构建 0 错误、测试 361/361。 |
