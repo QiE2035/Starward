@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using CommunityToolkit.WinUI;
@@ -67,6 +67,10 @@ public sealed partial class LauncherConfigView : UserControl
     private async void LauncherConfigView_Loaded(object sender, RoutedEventArgs e)
     {
         await LoadContentAsync();
+        // 冷启动直接进入选择页时，MainView 会在 LauncherConfigs 尚未填充前调用
+        // ShowGameInfosIfNoGames：那时设置 SelectedIndex=0 不会触发 SelectionChanged，
+        // 卡片行就一直空着。数据到齐后再选一次。
+        ShowGameInfosIfNoGames();
     }
 
 
@@ -110,6 +114,10 @@ public sealed partial class LauncherConfigView : UserControl
     {
         try
         {
+            if (LauncherConfigs is null || LauncherConfigs.Count == 0)
+            {
+                return;
+            }
             if (CurrentGameId is null || InstalledGames?.Count is 0)
             {
                 if (_selectedLauncherConfig is not null)

@@ -18,8 +18,8 @@
 | 分支 / HEAD | `feat/linux-uno`（远端 `my-fork`）；Uno fork `linux-fixes` 顶部 `38200e97`；CommunityToolkit fork `linux-fixes` 顶部 `ca03b890`（tooling `03dd4494`）；均以 `forks.lock.json` 为唯一事实来源 |
 | 时间线 | `tree-a6164c9df2ceca1e`「Linux 移植待办：缺口收尾与真机回归」进行中（2026-12-22 起：F99–F101 已复验，URL Scheme 生产注册与端到端激活完成，`packaging-mpv-makepkg` 阻塞）；`tree-30ee84e569c61c46`「切换页面后运行状态回退修复」已完成；`tree-0697f643a86a0203`「原神启动失败与前缀目录命名修复」已完成 |
 | 上一项 | URL Scheme 生产注册、桌面 MimeType 与端到端激活（2026-12-22，F106，已提交）；再上一项切换页面后运行状态回退修复（2026-12-22，F101，已提交）；再上一项原神首次启动 HDR/前缀目录命名修复（2026-12-22，F105，已提交） |
-| 未收口 | 过场动画的更新/下载与热更新判定未真机回归（删除已验：取消一集 51 个文件后无崩溃并写入 blocklist，测试文件已从备份恢复）；XHR 未桥接；F94 冷启动后仍会空白一次（点渠道 tab 恢复）；安装/更新流程回归（`pd-regress`）未跑；Linux 新增界面与接线未落地（`acceptance-table.md` 的「Linux 新增界面与接线」）：运行环境页、附加程序/包装层、调试 shell、运行期区服切换；`LaunchFolderAsync` 在 Uno 仍为未实现桩（P8，上游 14 处调用）；`makepkg` 实包阻塞（源 tag `v0.1.0` 404，B11） |
-| 下一步 | 1) 真机回归过场动画更新/热更新判定；2) `pd-regress`（安装/更新回归）；3) 运行环境页等 Linux 新增界面与接线；4) F94 冷启动空白与其它阻塞（§3） |
+| 未收口 | 过场动画的更新/下载与热更新判定未真机回归（删除已验：取消一集 51 个文件后无崩溃并写入 blocklist，测试文件已从备份恢复）；XHR 未桥接；安装/更新流程回归（`pd-regress`）未跑；Linux 新增界面与接线未落地（`acceptance-table.md` 的「Linux 新增界面与接线」）：运行环境页、附加程序/包装层、调试 shell、运行期区服切换；`LaunchFolderAsync` 在 Uno 仍为未实现桩（P8，上游 14 处调用）；`makepkg` 实包阻塞（源 tag `v0.1.0` 404，B11） |
+| 下一步 | 1) 真机回归过场动画更新/热更新判定；2) `pd-regress`（安装/更新回归）；3) 运行环境页等 Linux 新增界面与接线；4) 其它阻塞（§3） |
 
 ### 复现与取证配方（新会话直接照抄）
 
@@ -73,12 +73,12 @@
 | B5 | `hyg_cn`（官服星布谷地）尚未在 dwproton 下拉起过 | 四款验收底线之一缺启动证据 | 本机有 `~/Games/hyg_cn` 1.0.0；页面渲染已验，启动未验 |
 | B8 | **`App.Exit` 之后进程在原生卸载阶段 abort**（`vkDestroyDevice`，NVIDIA 620.85.02） | 退出码 134；崩溃转储里看不到「正常退出」 | 已定性归档 F84，属 Uno X11/Vulkan 卸载路径或驱动，未修 |
 | B9 | `Windows.System.Launcher.LaunchFolderAsync` 在 Uno 7.0.65 仍是 `NotImplemented` 桩（P8） | 上游 14 处「打开文件夹」入口会抛异常；需应用层薄适配或 fork 修复 | 待补；当前已记录为已知缺口 |
-| B10 | 待真机复验的已知缺陷：F94 冷启动空白、过场动画更新/热更新 | 影响部分页面观感与流程完整性 | 修复代码/测试状态见 §5 对应条目；按 §0「下一步」排期 |
+| B10 | 待真机复验的已知缺陷：过场动画更新/热更新 | 影响部分页面观感与流程完整性 | 修复代码/测试状态见 §5 对应条目；按 §0「下一步」排期 |
 | B11 | AUR `PKGBUILD` 已补 `mpv`（`libmpv.so.2`），但 `makepkg` 实包未通过：`source` 的 `https://github.com/QiE2035/Starward/archive/v0.1.0.tar.gz` 返回 404（fork 无 `v0.1.0` tag/release） | 无法验证包内元数据与完整构建；视频壁纸的 libmpv 路径本身已可在本机 `mpv 1:0.42.0-4.1` 加载 | 确定该 fork 的发布 tag 或改用可固定版本的源归档后，在打包机重跑 `makepkg`；`ThirdParty.md` 已同步 |
 
 ## 4. 下一步（按顺序）
 
-1. 真机回归过场动画的更新（下载/恢复）与热更新判定；跑 `pd-regress`（安装/更新回归）；处理 F94 冷启动空白。
+1. 真机回归过场动画的更新（下载/恢复）与热更新判定；跑 `pd-regress`（安装/更新回归）。
 2. 落地 `requirements.md` R9/R10 与 R7 的 Linux 新增界面和接线：运行环境页、附加程序/包装层、调试 shell、运行期区服切换；补 `LaunchFolderAsync` 适配（P8）。
 3. 推进 `requirements.md` R16.5 / M4：兜底 runner（wine / umu-run / 自定义）与环境管理（runner、DXVK/VKD3D 组件的探测、下载、安装、版本选择、删除）。
 4. 按 `R16.6` 完成全量验收、缺口清账与文档定稿。
@@ -117,7 +117,7 @@
 | F90/F91 | 托盘 SNI/DBusMenu 已接进 `App.EnsureSystemTray()`；窗口隐藏/恢复用 `X11WindowVisibility`（`XUnmapWindow`/`XMapWindow`），`WindowHandle` 通过 `X11WindowId` 反射取真实 X11 id |
 | F92 | Uno `SplitView` 的 `LightDismissLayer` 曾留在内容区吞掉全部鼠标事件；fork `b4d013e5`（P32）修复 |
 | F93/F96/F98 | 视频壁纸走 mpv render API + 外部 GL 纹理（硬解、原尺寸原帧率）；GL 状态污染导致花屏已由 `MpvGlState` 修复；单核约 30% 属 Uno 合成固有成本，不降分辨率/帧率 |
-| F94 | 从游戏页返回后选择页卡片行整排空白：`CloseGameInfoGrid()` 补 `SelectedIndex = -1` 后同会话恢复；冷启动直接进选择页仍会整排空白一次，点渠道 tab 即恢复（Uno 容器回收问题待处理） |
+| F94 | 从游戏页返回后选择页卡片行整排空白：`CloseGameInfoGrid()` 补 `SelectedIndex = -1` 后同会话恢复；冷启动直接进选择页时，`MainView` 在 `LauncherConfigs` 尚未填充前调用 `ShowGameInfosIfNoGames()`，设 `SelectedIndex=0` 不触发 `SelectionChanged`，卡片行空白。修复：`LoadContentAsync()` 完成后再调用一次 `ShowGameInfosIfNoGames()`，并在列表为空时直接返回。2026-12-22 隔离数据清空 `CurrentGameId` 后冷启动直接进选择页：卡片行正常显示（截图 `screenshots/f94-cold-start.png`）。**已修复** |
 | F97 | 预下载 RPC 走 `$XDG_RUNTIME_DIR/starward/rpc-<SessionId>-<版本>.sock`（UDS），`Program.Main` 支持 `rpc` 子命令；用户已确认真机跑完 9.78 GB 预下载 |
 | F99 | 游戏选择页图标间距：Uno `ListViewItemPresenter` 忽略 `ContentMargin`；fork `c073cf03`（P36）转发到 `Padding`。2026-12-22 隔离数据真机：游戏选择页图标行与列表行间距正常、图标与文字不重叠。**已复验** |
 | F100 | 视频壁纸下窗口偶发透明：mpv 渲染后 GL 状态未还原，`MpvGlState.TryCapture/Restore` 成对包裹。2026-12-22 隔离数据真机：mpv 加载视频背景后多次切换游戏页与选择页，窗口背景正常渲染、无透明。**已复验** |
