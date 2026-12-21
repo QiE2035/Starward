@@ -5,8 +5,10 @@ using Microsoft.Windows.AppLifecycle;
 using Starward.Features.Database;
 using Starward.Features.GamepadControl;
 using Starward.Features.Passport;
+using Starward.Features.UrlProtocol;
 using Starward.Features.ViewHost;
 using Starward.Features.Widget;
+using Starward.Linux.Interop;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -80,6 +82,7 @@ public partial class App : Application
         }
 
         string[] args = Environment.GetCommandLineArgs().Skip(1).ToArray();
+        string? startupUrl = UrlSchemeArguments.TryGetUrl(Environment.CommandLine, out string parsedUrl) ? parsedUrl : null;
 
 
         if (AppConfig.UserDataFolder is null)
@@ -114,6 +117,11 @@ public partial class App : Application
         {
             m_MainWindow = new MainWindow();
             m_MainWindow.Activate();
+        }
+
+        if (startupUrl is not null)
+        {
+            _uiDispatcherQueue.TryEnqueue(() => HandleProtocolUrl(startupUrl));
         }
     }
 
@@ -208,20 +216,40 @@ public partial class App : Application
         try
         {
             _uiDispatcherQueue.TryEnqueue(EnsureMainWindow);
-            if (e.Data is ILaunchActivatedEventArgs { Arguments: string arguments })
+            string? url = null;
+            if (e.Data is ILaunchActivatedEventArgs { Arguments: string arguments }
+                && UrlSchemeArguments.TryGetUrl(arguments, out string parsedUrl))
             {
-                string?[] args = Shell32.CommandLineToArgvW(arguments);
-                if (args.Length > 1)
-                {
-                    string? url = args[1];
-                    if (url?.StartsWith("starward-hyp-login://") ?? false)
-                    {
-                        WeakReferenceMessenger.Default.Send(new HypThirdPartyLoginMessage(url));
-                    }
-                }
+                url = parsedUrl;
+            }
+            else if (e.Data is ProtocolActivatedEventArgs { Uri: Uri uri })
+            {
+                url = uri.AbsoluteUri;
+            }
+            if (url is not null)
+            {
+                _uiDispatcherQueue.TryEnqueue(() => HandleProtocolUrl(url));
             }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            Starward.Linux.Logger.Error(ex, "App activation");
+        }
+    }
+
+
+    private void HandleProtocolUrl(string url)
+    {
+        if (url.StartsWith("starward-hyp-login://", StringComparison.OrdinalIgnoreCase))
+        {
+            Starward.Linux.Logger.Info("Handling starward-hyp-login URL");
+            WeakReferenceMessenger.Default.Send(new HypThirdPartyLoginMessage(url));
+        }
+        else if (url.StartsWith("starward://", StringComparison.OrdinalIgnoreCase))
+        {
+            Starward.Linux.Logger.Info("Handling starward URL");
+            _ = UrlProtocolService.HandleUrlProtocolAsync(url);
+        }
     }
 
 

@@ -14,11 +14,11 @@
 
 | 项 | 值 |
 |---|---|
-| 当前任务 | **Linux 移植待办：缺口收尾与真机回归（进行中）**；当前 URL Scheme 生产注册已完成，待继续后续任务 |
+| 当前任务 | **Linux 移植待办：缺口收尾与真机回归（进行中）**；URL Scheme 生产注册与端到端激活已完成，待继续后续任务 |
 | 分支 / HEAD | `feat/linux-uno`（远端 `my-fork`）；Uno fork `linux-fixes` 顶部 `38200e97`；CommunityToolkit fork `linux-fixes` 顶部 `ca03b890`（tooling `03dd4494`）；均以 `forks.lock.json` 为唯一事实来源 |
-| 时间线 | `tree-a6164c9df2ceca1e`「Linux 移植待办：缺口收尾与真机回归」进行中（2026-12-22 起：F99–F101 已复验，URL Scheme 生产注册完成，`packaging-mpv-makepkg` 阻塞）；`tree-30ee84e569c61c46`「切换页面后运行状态回退修复」已完成；`tree-0697f643a86a0203`「原神启动失败与前缀目录命名修复」已完成 |
-| 上一项 | URL Scheme 生产注册与桌面 MimeType 接线（2026-12-22，F106，未提交）；再上一项切换页面后运行状态回退修复（2026-12-22，F101，已提交）；再上一项原神首次启动 HDR/前缀目录命名修复（2026-12-22，F105，已提交） |
-| 未收口 | 过场动画的更新/下载与热更新判定未真机回归（删除已验：取消一集 51 个文件后无崩溃并写入 blocklist，测试文件已从备份恢复）；XHR 未桥接；F99–F101 三项修复已复验；F94 冷启动后仍会空白一次（点渠道 tab 恢复）；安装/更新流程回归（`pd-regress`）未跑；Linux 新增界面与接线未落地（`acceptance-table.md` 的「Linux 新增界面与接线」）：运行环境页、附加程序/包装层、调试 shell、运行期区服切换；`LaunchFolderAsync` 在 Uno 仍为未实现桩（P8，上游 14 处调用）；URL Scheme 端到端回调未验；`makepkg` 实包阻塞（源 tag `v0.1.0` 404，B11） |
+| 时间线 | `tree-a6164c9df2ceca1e`「Linux 移植待办：缺口收尾与真机回归」进行中（2026-12-22 起：F99–F101 已复验，URL Scheme 生产注册与端到端激活完成，`packaging-mpv-makepkg` 阻塞）；`tree-30ee84e569c61c46`「切换页面后运行状态回退修复」已完成；`tree-0697f643a86a0203`「原神启动失败与前缀目录命名修复」已完成 |
+| 上一项 | URL Scheme 生产注册、桌面 MimeType 与端到端激活（2026-12-22，F106，已提交）；再上一项切换页面后运行状态回退修复（2026-12-22，F101，已提交）；再上一项原神首次启动 HDR/前缀目录命名修复（2026-12-22，F105，已提交） |
+| 未收口 | 过场动画的更新/下载与热更新判定未真机回归（删除已验：取消一集 51 个文件后无崩溃并写入 blocklist，测试文件已从备份恢复）；XHR 未桥接；F94 冷启动后仍会空白一次（点渠道 tab 恢复）；安装/更新流程回归（`pd-regress`）未跑；Linux 新增界面与接线未落地（`acceptance-table.md` 的「Linux 新增界面与接线」）：运行环境页、附加程序/包装层、调试 shell、运行期区服切换；`LaunchFolderAsync` 在 Uno 仍为未实现桩（P8，上游 14 处调用）；`makepkg` 实包阻塞（源 tag `v0.1.0` 404，B11） |
 | 下一步 | 1) 真机回归过场动画更新/热更新判定；2) `pd-regress`（安装/更新回归）；3) 运行环境页等 Linux 新增界面与接线；4) F94 冷启动空白与其它阻塞（§3） |
 
 ### 复现与取证配方（新会话直接照抄）
@@ -126,7 +126,7 @@
 | F103 | 过场动画资源管理：X11 标题 UTF-8（P37，9454abee）、WebView 原生子窗口置顶（P38，b8103148）、页面 fetch 消息桥（P3，6ac7a695）、反斜杠路径修正、删除崩溃修复（P39，38200e97；JSValue finalizer 二次释放）。真机 310/310、删除 51 个 `.usm` 后 259/310，已从备份恢复；更新/热更新判定未真机回归 |
 | F104 | 过场动画资源管理窗口关闭入口：移除 `ExtendsContentIntoTitleBar=true`，恢复窗口管理器标题栏；标题栏关闭按钮与 Alt+F4 均能关闭窗口且主进程存活，截图 `screenshots/cutscene-window-close.png` |
 | F105 | 首次启动原神（prefix 尚未由 Proton 初始化）时，`GameLauncherService.SetGenshinEnableHDR` 捕获 `WinePrefixNotInitializedException`，记录 `Wine prefix is not initialized; skipping HDR setting before launch: "<prefix>"` 后继续启动；Proton 随之创建 `prefixes/hk4e_cn/pfx`（system.reg、drive_c 完整）并拉起原神窗口（2026-12-22 隔离数据实测）。新前缀目录名由 `GamePrefixName.For(GameBiz)` 决定（如 `hk4e_cn`、`nap_cn`、`hyg_cn`），不再使用商店 ID；旧目录不迁移。 |
-| F106 | URL Scheme 生产注册：`LinuxEntryPoint.Run` 启动时调用 `LinuxStartup.RegisterUrlSchemes()`（portable 模式跳过），写 `~/.local/share/applications/com.starward.linux.desktop` 与 `~/.config/mimeapps.list`，并调用 `update-desktop-database` 刷新 `mimeinfo.cache`；AUR `starward.desktop` 补 `x-scheme-handler/starward` 与 `starward-hyp-login` 的 `MimeType`。2026-12-22 隔离 XDG 实测：两个 scheme 在 mimeapps/mimeinfo 均指向该 desktop，`xdg-mime query default starward` 与 `gio mime x-scheme-handler/starward` 返回 `com.starward.linux.desktop`；`dotnet build` 0 errors，测试 384/384。端到端回调未验：`gio open` 会启动第二个 Starward 进程（PID 229371），URL 参数/单实例回调尚未接入。 |
+| F106 | URL Scheme 生产注册：`LinuxEntryPoint.Run` 启动时调用 `LinuxStartup.RegisterUrlSchemes()`（portable 模式跳过），写 `~/.local/share/applications/com.starward.linux.desktop` 与 `~/.config/mimeapps.list`，并调用 `update-desktop-database` 刷新 `mimeinfo.cache`；AUR `starward.desktop` 补 `x-scheme-handler/starward` 与 `starward-hyp-login` 的 `MimeType`。2026-12-22 隔离 XDG 实测：两个 scheme 在 mimeapps/mimeinfo 均指向该 desktop，`xdg-mime query default starward` 与 `gio mime x-scheme-handler/starward` 返回 `com.starward.linux.desktop`。端到端激活：在隔离数据启动主实例（PID 322024）后，第二实例携带 `starward-hyp-login://thirdLogin?...` 在 1.0 s 内以 0 退出，主实例日志写入 `Handling starward-hyp-login URL`；带 URL 冷启动同样记录该日志。`AppInstance_Activated` 改用跨平台 `UrlSchemeArguments.TryGetUrl`，`starward://` 调 `UrlProtocolService.HandleUrlProtocolAsync`，`starward-hyp-login://` 仍走 `HypThirdPartyLoginMessage`。`dotnet build` 0 errors，测试 392/392。HYP 登录页受 WebKitGTK 限制冻结，真实登录回调未验。 |
 
 ## 6. 文档维护
 

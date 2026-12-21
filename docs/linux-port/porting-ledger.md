@@ -42,7 +42,7 @@
 | SelfQuery | 能运行 | 上游页面已渲染；真实账号数据未验 |
 | Setting | 能运行 | 上游九个设置分区已渲染；JSON 配置导入导出未迁 |
 | Update | 能运行 | AUR RPC 版本检查 + 提示（R4.10）；不做应用内自更新 |
-| UrlProtocol | 能运行 | 平台 `Interop/UrlSchemeRegistration.cs` 解析/注册+单测；`LinuxEntryPoint` 启动注册 XDG `.desktop`/`mimeapps.list` 并刷新 `mimeinfo.cache`，AUR `.desktop` 补两个 scheme 的 `MimeType`（F106）；端到端回调未验（验收 🟡） |
+| UrlProtocol | 已验收 | 平台 `Interop/UrlSchemeRegistration.cs` 解析/注册+单测；`LinuxEntryPoint` 启动注册 XDG `.desktop`/`mimeapps.list` 并刷新 `mimeinfo.cache`，AUR `.desktop` 补两个 scheme 的 `MimeType`（F106）；`UrlSchemeArguments` + `AppInstance_Activated` 接通单实例/冷启动激活，`starward://` 调 `HandleUrlProtocolAsync`、`starward-hyp-login://` 发消息（验收 ✅；HYP 登录页冻结，真实登录回调未验） |
 | ViewHost | 能运行 | 上游 `MainWindow`/`MainView` + 平台托盘 SNI/DBusMenu、多窗口；自绘标题栏不再用于过场动画窗口（F104） |
 | Widget | 能运行 | 卡片用 Skia 绘制；Windows Widget 宿主/Provider API 属平台缺失，见下方例外表与 `patches.md` |
 
@@ -69,6 +69,6 @@
 
 ## 4. 当前未接入 / 未完成（避免把台账当完成清单）
 
-- Linux 新增界面与接线（运行环境页、附加程序/包装层、调试 shell、运行期区服切换、`LaunchFolderAsync` 适配）：平台数据/命令层部分存在，**未接入上游 UI**，见 `acceptance-table.md` 文末；URL Scheme 生产注册已完成（F106），端到端回调未验。
+- Linux 新增界面与接线（运行环境页、附加程序/包装层、调试 shell、运行期区服切换、`LaunchFolderAsync` 适配）：平台数据/命令层部分存在，**未接入上游 UI**，见 `acceptance-table.md` 文末；URL Scheme 生产注册与端到端激活已完成（F106）。
 - 兜底 runner（wine / umu-run / 自定义）与组件管理：目标口径见 `requirements.md` R6/R16.5，代码尚未实现。
 - 全量验收缺口与待复验项（F94、F99–F101、过场动画更新/热更新、`pd-regress` 等）见 `status.md` §0/§3；本表在 `R16.6` 清账时更新各目录状态。

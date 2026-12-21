@@ -52,7 +52,7 @@
 | 18 | SelfQuery | ✅ | **由上游 `SelfQueryPage` 执行**：账号记录页真机渲染（「输入 URL」+ 记录列表下拉），截图 `screenshots/p4-self-query.png`；服务层原样编译，6 例单测 | 整月重取依赖真实账号才可端到端验证 |
 | 19 | Setting | 🟡 | `Features/Setting/`（关于/常规/下载/文件管理/游戏截图/键盘快捷键/手柄增强/高级/工具箱九个分区，真机逐页切换）；`Interop/AutostartRegistration.cs` 登录自启（5 例测试，真机隔离 XDG 验证写入 `autostart/com.starward.linux.desktop`） | 设置项未逐条对照上游清单；JSON 配置导入导出未迁；真机截图 `screenshots/p4-app-setting.png`（上游「应用设置 / 关于」页，版本号取自程序集） |
 | 20 | Update | ✅ | `Update/AurPackageClient.cs`、`UpdateChecker.cs`（AUR RPC 版本对比 + 提示）、8 例单测 | 自更新交给 pacman（`requirements.md` `R4.10`）：上游 `Features/Update` 的 Windows 自更新路径缝掉，只留「查询 AUR 版本 + 提示升级命令」 |
-| 21 | UrlProtocol | 🟡 | `src/Starward.Linux/Interop/UrlSchemeRegistration.cs`：解析 `starward://` 与 `starward-hyp-login://`，注册写 XDG `.desktop` + `mimeapps.list`；`LinuxEntryPoint.Run` 启动时调用 `LinuxStartup.RegisterUrlSchemes()` 并刷新 `mimeinfo.cache`；`packaging/aur/starward.desktop` 声明两个 scheme 的 `MimeType`；`UrlSchemeRegistrationTests` 覆盖 | **生产注册与 MIME 已接通（F106）**：2026-12-22 隔离 XDG 实测两个 scheme 在 mimeapps/mimeinfo 均指向 `com.starward.linux.desktop`；`xdg-mime query default starward` 与 `gio mime x-scheme-handler/starward` 返回该 desktop；**端到端回调未验**：`gio open` 会启动第二个 Starward 进程，URL 参数/单实例回调尚未接入，`HandleUrlProtocolAsync` 仍无生产调用 |
+| 21 | UrlProtocol | ✅ | `src/Starward.Linux/Interop/UrlSchemeRegistration.cs`：解析 `starward://` 与 `starward-hyp-login://`，注册写 XDG `.desktop` + `mimeapps.list`；`LinuxEntryPoint.Run` 启动时调用 `LinuxStartup.RegisterUrlSchemes()` 并刷新 `mimeinfo.cache`；`packaging/aur/starward.desktop` 声明两个 scheme 的 `MimeType`；`UrlSchemeRegistrationTests`、`UrlSchemeArgumentsTests` 覆盖 | **生产注册、MIME 与端到端激活已接通（F106）**：2026-12-22 隔离 XDG 实测两个 scheme 在 mimeapps/mimeinfo 均指向 `com.starward.linux.desktop`；`xdg-mime query default starward` 与 `gio mime x-scheme-handler/starward` 返回该 desktop；主实例运行时第二实例携带 `starward-hyp-login://thirdLogin?...` 在 1.0 s 内以 0 退出，主实例处理并记录 `Handling starward-hyp-login URL`；带 URL 冷启动同样处理；`AppInstance_Activated` 改跨平台解析，`starward://` 调 `UrlProtocolService.HandleUrlProtocolAsync`、`starward-hyp-login://` 发 `HypThirdPartyLoginMessage`；测试 392/392。HYP 登录页受 WebKitGTK 限制冻结，真实登录回调未验 |
 | 22 | ViewHost | ✅ | **窗口部分由上游 `MainWindow`/`MainView` 执行**（真机渲染，截图 `screenshots/upstream-shell.png`；`WindowBase`/`MainWindow` 的 Linux 缝见 `porting-ledger.md` §2.7）；托盘仍由移植侧实现：`Tray/StatusNotifierItemHost.cs`（SNI）、`Tray/DbusMenuHost.cs`（`com.canonical.dbusmenu`：GetLayout/GetProperty/GetGroupProperties/Event/EventGroup/AboutToShow(+Group)/Properties/Introspect）、`SecondaryWindow`（独立窗口内同页同参数，双窗口实测通过，截图 `screenshots/second-window.png`）；真机 `registered=True`，菜单点击「设置」跳到设置页（`screenshots/tray-menu-action.png`）、「退出」结束进程；单测 `DbusMenuHostTests`(5)；窗口内 WebView 已实测：`SecondaryWindow.Open(typeof(HypLoginPage))` 的第二窗口里 SDK 页面正常渲染（截图 `screenshots/second-window-webview.png`，左侧还能看到 MangoHud 叠加，证明 HUD 透传同时生效） | — |
 | 23 | Widget | ✅ | `Widget/WidgetCardRenderer.cs`（600×608 2x，按游戏布局差异）、预览 `screenshots/widget-skia.png` / `screenshots/widget-skia-zzz.png` | zzz 的 survey/active 特色块、`zzz-letter` 水印、真实图标资源 |
 
@@ -60,8 +60,8 @@
 
 | 状态 | 数量 | 项目 |
 |---|---|---|
-| ✅ | 14 | B1–B4、2、4、6、15、16、17、18、20、22、23 |
-| 🟡 | 11 | 1、3、5、7、8、9、10、11、12、19、21 |
+| ✅ | 15 | B1–B4、2、4、6、15、16、17、18、20、21、22、23 |
+| 🟡 | 10 | 1、3、5、7、8、9、10、11、12、19 |
 | ⛔ | 1 | 14（平台能力缺口，登录冻结） |
 | 🚫 | 1 | 13 |
 
