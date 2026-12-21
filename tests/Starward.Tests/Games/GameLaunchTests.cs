@@ -1,3 +1,5 @@
+using Starward.Core;
+using Starward.Linux;
 using Xunit;
 using Starward.Linux.Games;
 
@@ -26,5 +28,17 @@ public sealed class GameLaunchTests
     {
         Assert.Empty(GameLaunchService.SplitArguments(null));
         Assert.Empty(GameLaunchService.SplitArguments("   "));
+    }
+
+    [Fact]
+    public void Prefix_directory_uses_readable_game_biz_names()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "starward-launch-" + Guid.NewGuid().ToString("N"));
+        var service = new GameLaunchService(new LinuxPathService(portableRoot: root));
+
+        Assert.Equal(Path.Combine(root, "prefixes", "hk4e_cn"), service.ResolvePrefixDirectory(GameBiz.hk4e_cn));
+        Assert.Equal(Path.Combine(root, "prefixes", "hk4e_cn"), service.ResolvePrefixDirectory(GameBiz.hk4e_bilibili));
+        Assert.Equal(Path.Combine(root, "prefixes", "nap_cn"), service.ResolvePrefixDirectory(GameBiz.nap_cn));
+        Assert.Equal(Path.Combine(root, "prefixes", "hyg_global@hud"), service.ResolvePrefixDirectory(GameBiz.hyg_global, "hud"));
     }
 }

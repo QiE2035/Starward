@@ -16,10 +16,12 @@ public static class RunningGameProcess
     private const int CommLength = 15;
 
     /// <summary>
-    /// 查找指定 exe 在当前会话中正在运行且未挂起的进程；找不到返回 null。
+    /// 查找指定 exe 正在运行的进程；找不到返回 null。
     /// 同名进程有多个时取启动时间最早的那个（游戏主进程；崩溃处理器等通常更晚出现）。
+    /// 不按 Unix session 过滤：Proton/Wine 拉起的进程可能建立新 session（cmd.exe 实测 sid 等于自身 pid），
+    /// 按调用者 session 过滤会漏掉真正运行的游戏。暂停中的游戏仍算运行中，因此也不排除 T/t 状态。
     /// </summary>
-    public static System.Diagnostics.Process? Find(string exeName, int sessionId)
+    public static System.Diagnostics.Process? Find(string exeName)
     {
         if (string.IsNullOrWhiteSpace(exeName))
         {
@@ -46,11 +48,6 @@ public static class RunningGameProcess
             try
             {
                 var process = System.Diagnostics.Process.GetProcessById(pid);
-                if (process.SessionId != sessionId || IsStopped(pid))
-                {
-                    continue;
-                }
-
                 DateTime start = process.StartTime;
                 if (start < bestStart)
                 {

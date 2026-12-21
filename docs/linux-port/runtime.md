@@ -27,6 +27,7 @@
 | `src/Starward.Linux/Runtime/ProtonLocator.cs` | 扫描 `compatibilitytools.d` 与常见 `steamapps/common`，构造 `ProtonRuntime`，按真实路径去重并按兼容层/名称排序；`Find(id)` 用于按 id 查找 | 已实现，有单测 |
 | `src/Starward.Linux/Runtime/ProtonSession.cs` | `ProtonLaunchRequest` → `ProtonLaunchPlan`（argv、环境变量、要剔除的变量、工作目录、`WinePrefix`） | 已实现，有单测 |
 | `src/Starward.Linux/Games/GameLaunch.cs` | `GameLaunchService.ResolveRuntime()` 取第一个可用 runtime；`StartAsync` 构造 prefix、env、argv，做前缀占用预检后拉起并等待游戏进程 | 已接入上游启动调用链 |
+| `src/Starward.Linux/Games/GamePrefixName.cs` | 把 `GameBiz` 映射为新 prefix 的可读目录名，与 `GameRegistryKeys` 的 folder 对齐（B 服/国际别名共用对应客户端目录） | 已接入 `GameLauncherService`；不负责旧目录迁移 |
 | `src/Starward.Linux/Runtime/ProcessWatcher.cs` | 读 `/proc` 的 `WINEPREFIX` 做进程归属判断；等待游戏 exe 出现、等待进程安静、按前缀枚举进程 | 已实现，有单测与真机验证 |
 | `src/Starward.Linux/Games/PrefixProcesses.cs` | 启动前扫描 `/proc/<pid>/environ`，识别同一 prefix 已有的进程 | 已接入 `GameLaunchService` |
 | `src/Starward.Linux/Runtime/PrefixMetadata.cs` | `PrefixMetadataStore` 读写 `starward-prefix.json`；`IsRuntimeDrift` 比较记录中的 runner/version | 数据层已实现；`IsRuntimeDrift` 目前没有生产调用方 |
@@ -52,7 +53,7 @@
 
 | 变量 | 是否设置 | 值 |
 |---|---|---|
-| `STEAM_COMPAT_DATA_PATH` | 必设 | `PrefixRoot`（`<data>/prefixes/<gameId>`） |
+| `STEAM_COMPAT_DATA_PATH` | 必设 | `PrefixRoot`（`<data>/prefixes/<GamePrefixName.For(GameBiz)>`，如 `hk4e_cn`） |
 | `STEAM_COMPAT_CLIENT_INSTALL_PATH` | 必设 | `ClientInstallPath`（`GameLaunchService` 传 `<data>/steamclient`） |
 | `STEAM_COMPAT_INSTALL_PATH` | 必设 | 游戏安装目录 |
 | `STEAM_COMPAT_APP_ID` | 仅在 `SteamAppId` 非空时设置 | 调用方传入；`GameLaunchService` 当前不传，故缺省不设 |
@@ -72,8 +73,9 @@
 - 新前缀里首先出现的进程通常是 `wineboot.exe`，不是游戏；`GameLaunchService` 用「可执行文件名以游戏 exe 结尾」作为匹配谓词，最多等 90 秒。
 - 等待到匹配进程后返回该进程的 `Process` 句柄（供上游游玩时长记录等使用）；没等到时返回 `proton` 进程句柄。
 - `PrefixProcesses.Find` 在启动前检查同 prefix 已有进程，识别 `WINEPREFIX`、`STEAM_COMPAT_DATA_PATH`（含其 `/pfx`）与 `STARWARD_WINE_PREFIX`；命中时抛 `PrefixBusyException`，不做静默并发启动。
-- 当前 prefix 目录：`<data>/prefixes/<gameId>/`，其中 `pfx/` 为 Wine 前缀；`GameLaunchService` 只在启动前创建 `<data>/prefixes/<gameId>` 与 `<data>/steamclient`，`pfx/` 由 Proton 初始化。
-- **命名 profile**（`<gameId>@<profile>`）是多组件组合的目标命名约定（`requirements.md` R7.1）；当前 `GameLaunchService` 直接把上游传入的 `gameId` 拼进 prefix 路径，没有解析 `@profile`，也没有 profile 选择界面。
+- 当前 prefix 目录：`<data>/prefixes/<GamePrefixName.For(GameBiz)>/`（如 `<data>/prefixes/hk4e_cn/`），其中 `pfx/` 为 Wine 前缀；`GameLaunchService` 只在启动前创建该目录与 `<data>/steamclient`，`pfx/` 由 Proton 初始化。旧有的商店 ID 前缀目录不迁移。
+- 首次启动时前缀尚未初始化，`GameLauncherService.SetGenshinEnableHDR` 捕获 `WinePrefixNotInitializedException` 并跳过本次 HDR 注册表写入（记 info 日志）；前缀由 Proton 建好后，下次启动或保存游戏设置时写入生效。`LinuxRegistry` 对未初始化/半成品前缀写入必须拒绝的约束不变。
+- **命名 profile**（`<key>@<profile>`）是多组件组合的目标命名约定（`requirements.md` R7.1）；`GameLaunchService.ResolvePrefixDirectory(gameBiz, profile)` 支持该后缀，但 `StartAsync` 不解析 `@profile`，也没有 profile 选择界面。
 - `PrefixMetadata` JSON 字段：`schemaVersion`（默认 1）、`gameId`、`profile`、`runnerId`、`runtimeVersion`、`createdAt`、`lastLaunchedAt`、`components`；文件为 `<prefix>/starward-prefix.json`，`Save` 先写临时文件再原子移动。
 - `IsRuntimeDrift` 目前只有实现和单测；**启动前不会校验版本漂移，也不会弹出“重建 / 继续”的选项**（`ui-spec.md` §7 是目标行为）。
 - 目录名不带区服（区服不是隔离维度）；这与 `requirements.md` §7 一致。

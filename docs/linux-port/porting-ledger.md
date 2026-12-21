@@ -29,7 +29,7 @@
 | Gacha | 能运行 | 上游 `GachaLogPage` 等页面已渲染；WebView 类功能见 `acceptance-table.md`；未用新 authkey 端到端 |
 | GameAccount | 能运行 | Wine 注册表账号快照；`user.reg` 捕获/切换/恢复字节一致 |
 | GameInstall | 能运行 | 上游 `Starward.GameInstall` 栈可编译并跑通下载阶段；完整安装/更新流程未回归 |
-| GameLauncher | 能运行 | 上游页面；启动走 `GameLaunchService`（dwproton，F17/F23）；运行环境页等未接线 |
+| GameLauncher | 能运行 | 上游页面；启动走 `GameLaunchService`（dwproton，F17/F23）；2026-12-22 起新前缀使用可读业务名，首启未初始化前缀时跳过 HDR 写入（F105）；运行环境页等未接线 |
 | GamepadControl | 能运行 | `Silk.NET.SDL` + evdev + uinput；虚拟手柄与组合键回放已测，物理键/游戏接受度未全验 |
 | GameRecord | 能运行 | 上游页面已渲染；登录/真实角色数据受 B1/B2 冻结影响 |
 | GameSelector | 能运行 | 上游 `GameSwitcher`/`MainView` 已渲染；查找已安装游戏对话框路径未验 |

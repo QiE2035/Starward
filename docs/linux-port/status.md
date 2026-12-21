@@ -4,7 +4,7 @@
 > **不负责**：需求口径（见 [`requirements.md`](requirements.md)）、覆盖率（见 [`porting-ledger.md`](porting-ledger.md)）、功能可用性（见 [`acceptance-table.md`](acceptance-table.md)）、历史（见 `archive/`）。
 > 更新时机：每次实质推进、每次阻塞或解阻之后。只写“现在”，历史进 `archive/changelog.md`。
 
-最后更新：2026-12-21。
+最后更新：2026-12-22。
 
 ---
 
@@ -14,12 +14,12 @@
 
 | 项 | 值 |
 |---|---|
-| 当前任务 | **无**（2026-12-21 文档体系整理已完成并提交推送 `0953051`；待办时间线 `tree-a6164c9df2ceca1e` 已建立但未开工） |
-| 分支 / HEAD | `feat/linux-uno`（远端 `my-fork`），HEAD `1d49f62`；Uno fork `linux-fixes` 顶部 `38200e97`；CommunityToolkit fork `linux-fixes` 顶部 `ca03b890`（tooling `03dd4494`）；均以 `forks.lock.json` 为唯一事实来源 |
-| 时间线 | `tree-a6164c9df2ceca1e`「Linux 移植待办：缺口收尾与真机回归」（待开始）；上一项 `tree-be46342411c75885`「Linux 移植文档体系整理」已完成 |
-| 上一项 | 过场动画资源管理窗口关闭方式修复（2026-12-21 完成，F104；已提交 `1d49f62` 并推送到 `my-fork`） |
-| 未收口 | 过场动画的更新/下载与热更新判定未真机回归（删除已验：取消一集 51 个文件后无崩溃并写入 blocklist，测试文件已从备份恢复）；XHR 未桥接；F99–F101 三项修复待真机复验；F94 冷启动后仍会空白一次（点渠道 tab 恢复）；安装/更新流程回归（`pd-regress`）未跑；Linux 新增界面与接线未落地（`acceptance-table.md` 的「Linux 新增界面与接线」）：运行环境页、附加程序/包装层、调试 shell、运行期区服切换、URL Scheme 生产注册；`LaunchFolderAsync` 在 Uno 仍为未实现桩（P8，上游 14 处调用）；`makepkg` 实包未跑 |
-| 下一步 | 1) 真机回归过场动画更新/热更新判定；2) F99–F101 三项复验；3) `pd-regress`（安装/更新回归）；4) 运行环境页等 Linux 新增界面与接线；5) F94 冷启动空白与其它阻塞（§3） |
+| 当前任务 | **无**（2026-12-22 切换页面后运行状态回退修复与原神首次启动修复均已完成并提交） |
+| 分支 / HEAD | `feat/linux-uno`（远端 `my-fork`）；Uno fork `linux-fixes` 顶部 `38200e97`；CommunityToolkit fork `linux-fixes` 顶部 `ca03b890`（tooling `03dd4494`）；均以 `forks.lock.json` 为唯一事实来源 |
+| 时间线 | `tree-30ee84e569c61c46`「切换页面后运行状态回退修复」已完成（2026-12-22）；`tree-0697f643a86a0203`「原神启动失败与前缀目录命名修复」已完成（2026-12-22）；待办 `tree-a6164c9df2ceca1e`「Linux 移植待办：缺口收尾与真机回归」仍未开工 |
+| 上一项 | 切换页面后运行状态回退修复（2026-12-22，F101，已提交）；再上一项原神首次启动 HDR/前缀目录命名修复（2026-12-22，F105，已提交） |
+| 未收口 | 过场动画的更新/下载与热更新判定未真机回归（删除已验：取消一集 51 个文件后无崩溃并写入 blocklist，测试文件已从备份恢复）；XHR 未桥接；F99–F100 两项修复待真机复验（F101 已复验）；F94 冷启动后仍会空白一次（点渠道 tab 恢复）；安装/更新流程回归（`pd-regress`）未跑；Linux 新增界面与接线未落地（`acceptance-table.md` 的「Linux 新增界面与接线」）：运行环境页、附加程序/包装层、调试 shell、运行期区服切换、URL Scheme 生产注册；`LaunchFolderAsync` 在 Uno 仍为未实现桩（P8，上游 14 处调用）；`makepkg` 实包未跑 |
+| 下一步 | 1) 真机回归过场动画更新/热更新判定；2) F99–F100 两项复验；3) `pd-regress`（安装/更新回归）；4) 运行环境页等 Linux 新增界面与接线；5) F94 冷启动空白与其它阻塞（§3） |
 
 ### 复现与取证配方（新会话直接照抄）
 
@@ -29,7 +29,7 @@
 | 运行 | `env DISPLAY=:0 XAUTHORITY=/run/user/1000/xauth_<id> XDG_DATA_HOME=<数据目录> setsid ./src/Starward/bin/Debug/net11.0-desktop/Starward > /tmp/out.log 2>&1 < /dev/null &`（`<id>` 用 `ls /run/user/1000/xauth_*` 查当前文件） |
 | 数据目录 | 从 `~/.local/share/Starward` 复制一份到 `/tmp/sw-x` 再用（`/tmp` 重启即失，按需重建）；不要拿真实游戏目录做破坏性测试，先备份并明确恢复 |
 | 杀进程 | **`pkill -x Starward`**；不要用 `pkill -f`（会匹配到这条 shell 自己） |
-| 截图 | `import -window <真实子窗口 id>`（id 每次启动都变，用 `xwininfo -root -tree` 查）；`kwin-mcp screenshot(region)` 对本应用的子窗口可能返回纯黑；kwin-mcp 用逻辑坐标，`window_geometry` 的 client 原点每次启动都要重读 |
+| 截图与点击 | 本机是 Wayland + XWayland（缩放 1.25）。截图用 `spectacle -b -n -f -o /tmp/x.png`；`import` 可能报缺文件名；`kwin-mcp screenshot(region)` 对本应用子窗口可能返回纯黑。真实鼠标输入用 `kwin-mcp`（KWin EIS，逻辑坐标，先 `window_geometry` 读窗口 frame/client）或 `ydotool`（uinput）；`xdotool` 在本机不可靠，不要用 |
 | fork | `~/projects/github/uno`、`~/projects/github/Windows`（子模块 `tooling`）；均为 `linux-fixes` 分支；commit 以 `forks.lock.json` 为准 |
 | 日志 | `<data>/Starward/logs/starward.log`（`Starward.Linux.Logger`，`INF/WRN`）与 `<data>/Starward/log/Starward_<yyMMdd>.log`（上游 Serilog；file sink 可能为空，见 F52） |
 
@@ -39,13 +39,13 @@
 
 | 项 | 值 |
 |---|---|
-| 分支 | `feat/linux-uno`（HEAD `1d49f62`，2026-12-21） |
+| 分支 | `feat/linux-uno`（2026-12-22 更新） |
 | 解决方案 | `Starward.slnx` |
 | Uno | `Uno.Sdk 7.0.22`（`global.json`）/ 运行时包 `Uno.WinUI 7.0.65`；`.NET SDK 11.0.100`（`rollForward=latestFeature`） |
 | 依赖消费 | 根 `nuget.config`（`globalPackagesFolder=.nuget/packages`、`packageSourceMapping`）+ `forks.lock.json` + `tools/forks.sh`；fork 包源 `artifacts/forks-feed` |
 | 应用工程 | `src/Starward/Starward.csproj`，`Sdk=Uno.Sdk`、单目标 `net11.0-desktop`、`UnoFeatures=Skia;Toolkit;WebView;MediaPlayerElement`；入口是上游 `src/Starward/Program.cs` |
 | 应用层状态 | 上游工程**就是**应用：`src/Starward/**`（2026-12-21 实测 275 `.cs` + 89 `.xaml`）编译进唯一可执行文件；`Starward.Linux` 是平台层；`Starward.Compat` 提供缺失控件兼容；`Starward.Setup.Core` 保留（上游 `Features/Update` 需要 `ReleaseClient` 等类型）；head、`Setup`、`Launcher`、`XamlProbe`、`publish.cs` 已删（P3，2026-12-13） |
-| 测试 | `dotnet test Starward.slnx --no-build`：361 通过 / 0 失败（2026-12-21 实测） |
+| 测试 | `dotnet test Starward.slnx --no-build`：382 通过 / 0 失败（2026-12-22 实测；含 GamePrefixNameTests 与 GameLaunchTests 新增前缀用例） |
 
 ## 2. 已验证的关键能力
 
@@ -54,7 +54,7 @@
 | 能力 | 状态与证据 |
 |---|---|
 | 上游外壳与核心页面 | `MainWindow` / `MainView` / `GameSelector` / `GameLauncher` / `GameSetting` / 过场动画资源管理都跑在上游代码上；窗口 1500×845，截图 `screenshots/p3-upstream-app.png`、`screenshots/p4-game-setting-tabs.png`、`screenshots/cutscene-window-close.png` |
-| 游戏启动（dwproton） | `GameLaunchService` → `ProtonSession` → `proton waitforexitandrun`；已实测进程链 `proton → steam.exe → YuanShen.exe → BLPlatform64/game_security_protection.exe`，无 1114/643（F17/F23） |
+| 游戏启动（dwproton） | `GameLaunchService` → `ProtonSession` → `proton waitforexitandrun`；已实测进程链 `proton → steam.exe → YuanShen.exe → BLPlatform64/game_security_protection.exe`，无 1114/643（F17/F23）；2026-12-22 隔离数据首启原神前缀 `hk4e_cn`、未初始化前缀时跳过 HDR 写入（F105） |
 | 安装与预下载 | 上游 `Starward.GameInstall` 真机跑通下载阶段（2974 个 chunk，35 s 落盘 331 MB）；预下载走 RPC 子进程经 Unix socket，用户已确认 9.78 GB 预下载全程跑完（F97）；完整安装/更新回归未跑 |
 | 托盘与多窗口 | StatusNotifierItem + DBusMenu 菜单可用（F90）；窗口隐藏/恢复到托盘可逆（F91） |
 | WebView | 本地页与远程页可渲染；`chrome.webview` 消息面双向可用；页面 `fetch` 经脚本消息桥交给 `WebResourceRequested`（P3，F22/F50）；过场动画页真机加载 310/310 条资源（F103）；XHR 未桥接 |
@@ -73,16 +73,15 @@
 | B5 | `hyg_cn`（官服星布谷地）尚未在 dwproton 下拉起过 | 四款验收底线之一缺启动证据 | 本机有 `~/Games/hyg_cn` 1.0.0；页面渲染已验，启动未验 |
 | B8 | **`App.Exit` 之后进程在原生卸载阶段 abort**（`vkDestroyDevice`，NVIDIA 620.85.02） | 退出码 134；崩溃转储里看不到「正常退出」 | 已定性归档 F84，属 Uno X11/Vulkan 卸载路径或驱动，未修 |
 | B9 | `Windows.System.Launcher.LaunchFolderAsync` 在 Uno 7.0.65 仍是 `NotImplemented` 桩（P8） | 上游 14 处「打开文件夹」入口会抛异常；需应用层薄适配或 fork 修复 | 待补；当前已记录为已知缺口 |
-| B10 | 待真机复验的已知缺陷：F94 冷启动空白、F99–F101 三项修复、过场动画更新/热更新 | 影响部分页面观感与流程完整性 | 修复代码/测试状态见 §5 对应条目；按 §0「下一步」排期 |
+| B10 | 待真机复验的已知缺陷：F94 冷启动空白、F99–F100 两项修复、过场动画更新/热更新 | 影响部分页面观感与流程完整性 | 修复代码/测试状态见 §5 对应条目；按 §0「下一步」排期 |
 | B11 | AUR `PKGBUILD` 的 `depends` 未列 `mpv`（`libmpv.so.2`） | 视频壁纸的零拷贝路径加载不到 `libmpv`，日志报 `mpv: prewarm failed` 后退回静态图；`vlc` 依赖对应的是 libvlc（缩略图/备用播放） | 安装 `mpv` 打包依赖后恢复；当前 `ThirdParty.md` 已注明该缺口，改动需在打包时同步 `PKGBUILD` 并实包验证 |
 
 ## 4. 下一步（按顺序）
 
-1. 复核并提交本轮文档体系整理（等用户指示）；随后按需更新 `status.md` §0。
-2. 真机回归过场动画的更新（下载/恢复）与热更新判定；复验 F99–F101；跑 `pd-regress`（安装/更新回归）；处理 F94 冷启动空白。
-3. 落地 `requirements.md` R9/R10 与 R7 的 Linux 新增界面和接线：运行环境页、附加程序/包装层、调试 shell、运行期区服切换、URL Scheme 生产注册（`starward.desktop` 补 `x-scheme-handler/starward` 与 `starward-hyp-login`）；补 `LaunchFolderAsync` 适配（P8）。
-4. 推进 `requirements.md` R16.5 / M4：兜底 runner（wine / umu-run / 自定义）与环境管理（runner、DXVK/VKD3D 组件的探测、下载、安装、版本选择、删除）。
-5. 按 `R16.6` 完成全量验收、缺口清账与文档定稿。
+1. 真机回归过场动画的更新（下载/恢复）与热更新判定；复验 F99–F100；跑 `pd-regress`（安装/更新回归）；处理 F94 冷启动空白。
+2. 落地 `requirements.md` R9/R10 与 R7 的 Linux 新增界面和接线：运行环境页、附加程序/包装层、调试 shell、运行期区服切换、URL Scheme 生产注册（`starward.desktop` 补 `x-scheme-handler/starward` 与 `starward-hyp-login`）；补 `LaunchFolderAsync` 适配（P8）。
+3. 推进 `requirements.md` R16.5 / M4：兜底 runner（wine / umu-run / 自定义）与环境管理（runner、DXVK/VKD3D 组件的探测、下载、安装、版本选择、删除）。
+4. 按 `R16.6` 完成全量验收、缺口清账与文档定稿。
 
 已冻结、不进序列：登录类（`R8.1`/`R8.5`）、应用内自更新（`R4.10`）、Windows 目标（`R4.11`）。
 
@@ -122,10 +121,11 @@
 | F97 | 预下载 RPC 走 `$XDG_RUNTIME_DIR/starward/rpc-<SessionId>-<版本>.sock`（UDS），`Program.Main` 支持 `rpc` 子命令；用户已确认真机跑完 9.78 GB 预下载 |
 | F99 | 游戏选择页图标间距：Uno `ListViewItemPresenter` 忽略 `ContentMargin`；fork `c073cf03`（P36）转发到 `Padding`。**待真机复验** |
 | F100 | 视频壁纸下窗口偶发透明：mpv 渲染后 GL 状态未还原，`MpvGlState.TryCapture/Restore` 成对包裹。**待真机复验** |
-| F101 | 切换游戏后「运行中」计时器丢失：Linux 进程名截断与 `IsProcessPending` 异常；`RunningGameProcess` 改为扫 `/proc`，单测 5 通过。**待真机复验** |
+| F101 | 切换游戏或切换页面后「运行中」状态回退、计时器丢失：Linux 游戏进程在 Proton/Wine 下可能位于新的 Unix session，`RunningGameProcess.Find` 按当前 session 过滤会漏掉游戏进程；`CheckGameRunningAsync` 先被 `CheckGameVersion` 置为 `StartGame`，找不到进程便停留「开始游戏」。修复：`Find` 去掉 sessionId 与 `IsStopped` 过滤（`IsProcessPending` 仍保留暂停判定），`CheckGameRunningAsync` 记录异常日志；单测 7 通过（含跨 session 与暂停进程）；2026-12-22 隔离数据真机：原神运行中切到设置页再返回游戏页，以及切到绝区零页再切回原神页，按钮均保持运行中、计时继续，日志出现 `Game is running ("YuanShen.exe", <pid>)`。**已复验** |
 | F102 | 依赖引入收口：Uno fork `QiE2035/uno@38200e97`（`linux-fixes-7.0.65`）、CommunityToolkit fork `QiE2035/Windows@ca03b890`（`linux-fixes-8.2.251219`）、tooling `03dd4494`；`forks.lock.json` + `tools/forks.sh` + 仓库内 `.nuget/packages`；旧 facade/shim/IL 改包工具已删 |
 | F103 | 过场动画资源管理：X11 标题 UTF-8（P37，9454abee）、WebView 原生子窗口置顶（P38，b8103148）、页面 fetch 消息桥（P3，6ac7a695）、反斜杠路径修正、删除崩溃修复（P39，38200e97；JSValue finalizer 二次释放）。真机 310/310、删除 51 个 `.usm` 后 259/310，已从备份恢复；更新/热更新判定未真机回归 |
 | F104 | 过场动画资源管理窗口关闭入口：移除 `ExtendsContentIntoTitleBar=true`，恢复窗口管理器标题栏；标题栏关闭按钮与 Alt+F4 均能关闭窗口且主进程存活，截图 `screenshots/cutscene-window-close.png` |
+| F105 | 首次启动原神（prefix 尚未由 Proton 初始化）时，`GameLauncherService.SetGenshinEnableHDR` 捕获 `WinePrefixNotInitializedException`，记录 `Wine prefix is not initialized; skipping HDR setting before launch: "<prefix>"` 后继续启动；Proton 随之创建 `prefixes/hk4e_cn/pfx`（system.reg、drive_c 完整）并拉起原神窗口（2026-12-22 隔离数据实测）。新前缀目录名由 `GamePrefixName.For(GameBiz)` 决定（如 `hk4e_cn`、`nap_cn`、`hyg_cn`），不再使用商店 ID；旧目录不迁移。 |
 
 ## 6. 文档维护
 

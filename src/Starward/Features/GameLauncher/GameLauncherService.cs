@@ -403,11 +403,11 @@ internal partial class GameLauncherService
     /// <returns></returns>
     public async Task<Process?> GetGameProcessAsync(GameId gameId, CancellationToken cancellation)
     {
-        int currentSessionId = Process.GetCurrentProcess().SessionId;
         var name = await GetGameExeNameAsync(gameId, cancellation);
         // Linux：Wine 进程的 comm 会被内核截断到 15 字符，长 exe 名直接用 GetProcessesByName 查不到，
-        // 这里改为扫 /proc（comm 截断匹配 + cmdline 兜底）。
-        return Starward.Linux.Games.RunningGameProcess.Find(name, currentSessionId);
+        // 这里改为扫 /proc（comm 截断匹配 + cmdline 兜底）；不能按当前 Unix session 过滤，
+        // Proton/Wine 可能为新进程建立独立 session。
+        return Starward.Linux.Games.RunningGameProcess.Find(name);
     }
 
 
@@ -500,7 +500,7 @@ internal partial class GameLauncherService
             // Linux 没有 UAC，UseShellExecute + Verb="runas" 会被 .NET 交给 xdg-open，
             // 结果是「什么都没发生」。这里改走 Linux 运行时（dwproton 第一优先）。
             var linuxProcess = await new Starward.Linux.Games.GameLaunchService()
-                .StartAsync(gameId.Id, exe, arg, cancellation);
+                .StartAsync(gameId.GameBiz, exe, arg, cancellation);
             if (linuxProcess != null)
             {
                 await _playTimeRecorderService.StartProcessToLogAsync(gameId, linuxProcess.Id);
@@ -588,7 +588,16 @@ internal partial class GameLauncherService
     {
         if (gameId.GameBiz.Game is GameBiz.hk4e)
         {
-            GameSettingService.SetGenshinEnableHDR(gameId.GameBiz, AppConfig.EnableGenshinHDR);
+            try
+            {
+                GameSettingService.SetGenshinEnableHDR(gameId.GameBiz, AppConfig.EnableGenshinHDR);
+            }
+            catch (Starward.Linux.Registry.WinePrefixNotInitializedException ex)
+            {
+                // 首次启动时 Proton 还没建好 pfx，现在写注册表会造出半成品前缀。
+                // 跳过这一次 HDR 写入，等前缀就绪后的下次启动或设置保存再生效。
+                _logger.LogInformation("Wine prefix is not initialized; skipping HDR setting before launch: {prefix}", ex.PrefixDirectory);
+            }
         }
     }
 

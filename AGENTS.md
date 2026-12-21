@@ -116,6 +116,12 @@
   - `随游戏启动`：**必须在游戏进程出现之后派生**（反作弊校验启动者，抢跑会弄脏链路）。
   - `手动同环境启动`：继承同一 prefix 环境，用户手动触发（如 BetterGI）。
 
+## 本机验证环境（2026-12-22 实测）
+
+- 桌面是 Wayland + XWayland（缩放 1.25）。`xdotool` 在本机无法可靠移动/点击，不要用于真机 UI 验证。
+- 真实鼠标输入优先用 `kwin-mcp`（KWin EIS，坐标是逻辑坐标，先 `window_geometry` 读窗口 frame/client）；或用 `ydotool`（uinput，`ydotoold` 已运行）。
+- 全屏截图用 `spectacle -b -n -f -o <file>`；`import` 可能报缺文件名，`kwin-mcp screenshot` 对本应用子窗口可能返回纯黑。
+
 ## 文件整洁（硬性）
 
 适用于**任何文件**：代码、文档、脚本、配置、夹具。不整洁即缺陷。

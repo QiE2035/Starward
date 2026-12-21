@@ -1,3 +1,4 @@
+using Starward.Core;
 using Starward.Linux.Process;
 using Starward.Linux.Runtime;
 
@@ -33,16 +34,16 @@ public sealed class GameLaunchService
     /// <summary>
     /// 拉起游戏。上游只给了可执行文件与一串参数，这里负责 prefix、环境、proton 参数与日志目录。
     /// </summary>
-    /// <param name="gameId">上游 <c>GameId.Id</c>，同时是 prefix 的目录名。</param>
+    /// <param name="gameBiz">上游游戏业务标识；prefix 目录名由 <see cref="GamePrefixName.For"/> 决定。</param>
     /// <param name="executablePath">游戏 exe 的绝对路径。</param>
     /// <param name="arguments">上游拼好的参数字符串（可能含引号）。</param>
     public async Task<System.Diagnostics.Process?> StartAsync(
-        string gameId,
+        GameBiz gameBiz,
         string executablePath,
         string? arguments,
         CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(gameId);
+        string prefixKey = GamePrefixName.For(gameBiz);
         ArgumentException.ThrowIfNullOrWhiteSpace(executablePath);
 
         var fullExecutable = Path.GetFullPath(executablePath);
@@ -52,7 +53,7 @@ public sealed class GameLaunchService
         var runtime = ResolveRuntime()
             ?? throw new InvalidOperationException("没有可用的 Proton 运行时，先在「运行环境」页安装或指定一个。");
 
-        var prefixRoot = Directory.CreateDirectory(Path.Combine(_paths.PrefixesDirectory, gameId)).FullName;
+        var prefixRoot = Directory.CreateDirectory(_paths.PrefixDirectory(prefixKey)).FullName;
         var clientRoot = Directory.CreateDirectory(Path.Combine(_paths.DataDirectory, "steamclient")).FullName;
 
         var plan = new ProtonSession().Build(new ProtonLaunchRequest(
@@ -111,6 +112,12 @@ public sealed class GameLaunchService
         {
             return proton;
         }
+    }
+
+    /// <summary>Prefix directory used for a game, kept separate so launch tests can verify the naming.</summary>
+    internal string ResolvePrefixDirectory(GameBiz gameBiz, string? profile = null)
+    {
+        return _paths.PrefixDirectory(GamePrefixName.For(gameBiz), profile);
     }
 
     /// <summary>

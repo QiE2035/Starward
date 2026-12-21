@@ -561,7 +561,10 @@ public sealed partial class GameLauncherPage : PageBase
                 return true;
             }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Check game running");
+        }
         return false;
     }
 
