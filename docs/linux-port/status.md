@@ -14,12 +14,12 @@
 
 | 项 | 值 |
 |---|---|
-| 当前任务 | **无**（2026-12-22 切换页面后运行状态回退修复与原神首次启动修复均已完成并提交） |
+| 当前任务 | **Linux 移植待办：缺口收尾与真机回归（进行中）**；当前 URL Scheme 生产注册已完成，待继续后续任务 |
 | 分支 / HEAD | `feat/linux-uno`（远端 `my-fork`）；Uno fork `linux-fixes` 顶部 `38200e97`；CommunityToolkit fork `linux-fixes` 顶部 `ca03b890`（tooling `03dd4494`）；均以 `forks.lock.json` 为唯一事实来源 |
-| 时间线 | `tree-30ee84e569c61c46`「切换页面后运行状态回退修复」已完成（2026-12-22）；`tree-0697f643a86a0203`「原神启动失败与前缀目录命名修复」已完成（2026-12-22）；待办 `tree-a6164c9df2ceca1e`「Linux 移植待办：缺口收尾与真机回归」仍未开工 |
-| 上一项 | 切换页面后运行状态回退修复（2026-12-22，F101，已提交）；再上一项原神首次启动 HDR/前缀目录命名修复（2026-12-22，F105，已提交） |
-| 未收口 | 过场动画的更新/下载与热更新判定未真机回归（删除已验：取消一集 51 个文件后无崩溃并写入 blocklist，测试文件已从备份恢复）；XHR 未桥接；F99–F100 两项修复待真机复验（F101 已复验）；F94 冷启动后仍会空白一次（点渠道 tab 恢复）；安装/更新流程回归（`pd-regress`）未跑；Linux 新增界面与接线未落地（`acceptance-table.md` 的「Linux 新增界面与接线」）：运行环境页、附加程序/包装层、调试 shell、运行期区服切换、URL Scheme 生产注册；`LaunchFolderAsync` 在 Uno 仍为未实现桩（P8，上游 14 处调用）；`makepkg` 实包未跑 |
-| 下一步 | 1) 真机回归过场动画更新/热更新判定；2) F99–F100 两项复验；3) `pd-regress`（安装/更新回归）；4) 运行环境页等 Linux 新增界面与接线；5) F94 冷启动空白与其它阻塞（§3） |
+| 时间线 | `tree-a6164c9df2ceca1e`「Linux 移植待办：缺口收尾与真机回归」进行中（2026-12-22 起：F99–F101 已复验，URL Scheme 生产注册完成，`packaging-mpv-makepkg` 阻塞）；`tree-30ee84e569c61c46`「切换页面后运行状态回退修复」已完成；`tree-0697f643a86a0203`「原神启动失败与前缀目录命名修复」已完成 |
+| 上一项 | URL Scheme 生产注册与桌面 MimeType 接线（2026-12-22，F106，未提交）；再上一项切换页面后运行状态回退修复（2026-12-22，F101，已提交）；再上一项原神首次启动 HDR/前缀目录命名修复（2026-12-22，F105，已提交） |
+| 未收口 | 过场动画的更新/下载与热更新判定未真机回归（删除已验：取消一集 51 个文件后无崩溃并写入 blocklist，测试文件已从备份恢复）；XHR 未桥接；F99–F101 三项修复已复验；F94 冷启动后仍会空白一次（点渠道 tab 恢复）；安装/更新流程回归（`pd-regress`）未跑；Linux 新增界面与接线未落地（`acceptance-table.md` 的「Linux 新增界面与接线」）：运行环境页、附加程序/包装层、调试 shell、运行期区服切换；`LaunchFolderAsync` 在 Uno 仍为未实现桩（P8，上游 14 处调用）；URL Scheme 端到端回调未验；`makepkg` 实包阻塞（源 tag `v0.1.0` 404，B11） |
+| 下一步 | 1) 真机回归过场动画更新/热更新判定；2) `pd-regress`（安装/更新回归）；3) 运行环境页等 Linux 新增界面与接线；4) F94 冷启动空白与其它阻塞（§3） |
 
 ### 复现与取证配方（新会话直接照抄）
 
@@ -73,13 +73,13 @@
 | B5 | `hyg_cn`（官服星布谷地）尚未在 dwproton 下拉起过 | 四款验收底线之一缺启动证据 | 本机有 `~/Games/hyg_cn` 1.0.0；页面渲染已验，启动未验 |
 | B8 | **`App.Exit` 之后进程在原生卸载阶段 abort**（`vkDestroyDevice`，NVIDIA 620.85.02） | 退出码 134；崩溃转储里看不到「正常退出」 | 已定性归档 F84，属 Uno X11/Vulkan 卸载路径或驱动，未修 |
 | B9 | `Windows.System.Launcher.LaunchFolderAsync` 在 Uno 7.0.65 仍是 `NotImplemented` 桩（P8） | 上游 14 处「打开文件夹」入口会抛异常；需应用层薄适配或 fork 修复 | 待补；当前已记录为已知缺口 |
-| B10 | 待真机复验的已知缺陷：F94 冷启动空白、F99–F100 两项修复、过场动画更新/热更新 | 影响部分页面观感与流程完整性 | 修复代码/测试状态见 §5 对应条目；按 §0「下一步」排期 |
-| B11 | AUR `PKGBUILD` 的 `depends` 未列 `mpv`（`libmpv.so.2`） | 视频壁纸的零拷贝路径加载不到 `libmpv`，日志报 `mpv: prewarm failed` 后退回静态图；`vlc` 依赖对应的是 libvlc（缩略图/备用播放） | 安装 `mpv` 打包依赖后恢复；当前 `ThirdParty.md` 已注明该缺口，改动需在打包时同步 `PKGBUILD` 并实包验证 |
+| B10 | 待真机复验的已知缺陷：F94 冷启动空白、过场动画更新/热更新 | 影响部分页面观感与流程完整性 | 修复代码/测试状态见 §5 对应条目；按 §0「下一步」排期 |
+| B11 | AUR `PKGBUILD` 已补 `mpv`（`libmpv.so.2`），但 `makepkg` 实包未通过：`source` 的 `https://github.com/QiE2035/Starward/archive/v0.1.0.tar.gz` 返回 404（fork 无 `v0.1.0` tag/release） | 无法验证包内元数据与完整构建；视频壁纸的 libmpv 路径本身已可在本机 `mpv 1:0.42.0-4.1` 加载 | 确定该 fork 的发布 tag 或改用可固定版本的源归档后，在打包机重跑 `makepkg`；`ThirdParty.md` 已同步 |
 
 ## 4. 下一步（按顺序）
 
-1. 真机回归过场动画的更新（下载/恢复）与热更新判定；复验 F99–F100；跑 `pd-regress`（安装/更新回归）；处理 F94 冷启动空白。
-2. 落地 `requirements.md` R9/R10 与 R7 的 Linux 新增界面和接线：运行环境页、附加程序/包装层、调试 shell、运行期区服切换、URL Scheme 生产注册（`starward.desktop` 补 `x-scheme-handler/starward` 与 `starward-hyp-login`）；补 `LaunchFolderAsync` 适配（P8）。
+1. 真机回归过场动画的更新（下载/恢复）与热更新判定；跑 `pd-regress`（安装/更新回归）；处理 F94 冷启动空白。
+2. 落地 `requirements.md` R9/R10 与 R7 的 Linux 新增界面和接线：运行环境页、附加程序/包装层、调试 shell、运行期区服切换；补 `LaunchFolderAsync` 适配（P8）。
 3. 推进 `requirements.md` R16.5 / M4：兜底 runner（wine / umu-run / 自定义）与环境管理（runner、DXVK/VKD3D 组件的探测、下载、安装、版本选择、删除）。
 4. 按 `R16.6` 完成全量验收、缺口清账与文档定稿。
 
@@ -119,13 +119,14 @@
 | F93/F96/F98 | 视频壁纸走 mpv render API + 外部 GL 纹理（硬解、原尺寸原帧率）；GL 状态污染导致花屏已由 `MpvGlState` 修复；单核约 30% 属 Uno 合成固有成本，不降分辨率/帧率 |
 | F94 | 从游戏页返回后选择页卡片行整排空白：`CloseGameInfoGrid()` 补 `SelectedIndex = -1` 后同会话恢复；冷启动直接进选择页仍会整排空白一次，点渠道 tab 即恢复（Uno 容器回收问题待处理） |
 | F97 | 预下载 RPC 走 `$XDG_RUNTIME_DIR/starward/rpc-<SessionId>-<版本>.sock`（UDS），`Program.Main` 支持 `rpc` 子命令；用户已确认真机跑完 9.78 GB 预下载 |
-| F99 | 游戏选择页图标间距：Uno `ListViewItemPresenter` 忽略 `ContentMargin`；fork `c073cf03`（P36）转发到 `Padding`。**待真机复验** |
-| F100 | 视频壁纸下窗口偶发透明：mpv 渲染后 GL 状态未还原，`MpvGlState.TryCapture/Restore` 成对包裹。**待真机复验** |
+| F99 | 游戏选择页图标间距：Uno `ListViewItemPresenter` 忽略 `ContentMargin`；fork `c073cf03`（P36）转发到 `Padding`。2026-12-22 隔离数据真机：游戏选择页图标行与列表行间距正常、图标与文字不重叠。**已复验** |
+| F100 | 视频壁纸下窗口偶发透明：mpv 渲染后 GL 状态未还原，`MpvGlState.TryCapture/Restore` 成对包裹。2026-12-22 隔离数据真机：mpv 加载视频背景后多次切换游戏页与选择页，窗口背景正常渲染、无透明。**已复验** |
 | F101 | 切换游戏或切换页面后「运行中」状态回退、计时器丢失：Linux 游戏进程在 Proton/Wine 下可能位于新的 Unix session，`RunningGameProcess.Find` 按当前 session 过滤会漏掉游戏进程；`CheckGameRunningAsync` 先被 `CheckGameVersion` 置为 `StartGame`，找不到进程便停留「开始游戏」。修复：`Find` 去掉 sessionId 与 `IsStopped` 过滤（`IsProcessPending` 仍保留暂停判定），`CheckGameRunningAsync` 记录异常日志；单测 7 通过（含跨 session 与暂停进程）；2026-12-22 隔离数据真机：原神运行中切到设置页再返回游戏页，以及切到绝区零页再切回原神页，按钮均保持运行中、计时继续，日志出现 `Game is running ("YuanShen.exe", <pid>)`。**已复验** |
 | F102 | 依赖引入收口：Uno fork `QiE2035/uno@38200e97`（`linux-fixes-7.0.65`）、CommunityToolkit fork `QiE2035/Windows@ca03b890`（`linux-fixes-8.2.251219`）、tooling `03dd4494`；`forks.lock.json` + `tools/forks.sh` + 仓库内 `.nuget/packages`；旧 facade/shim/IL 改包工具已删 |
 | F103 | 过场动画资源管理：X11 标题 UTF-8（P37，9454abee）、WebView 原生子窗口置顶（P38，b8103148）、页面 fetch 消息桥（P3，6ac7a695）、反斜杠路径修正、删除崩溃修复（P39，38200e97；JSValue finalizer 二次释放）。真机 310/310、删除 51 个 `.usm` 后 259/310，已从备份恢复；更新/热更新判定未真机回归 |
 | F104 | 过场动画资源管理窗口关闭入口：移除 `ExtendsContentIntoTitleBar=true`，恢复窗口管理器标题栏；标题栏关闭按钮与 Alt+F4 均能关闭窗口且主进程存活，截图 `screenshots/cutscene-window-close.png` |
 | F105 | 首次启动原神（prefix 尚未由 Proton 初始化）时，`GameLauncherService.SetGenshinEnableHDR` 捕获 `WinePrefixNotInitializedException`，记录 `Wine prefix is not initialized; skipping HDR setting before launch: "<prefix>"` 后继续启动；Proton 随之创建 `prefixes/hk4e_cn/pfx`（system.reg、drive_c 完整）并拉起原神窗口（2026-12-22 隔离数据实测）。新前缀目录名由 `GamePrefixName.For(GameBiz)` 决定（如 `hk4e_cn`、`nap_cn`、`hyg_cn`），不再使用商店 ID；旧目录不迁移。 |
+| F106 | URL Scheme 生产注册：`LinuxEntryPoint.Run` 启动时调用 `LinuxStartup.RegisterUrlSchemes()`（portable 模式跳过），写 `~/.local/share/applications/com.starward.linux.desktop` 与 `~/.config/mimeapps.list`，并调用 `update-desktop-database` 刷新 `mimeinfo.cache`；AUR `starward.desktop` 补 `x-scheme-handler/starward` 与 `starward-hyp-login` 的 `MimeType`。2026-12-22 隔离 XDG 实测：两个 scheme 在 mimeapps/mimeinfo 均指向该 desktop，`xdg-mime query default starward` 与 `gio mime x-scheme-handler/starward` 返回 `com.starward.linux.desktop`；`dotnet build` 0 errors，测试 384/384。端到端回调未验：`gio open` 会启动第二个 Starward 进程（PID 229371），URL 参数/单实例回调尚未接入。 |
 
 ## 6. 文档维护
 

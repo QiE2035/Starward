@@ -31,6 +31,9 @@ public static class LinuxEntryPoint
         // Must run before Uno starts: mpv_create() only succeeds in this early window (see MpvRenderPlayer.Prewarm).
         Video.MpvRenderPlayer.Prewarm();
 
+        // The application (not the RPC helper) owns the user's URI scheme handlers.
+        LinuxStartup.RegisterUrlSchemes();
+
         var host = UnoPlatformHostBuilder.Create()
             .App(appFactory)
             .UseX11(b => b.ForceRenderingBackend(X11RenderingBackend.OpenGL))

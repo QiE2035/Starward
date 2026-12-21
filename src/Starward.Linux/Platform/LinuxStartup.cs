@@ -1,13 +1,15 @@
 // Process-wide start-up for the Linux build.
 //
-// Responsible for: creating the XDG directories, opening the file log and pointing the database helper at
-//                  the seeded user folder — everything that must be ready before the first window exists.
+// Responsible for: creating the XDG directories, opening the file log, pointing the database helper at
+//                  the seeded user folder and registering the URI schemes — everything that must be ready
+//                  before the first window exists.
 // Not responsible for: window creation, tray registration or any UI; upstream App.OnLaunched decides those.
 // Update when: a new process-wide resource must exist before the host starts.
 
 using System;
 using System.IO;
 using Starward.Linux;
+using Starward.Linux.Interop;
 
 namespace Starward.Linux.Platform;
 
@@ -48,6 +50,75 @@ public static class LinuxStartup
         catch (Exception ex)
         {
             Logger.Error(ex, "database unavailable");
+        }
+    }
+
+
+    /// <summary>
+    /// Makes Starward the freedesktop handler for <c>starward://</c> and <c>starward-hyp-login://</c>.
+    /// Never throws: a read-only home directory must not prevent the window from opening.
+    /// </summary>
+    public static void RegisterUrlSchemes()
+    {
+        if (Paths.PortableRoot is not null)
+        {
+            // A portable installation does not own the user's application/*.desktop entries.
+            return;
+        }
+
+        try
+        {
+            string executablePath = ResolveUrlSchemeExecutable();
+            var registration = new UrlSchemeRegistration(Paths.DataHome, Paths.ConfigHome);
+            registration.Install(executablePath);
+            UpdateDesktopDatabase(Path.GetDirectoryName(registration.DesktopFilePath)!);
+            Logger.Info($"URL schemes registered for {executablePath}: {string.Join(", ", UrlSchemeRegistration.Schemes)}");
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"URL scheme registration failed: {ex.Message}");
+        }
+    }
+
+
+    /// <summary>
+    /// In an installed package the executable is started through <c>/usr/bin/starward</c>, which prepares the
+    /// codec shim directory before exec'ing <c>/usr/lib/starward/Starward</c>; the desktop entry must keep
+    /// pointing at that launcher instead of the inner binary.
+    /// </summary>
+    private static string ResolveUrlSchemeExecutable()
+    {
+        string? processPath = Environment.ProcessPath;
+        if (processPath is not null
+            && processPath.StartsWith("/usr/lib/starward/", StringComparison.Ordinal)
+            && File.Exists("/usr/bin/starward"))
+        {
+            return "/usr/bin/starward";
+        }
+        return processPath ?? "starward";
+    }
+
+
+    /// <summary>
+    /// Refreshes <c>mimeinfo.cache</c> so GIO-based launchers see the entry we just wrote. Optional:
+    /// systems without <c>update-desktop-database</c> still have the desktop entry and <c>mimeapps.list</c>.
+    /// </summary>
+    private static void UpdateDesktopDatabase(string applicationsDirectory)
+    {
+        try
+        {
+            using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("update-desktop-database")
+            {
+                ArgumentList = { applicationsDirectory },
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            });
+            process?.WaitForExit(1500);
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            Logger.Debug($"update-desktop-database unavailable: {ex.Message}");
         }
     }
 }

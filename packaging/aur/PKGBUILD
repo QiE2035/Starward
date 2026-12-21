@@ -4,7 +4,7 @@
 
 pkgname=starward
 pkgver=0.1.0
-pkgrel=1
+pkgrel=2
 pkgdesc="HoYoPlay 游戏启动器（Linux 移植，Uno + Skia）"
 arch=('x86_64')
 url="https://github.com/QiE2035/Starward"
@@ -22,7 +22,8 @@ depends=(
   'libjxl'
   'libavif'
   'lcms2'
-  # 视频背景与缩略图（VideoWallpaperPlayer）
+  # 视频背景与缩略图（VideoWallpaperPlayer）；mpv 提供 mpv render API 的 libmpv.so.2
+  'mpv'
   'vlc'
 )
 makedepends=('dotnet-sdk' 'git')

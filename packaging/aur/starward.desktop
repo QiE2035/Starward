@@ -17,3 +17,4 @@ Categories=Game;Utility;
 Keywords=game;launcher;hoyoplay;genshin;starrail;zzz;
 StartupNotify=true
 StartupWMClass=Starward
+MimeType=x-scheme-handler/starward;x-scheme-handler/starward-hyp-login;

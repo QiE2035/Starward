@@ -89,6 +89,6 @@ Fork dependencies are consumed from the in-repo NuGet feed `artifacts/forks-feed
 | lcms2 (`liblcms2`) | Color management through `Starward.Codec` |
 | libultrahdr (`libuhdr`) | UltraHDR images; optional, degrades automatically when missing (`optdepends`) |
 | VLC (`libvlc`) | Video wallpaper playback via `LibVLCSharp` (`VideoWallpaperPlayer`) |
-| libmpv (`libmpv.so.2`, provided by Arch `mpv`) | mpv render API used by `MpvNative` / `MpvRenderPlayer` (loaded dynamically at runtime; not listed in the current PKGBUILD `depends`) |
+| libmpv (`libmpv.so.2`, provided by Arch `mpv`) | mpv render API used by `MpvNative` / `MpvRenderPlayer` (loaded dynamically at runtime; listed in the PKGBUILD `depends`) |
 | xdg-desktop-portal | Screenshots and file pickers (optional) |
 | git | Required by `tools/forks.sh` during sync/build setup |
