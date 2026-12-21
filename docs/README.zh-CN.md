@@ -1,4 +1,8 @@
+[English](../README.md) | [简体中文](./README.zh-CN.md) | [Tiếng Việt](./README.vi-VN.md) | [日本語](./README.ja-JP.md) | [ภาษาไทย](./README.th-TH.md) | [Русский](./README.ru-RU.md) | [Bahasa Indonesia](./README.id-ID.md)
+
 # Starward
+
+> **说明：** 本文档描述上游 Windows 版 Starward。Linux 移植版请看 [Linux 移植文档](./linux-port/README.md)。
 
 > **Starward** 出自星穹铁道开服前的宣传语———愿此行，终抵群星 (May This Journey Lead Us **Starward**)。
 
@@ -75,7 +79,7 @@ Starward 使用 [Crowdin](https://crowdin.com/project/starward) 进行应用内�
 
 <img alt="cloudflare" height="72px" src="https://github.com/user-attachments/assets/c1fba88e-4cd1-45df-b681-bf5634215f41" />&nbsp;&nbsp;&nbsp;&nbsp;<img alt="signpath foundation" height="72px" src="https://github.com/user-attachments/assets/052c654a-13fa-4e7a-8f1d-9f57c83f438b" />
 
-以及本项目中使用的[第三方库](./docs/ThirdParty.md)。
+以及本项目中使用的[第三方库](./ThirdParty.md)。
 
 
 ## 截图

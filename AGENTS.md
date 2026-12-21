@@ -4,22 +4,22 @@
 
 ## 移植路线（硬性，2026-12-07 对齐；2026-12-09 修订）
 
-- **唯一路线是「路线 A」**：上游 `src/Starward/**`（23 个功能目录、4 个基类、88 个 XAML）**原样编译**，只改平台缝隙。
+- **唯一路线是「路线 A」**：上游 `src/Starward/**`（23 个功能目录、4 个基类、89 个 XAML；整个 `src/` 共 90 个，另 1 个是 `src/Starward.Compat/Themes/Generic.xaml`）**原样编译**，只改平台缝隙。
 - **2026-12-09 用户裁定：取消 head，把上游工程本身改造成 Linux 版本**。`src/Starward/Starward.csproj` 改成 `Uno.Sdk` + 单目标 `net11.0-desktop`，`src/Starward.LinuxApp`（含手写页、探针、`facade/`、`UpstreamSpike.props`）整体删除；`src/Starward.Setup`、`src/Starward.Launcher`、`src/Starward.XamlProbe`、`publish.cs` 一并删除（`src/Starward.Setup.Core` 例外保留：上游 `Features/Update` 依赖它的类型，见「工程结构」）。
 - **禁止「路线 B」**：在上游之外手写页面/视图模型来“实现同一个功能”。2026-12-07 已发生过一次（上游应用层 0 文件纳入编译、6 个页面全部手写），这是偏离，不是新方案。
 - 判据：**功能是否由上游代码执行**。界面与流程由我们的代码执行、上游文件没参与编译，就不算移植。
 - 允许的改动只有：上游文件内的平台实现（2026-12-13 起不再用条件编译，直接就是唯一实现）、`src/Starward.Linux` 的平台实现、SkiaSharp 绘制替换、资源与字体。
 - 任何“先用自己的代码顶上”必须逐条登记进 `docs/linux-port/porting-ledger.md` 的例外表（原因 + 证据 + 回退条件），未登记视为缺陷。
 - 验收以**上游文件**为单位（`已纳入编译` → `能运行` → `已验收`）；`acceptance-table.md` 只回答功能可用性，完成度只在 `porting-ledger.md`。
-- `src/Starward.LinuxApp/Pages/*` 是临时验证壳：不新增功能、不扩展，随 head 一起删除；开发期取证的探针迁进 `tests/Starward.Tests`（`Category=LinuxSmoke`），不新增工程。
-- 平台分支**无分支**：不考虑 Windows。上游文件里不保留条件编译——22 个文件的 38 处 `#if STARWARD_LINUX` 已于 2026-12-13 全部收敛为唯一实现（`#else` 与指令一并删除），`STARWARD_LINUX` 常量不再定义。新增 Linux 行为直接写进上游文件，Windows 分支不写。
+- `src/Starward.LinuxApp` 及其中 `Pages/*` 临时验证壳已随 head 一并删除；开发期取证的探针在 `tests/Starward.Tests` 的 `LinuxSmoke` 目录（`Category=LinuxSmoke`），不新增工程。
+- 平台分支**无分支**：不考虑 Windows。上游文件里不保留条件编译——22 个文件的 38 处 `#if STARWARD_LINUX` 已于 2026-12-13 全部收敛为唯一实现（`#else` 与指令一并删除），应用工程不再定义 `STARWARD_LINUX` 常量（测试中仅保留字符串守卫）。新增 Linux 行为直接写进上游文件，Windows 分支不写。
 
 ## 工程结构（2026-12-13 P3 之后）
 
 - **一个应用工程**：`src/Starward/Starward.csproj`（`Uno.Sdk`、`net11.0-desktop`）。上游源码、资源、入口（`Program.cs` → `LinuxEntryPoint`）都在这里，没有第二个 head。
 - **平台层**：`src/Starward.Linux/`（XDG 路径、注册表映射、进程与启动、托盘、绘制替换、编解码原生绑定）。只依赖上游库与系统库，不反向依赖应用工程。
 - **缺失控件**：`src/Starward.Compat/`（`ImageEx` 等）。上游 `Scighost.WinUI` 只发 Windows 目标，这里补同名同命名空间的实现。
-- **`src/Starward.Setup.Core` 保留**：上游 `Features/Update` 要用它的 `ReleaseClient`/`ReleaseManifest` 等类型；它不是 Windows 专属工程，删了编不过。
+- **`src/Starward.Setup.Core` 保留**：普通 `net11.0` 类库（非 Windows 专属工程），上游 `Features/Update` 要用它的 `ReleaseClient`/`ReleaseManifest` 等类型，删了编不过。
 - **版本特性必须生成**：`Uno.Sdk` 默认关闭 `GenerateAssemblyVersionAttribute` 与 `GenerateAssemblyInformationalVersionAttribute`，上游靠 `AssemblyInformationalVersionAttribute` 取 `AppVersion`（日志、UA、更新检查）。`Starward.csproj` 已显式打开，不要关回去——空版本会让 UA 变成非法的 `Starward.Debug/`，异常在 XAML 加载器里被吞掉、表现为启动挂死（`status.md` F65）。
 - **不许再引入**：`EnableUpstreamSpike` 之类的构建开关、head 型验证工程、按 `#if` 分支的 Windows 代码。
 
@@ -29,7 +29,7 @@
 - "完整"的定义：`src/Starward/Features/` 下 **23 个功能目录 + 4 个基类文件**（`PageBase`/`WindowBase`/`ContentDialogBase`/`GameFeatureConfig`）逐项验收通过。不接受"先上线、缺口后补"。
 - M0 阶段为了先让外壳跑起来，允许在构建时排除未迁移功能（`<Page Remove>` / `<Compile Remove>`），但那是**构建策略不是交付策略**：验收以全量恢复后的功能面为准。
 - 平台确实不提供的能力必须写明，并在验收表里标注：**游戏内 Overlay（网页覆盖层）在 Linux 无等价实现**，gamescope/MangoHud 只是帧率叠加，不等于它；**HDR 直通**由合成器决定。这两项列为"功能缺失 + 替代手段"，不冒充等价。
-- 验收底线是**四款组合必须可用**：官服原神、B 服原神、官服绝区零、官服星布谷地（`hyg_cn`，`GameId.cs:110`，`ERYDdvf0w8`）。四者同级，不存在“只识别不验收”。
+- 验收底线是**四款组合必须可用**：官服原神、B 服原神、官服绝区零、官服星布谷地（`hyg_cn`，`src/Starward.Core/HoYoPlay/GameId.cs:110`，`ERYDdvf0w8`）。四者同级，不存在“只识别不验收”。
 - 上游生态优先于本地私货：`Starward.Core` / `GameInstall` / `Language` 原样引用，不为移植改它们的语义。
 
 ## 交付与更新（2026-12-09 用户裁定，口径见 `requirements.md` `R4.9`–`R4.11` 与 §19）
@@ -81,9 +81,9 @@
 
 ### 主线优先级
 
-1. **WebView 修复**（fork Uno 的 WebKitGTK host）：7 个功能、183 处引用卡在这一个缺陷上，排在所有页面迁移之前。
-2. **Skia 重写**：Codec / Widget / Screenshot / Background，约 200 处 `Canvas*` 引用。
-3. **运行时层**：dwproton 第一优先路径 + 兜底 runner。
+1. **运行时层**：dwproton 第一优先路径是必须保证跑通的基线；兜底 runner 与环境管理按 `requirements.md` R16.5 排在 dwproton 直连与上游应用层接入之后。
+2. **平台缺口**：WebView、Skia/Win2D 绘制面、注册表/窗口/进程等平台缝；依赖缺能力按「fork 即用」规则修依赖，不在应用层绕路。
+3. **平台面已有的新界面与接线**：运行环境页、附加程序/包装层、调试 shell、运行期区服切换；当前状态与缺口以 `status.md` / `acceptance-table.md` 为准，不在本文件复述。
 
 ### 依赖优先于手搓
 
@@ -91,7 +91,7 @@
 
 | Windows 依赖 | Linux 方案 |
 |---|---|
-| `Microsoft.Graphics.Win2D` / `Starward.Win2D` / `ComputeSharp.D2D1` | **先用 Uno 自带的 Win2D 子集**（`Uno.UI.Composition/Win2D/**`，部分 effect 有真实 Skia 实现），只补缺的成员；确实缺的再 SkiaSharp + `RuntimeEffect`/`ColorFilter` |
+| `Microsoft.Graphics.Win2D` / `Starward.Win2D` / `ComputeSharp.D2D1` | Uno 7.0.65 自带的 Win2D 类型全是 `internal`（应用侧拿不到，`status.md` F60）；由 `src/Starward.Linux/Drawing/` 用 SkiaSharp 提供同名 `Canvas*`/`Effect*` 类型与着色器面，上游调用点不改；确实缺的成员再补 |
 | `Starward.Codec`（`net10.0-windows7.0`，**纯托管壳**） | **引用原版 dll** + 系统 `libjxl`/`libavif`/`liblcms2`/`libultrahdr` + `DllImportResolver`；Media Foundation 的 VP9 换 ffmpeg。不重写、不搬反编译源码 |
 | `Starward.HPatch`（纯托管 hdiff 引擎） | **保留原版**：`Starward.GameInstall` 的分块/整包更新要用 |
 | `Starward.GameInput`（封 Windows GameInput） | `Silk.NET.SDL` |
@@ -103,6 +103,7 @@
 
 ## 界面分层
 
+- 以下为设计口径；运行环境页、附加程序、调试 shell、运行期区服切换目前尚未接入 UI（平台代码与单测已存在），实际接入状态以 [`docs/linux-port/status.md`](docs/linux-port/status.md) 与 [`docs/linux-port/acceptance-table.md`](docs/linux-port/acceptance-table.md) 为准。
 - **全局资源**（Runner 探测与列表、组件源、全局默认值、诊断）→ "运行环境"页，位于左侧导航、设置之上。
 - **每游戏配置**（用哪个 prefix、区服渠道、HUD 开关、附加程序、启动参数、调试 shell）→ 各游戏自己的设置页，与 Starward 原有设计一致。
 - 运行环境页只保留"已安装 prefix 的只读总览 + 维护操作（重建/清理）"，不承载单游戏配置。
@@ -129,7 +130,8 @@
 
 ## 文档
 
-- 全部在 `docs/linux-port/`，**入口是 [`README.md`](docs/linux-port/README.md)**：它定义每份文档的职责与阅读顺序，新会话先读它。
+- 移植文档全部在 `docs/linux-port/`，**入口是 [`README.md`](docs/linux-port/README.md)**：它定义每份文档的职责与阅读顺序，新会话先读它。
+- 仓库根 `README.md` 是仓库入口；`docs/` 下的上游说明文档（`README.*.md`、`ThirdParty.md`、`UrlProtocol.md`、`Localization*.md`、`Privacy*.md`）不属于移植文档体系，仅保留上游参考与 Linux 现状说明，状态事实以 `docs/linux-port/` 为准。
 - 结构与职责：`requirements.md`（需求与口径，唯一权威）→ `status.md`（当前状态）→ `porting-ledger.md`（上游覆盖率）→ `acceptance-table.md`（功能可用性）→ `runtime.md` / `ui-spec.md` / `patches.md`。`archive/` 只读。
 - 文档与代码不一致时**以代码行为为准**，并立刻修文档。
 - 外部评测/上游版本信息一律标日期，过期的结论要重测而不是引用。

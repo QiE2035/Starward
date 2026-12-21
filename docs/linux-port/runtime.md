@@ -1,127 +1,117 @@
-# 运行时：dwproton 第一优先与兜底 runner
+# 运行时与游戏启动（dwproton 第一优先）
 
-> **唯一职责**：讲清楚“怎么把游戏拉起来”——runner 抽象、Proton 会话环境、进程观测、前缀元数据、退出与时长、兜底路径。
-> **不负责**：功能验收（见 `acceptance-table.md`）、界面结构（见 `ui-spec.md`）、补丁台账（见 `patches.md`）。
-> 更新时机：运行时行为、env/argv 规格、实测结论变化时。
+> **唯一职责**：说明当前如何探测 runner、构造 Proton 会话并拉起游戏，以及哪些运行时能力仍是目标口径。
+> **不负责**：功能验收（见 [`acceptance-table.md`](acceptance-table.md)）、界面结构（见 [`ui-spec.md`](ui-spec.md)）、依赖补丁（见 [`patches.md`](patches.md)）、当前阻塞与进度（见 [`status.md`](status.md)）。
+> 更新时机：运行时行为、env/argv、进程观测或 prefix 布局变化时。
 
-最后更新：2026-12-07。
+最后更新：2026-12-21。
+
+> **状态说明**：本文区分「当前实现」与「目标口径」。截至 2026-12-21，**只实现了 Proton 直连路径**；系统 wine / umu-run / 自定义 runner、组件管理、图形化的运行环境页、附加程序、包装层、调试 shell 接线和运行期切服 UI 都**尚未实现**（能力口径见 `requirements.md`，实现缺口见 `acceptance-table.md` 的「Linux 新增界面与接线」）。
 
 ---
 
-## 1. 分工口径
+## 1. 口径
 
-**dwproton 第一优先，且是唯一必须保证跑通的运行时**；系统 wine / umu-run / 自定义 runner 一律保留为兜底，不删、不降级。
+- **dwproton 第一优先，且是唯一必须保证跑通的运行时**；系统 wine / umu-run / 自定义 runner 按 `requirements.md` R6.1 保留为兜底，但当前代码尚未接入（R16.5）。
+- **Proton 负责**：前缀创建、DXVK/VKD3D 落盘、盘符（`c:` / `z:`）、`steam.exe` 作为启动者（反作弊第二关）。
+- **我们负责**：构造 env、拉起进程、进程观测、注册表/账号读写、HUD 透传、界面。
+- **HUD 不是 Proton 能力**：`MANGOHUD` / `MANGOHUD_CONFIG` 只是传给宿主 MangoHud 的 Vulkan 隐式层，默认关闭；当前启动调用尚未传入这些选项，默认不开 HUD。
+- **protonfixes 默认关**：只有显式传入 `ProtonFixesAppId` 才设置 `UMU_ID`；当前 `GameLaunchService` 不传该字段，默认不启用。
+- **退出码不可依赖**：`proton waitforexitandrun` 运行期间，实际游戏进程由 `/proc` 观测判定，不依赖子进程退出码。
 
-Proton 负责：前缀创建、DXVK/VKD3D 落盘、盘符（`c:`→`drive_c`、`z:`→`/`）、`steam.exe` 作为启动者（反作弊的第二关靠它）。
-我们负责：构造 env、拉进程、进程观测、注册表/账号读写、HUD 透传、界面。
+## 2. 当前实现总览
 
-**HUD 不是 Proton 能力**：`MANGOHUD` / `MANGOHUD_CONFIG` 只是传给宿主 MangoHud 的 Vulkan 隐式层，默认关闭。
-
-**退出码不可依赖**：`proton run` 异步、退出码恒 0、不回传子进程 stdout。一切按进程观测判定。
-
-## 2. runner 抽象
-
-```
-IRunner
-├── ProtonRunner   （第一优先：dwproton / 任何 Proton 变体）
-├── WineRunner     （兜底：系统 wine / wine-tkg / Bottles）
-└── CustomRunner   （用户给 argv 模板，按关键字替换）
-```
-
-`ProtonRuntime { Id, DisplayName, Path, Version, Source, IsRecommended }`，落盘 `<data>/runtimes.json`，启动前校验路径仍存在。
-
-探测顺序：`/usr/share/steam/compatibilitytools.d/*` → `~/.local/share/Steam/compatibilitytools.d/*` → `~/.steam/{steam,root}/compatibilitytools.d/*` → `steamapps/common/Proton*`。
-判定 Proton 类：同时存在可执行 `proton` 与 `files/`；版本取 `version` 文件第二个字段（本机 `dwproton-11.0-18`）。`SteamLinuxRuntime*` 无 `proton`，自动排除。
-
-**探测优先用系统包**（本机 `dwproton-bin 1:11.0_18-1`），路径与版本记录用于诊断与漂移告警。
-
-**应用内另有一套环境管理（TODO，见 `requirements.md` R4.6/R4.8）**：runner 与 DXVK/VKD3D 组件支持应用内下载、安装、版本选择、删除，落在 `<data>/runtimes/` 与 `<data>/components/`，参考 AAGL 的组件管理。优先级排在 dwproton 直连路径与上游应用层接入之后；dwproton 仍是第一优先运行时。
-
-## 3. Proton 会话环境
-
-| 变量 | 必填 | 值 |
+| 文件 | 职责 | 当前状态 |
 |---|---|---|
-| `STEAM_COMPAT_DATA_PATH` | ✅ | `<data>/prefixes/<gameId>` |
-| `STEAM_COMPAT_CLIENT_INSTALL_PATH` | ✅ | 可指向空目录 |
-| `STEAM_COMPAT_INSTALL_PATH` | ✅ | 游戏安装目录 |
-| `STEAM_COMPAT_APP_ID` | ✅ | 固定占位值；已验证它对 hk4e/hkrpg/nap 的 protonfixes 分支无命中 |
-| `UMU_ID` | ❌ 默认不设 | 设了会切到 `umu.exe` 分支（除非同时 `UMU_USE_STEAM=1`），启动者不再是 `steam.exe` |
-| `MANGOHUD` / `MANGOHUD_CONFIG` | ⬜ 默认关 | HUD 开关开启时透传 |
-| `PROTON_LOG=1` | ⬜ 诊断 | 按需 |
-| `WINEDLLOVERRIDES` | ❌ | 默认不设 |
+| `src/Starward.Linux/Runtime/ProtonRuntime.cs` | 运行时记录 `ProtonRuntime(Id, DisplayName, Version, RootDirectory, ProtonScriptPath, FilesDirectory)`；`IsUsable` 要求 `proton` 脚本与 `files/` 都存在；`WineBinaryPath` 指向 `files/bin/wine` | 已实现，有单测 |
+| `src/Starward.Linux/Runtime/ProtonLocator.cs` | 扫描 `compatibilitytools.d` 与常见 `steamapps/common`，构造 `ProtonRuntime`，按真实路径去重并按兼容层/名称排序；`Find(id)` 用于按 id 查找 | 已实现，有单测 |
+| `src/Starward.Linux/Runtime/ProtonSession.cs` | `ProtonLaunchRequest` → `ProtonLaunchPlan`（argv、环境变量、要剔除的变量、工作目录、`WinePrefix`） | 已实现，有单测 |
+| `src/Starward.Linux/Games/GameLaunch.cs` | `GameLaunchService.ResolveRuntime()` 取第一个可用 runtime；`StartAsync` 构造 prefix、env、argv，做前缀占用预检后拉起并等待游戏进程 | 已接入上游启动调用链 |
+| `src/Starward.Linux/Runtime/ProcessWatcher.cs` | 读 `/proc` 的 `WINEPREFIX` 做进程归属判断；等待游戏 exe 出现、等待进程安静、按前缀枚举进程 | 已实现，有单测与真机验证 |
+| `src/Starward.Linux/Games/PrefixProcesses.cs` | 启动前扫描 `/proc/<pid>/environ`，识别同一 prefix 已有的进程 | 已接入 `GameLaunchService` |
+| `src/Starward.Linux/Runtime/PrefixMetadata.cs` | `PrefixMetadataStore` 读写 `starward-prefix.json`；`IsRuntimeDrift` 比较记录中的 runner/version | 数据层已实现；`IsRuntimeDrift` 目前没有生产调用方 |
+| `src/Starward.Linux/Runtime/RuntimeCatalog.cs` | 只读汇总 runner 列表（`Runtimes()`）与已装 prefix 信息（`Prefixes()`） | 数据层已实现，有单测；没有页面/导航接线 |
+| `src/Starward.Linux/Runtime/DebugShell.cs` | 找可用终端并构造继承同一 plan 环境的 argv | 已实现，有单测；没有 UI/启动调用方 |
+| `src/Starward.Linux/Games/ExtraProgram.cs` | `ExtraProgramStore` 读写 `extra-programs.json`，记录时机（`AfterGameStart` / `Manual`） | 已实现，有单测；没有 UI/启动调用方 |
+| `src/Starward.Linux/Games/GameConfigIni.cs` | 读 `config.ini`，`SetChannel` 定点替换 `channel` 一行并先备份原文件 | 已实现，有单测；没有 UI 调用方 |
 
-protonfixes 默认关（不设 `UMU_ID`）；缺条件时它只打印 `WARN: Skipping fix execution...`，对前缀零副作用。需要 per-game fix 时在高级设置里显式开。
+## 3. 探测与选择
 
-## 4. 启动
+当前探测目录（按代码实际搜索根）：
 
-```
-argv: <runtime>/proton waitforexitandrun <gameDir>/<exe>
-cwd : 游戏安装目录
-env : 上表 + 可选 HUD / 诊断
-```
+- `compatibilitytools.d`：`/usr/share/steam`、`/usr/local/share/steam`、`/usr/share/Steam`、`~/.local/share/Steam`、`~/.steam/steam`、`~/.steam/root` 下的 `compatibilitytools.d`；
+- `steamapps/common`：`/usr/share/steam`、`~/.local/share/Steam`、`~/.steam/steam` 下的 `steamapps/common`，以及 `~/Games`（后者只扫描目录名以 `Proton` 开头的子目录）。
 
-一律用 `ProcessStartInfo.ArgumentList`，不拼字符串、不经 shell。
-用户自定义的 `pre` 层（gamescope / gamemoderun / 脚本）与 `post` 层（调试 shell，继承同一环境）就绪——这就是“调试 shell”与“同环境辅助程序”的正解，不需要另做两套功能。
+排除 `SteamLinuxRuntime*`、含 `_v2-entry-point` 的目录；路径按真实路径去重。版本读 `version` 文件最后一个空白字段，并去掉 `<name>-` 前缀。`RuntimeCatalog.Runtimes()` 把兼容层目录排在 Steam 库/自定义路径之前、按名称降序，并把第一个可用项标为推荐项。`GameLaunchService` 只取**第一个可用 runtime**，没有用户可配置的默认 runner 持久化。
 
-`proton run` 会提前返回，**`proton waitforexitandrun` 才常驻**；我们用后者。
+**没有 `IRunner` 抽象，也没有 `WineRunner` / `CustomRunner` / `runtimes.json`。** 旧文档中的 `IRunner` 层级与 `ProtonRuntime{Path, Source, IsRecommended}` 是未实现的设计稿；当前以本节列出的类型为准。
 
-## 5. 进程观测
+## 4. Proton 会话环境与启动
 
-- 退出码恒 0，**不读**。
-- 观测 `/proc`：Proton 导出的 `WINEPREFIX` **带尾斜杠**（`.../pfx/`），比对前缀前必须 `TrimEnd('/')`。
-- 新前缀里第一个出现的进程是 `wineboot.exe`，不是游戏；“启动成功”必须用谓词匹配游戏 exe，否则会把前缀初始化误判成已启动。
-- 进程名可能被内核截断（15 字符），匹配按键名前缀。
-- 时长 = 首个游戏进程出现 → 最后消失；跨日切分按 `PlayTimeDayStartHour`（默认 4，米哈游每日 04:00 重置）。
-- **启动前必须检测同 prefix 是否已有进程组**：已有游戏在跑时反作弊可能不放行，提示或等待，不做静默并发启动。
+`ProtonSession.Build` 生成的启动计划：
 
-## 6. 前缀元数据
-
-```
-<data>/prefixes/<gameId>/
-├── pfx/
-└── starward-prefix.json    # { runnerId, runnerVersion, createdBy, gameId, profile, createdAt }
-```
-
-目录名不带区服（区服不是隔离维度）。同一游戏要多套组件组合时用命名 profile：`prefixes/<gameId>@<profile>`。
-启动前比对 `runnerVersion`，不匹配明确报错并给“重建 / 继续”选项——wine 前缀版本漂移表现为启动失败或黑屏，必须翻译成人话。
-
-## 7. 区服切换（运行期）
-
-- **核心动作只有一个**：把 `<installDir>/config.ini` 的 `channel` 改成目标渠道（官服 `1` / B 服 `14`），**只改这一行**。
-- **不经过** `GameConfigIni` / `Configuration.Ini` 往返重写：`SetGameConfigIniAsync` 里的 `AppendIfNotEmpty` 会丢空值键（如 `downloading_mode=`）并重排键序，它属安装收尾路径。
-- 官服 → B 服：缺渠道 SDK 时走 Starward 现成的 B 服客户端安装能力（`hk4e_bilibili` → `T2S0Gz4Dr2`）；B 服 → 官服：无需清理。
-- **不动 prefix**：客户端与账号目录复用同一个。
-- 与上游模型的分工：`LauncherConfig.Channel/SubChannel` 是“装哪个渠道包”的静态标识，`Region` 只分国服/国际服；运行期改 `channel` 是新增能力，与“安装 B 服客户端”是两条路线，UI 上分开表述。
-
-## 8. 兜底 runner
-
-排在第一优先路径跑通之后，不删不降级：
-
-| runner | 启动方式 | 适用 |
+| 变量 | 是否设置 | 值 |
 |---|---|---|
-| 系统 wine | `wine <exe>`，env 只给 `WINEPREFIX` | 无 Proton 环境、轻量依赖 |
-| umu-run | `umu-run <exe>`（`GAMEID` 决定 fix） | Steam Runtime 容器化 |
-| 自定义 | 用户 argv 模板 + 关键字替换 | 实验性 / 发行版特例 |
+| `STEAM_COMPAT_DATA_PATH` | 必设 | `PrefixRoot`（`<data>/prefixes/<gameId>`） |
+| `STEAM_COMPAT_CLIENT_INSTALL_PATH` | 必设 | `ClientInstallPath`（`GameLaunchService` 传 `<data>/steamclient`） |
+| `STEAM_COMPAT_INSTALL_PATH` | 必设 | 游戏安装目录 |
+| `STEAM_COMPAT_APP_ID` | 仅在 `SteamAppId` 非空时设置 | 调用方传入；`GameLaunchService` 当前不传，故缺省不设 |
+| `UMU_ID` | 仅在 `ProtonFixesAppId` 非空时设置 | 启用 protonfixes；当前调用不传，默认关 |
+| `MANGOHUD` / `MANGOHUD_CONFIG` | 仅 `EnableMangoHud=true` 时设置 | 当前调用不传，默认关 |
+| `WINEPREFIX` / `WINEDLLOVERRIDES` / `UMU_USE_STEAM` | 始终从环境剔除 | 由 `ProcessRunner` 按 `EnvironmentToUnset` 删除，避免宿主环境串入 |
 
-兜底路径下 DXVK 需自备，盘符与 `steam.exe` 启动者由 wine 自带 `wineboot` 承担；反作弊可达性不承诺。
+- 启动参数：`<runtime>/proton waitforexitandrun <安装目录>/<exe> [参数...]`；工作目录为游戏安装目录。
+- `proton waitforexitandrun` 在游戏结束前常驻；`proton run` 会提前返回，当前不用。
+- 上游给的是 Windows 口径的参数字符串，`SplitArguments` 只处理「双引号包住空格」，不处理 shell 展开或转义。
+- 一律使用 `ProcessStartInfo.ArgumentList` / `ProcessRunner` 传 argv，不拼 shell 字符串，不经过 shell。
+- 当前没有包装层（gamescope / gamemoderun / 自定义脚本）和附加程序的派生逻辑；这些是目标口径（`requirements.md` R9，`ui-spec.md` §5），尚未接入。
 
-## 9. 里程碑影响
+## 5. 进程观测、prefix 与元数据
 
-- dwproton 路径跑通后，原计划的 “WineRunner + 组件管理（M3）” 不作为前置，降级为兜底补齐。
-- `SteamLinuxRuntime` 容器不在第一优先路径内。
+- 进程观测读取 `/proc/<pid>/environ` 里的 `WINEPREFIX`；Proton 导出的值可能带尾斜杠，比较前 `TrimEnd('/')`。
+- 新前缀里首先出现的进程通常是 `wineboot.exe`，不是游戏；`GameLaunchService` 用「可执行文件名以游戏 exe 结尾」作为匹配谓词，最多等 90 秒。
+- 等待到匹配进程后返回该进程的 `Process` 句柄（供上游游玩时长记录等使用）；没等到时返回 `proton` 进程句柄。
+- `PrefixProcesses.Find` 在启动前检查同 prefix 已有进程，识别 `WINEPREFIX`、`STEAM_COMPAT_DATA_PATH`（含其 `/pfx`）与 `STARWARD_WINE_PREFIX`；命中时抛 `PrefixBusyException`，不做静默并发启动。
+- 当前 prefix 目录：`<data>/prefixes/<gameId>/`，其中 `pfx/` 为 Wine 前缀；`GameLaunchService` 只在启动前创建 `<data>/prefixes/<gameId>` 与 `<data>/steamclient`，`pfx/` 由 Proton 初始化。
+- **命名 profile**（`<gameId>@<profile>`）是多组件组合的目标命名约定（`requirements.md` R7.1）；当前 `GameLaunchService` 直接把上游传入的 `gameId` 拼进 prefix 路径，没有解析 `@profile`，也没有 profile 选择界面。
+- `PrefixMetadata` JSON 字段：`schemaVersion`（默认 1）、`gameId`、`profile`、`runnerId`、`runtimeVersion`、`createdAt`、`lastLaunchedAt`、`components`；文件为 `<prefix>/starward-prefix.json`，`Save` 先写临时文件再原子移动。
+- `IsRuntimeDrift` 目前只有实现和单测；**启动前不会校验版本漂移，也不会弹出“重建 / 继续”的选项**（`ui-spec.md` §7 是目标行为）。
+- 目录名不带区服（区服不是隔离维度）；这与 `requirements.md` §7 一致。
 
-## 10. 现行实测事实
+## 6. 区服切换（运行期）
+
+- 核心动作只有一个：把 `<installDir>/config.ini` 的 `[General]` 下 `channel` 改成目标值（官服 `1` / B 服 `14`）。
+- `GameConfigIni.SetChannel` 逐行定位 `channel`，只替换该行并先复制 `<path>.starward-<timestamp>.bak` 备份；保留原编码/BOM、其它行与所有无关字节，不经过 `Configuration.Ini` 往返重写。
+- 官服 → B 服缺渠道 SDK 时走 Starward 已有的 B 服客户端安装能力；B 服 → 官服无需清理；切服不动 prefix。
+- **目前只有平台实现与单测，没有接入上游界面与确认对话框**（`requirements.md` R7.2–R7.4；缺口见 `acceptance-table.md` N4）。
+
+## 7. 尚属目标口径、尚未实现的能力
+
+| 能力 | 目标 | 当前状态 |
+|---|---|---|
+| 兜底 runner | 系统 wine、umu-run、自定义 argv 模板，与 Proton 同环境口径 | 未实现（`requirements.md` R6.1、R16.5） |
+| 环境管理 | runner 与 DXVK/VKD3D 组件的探测、下载、安装、版本选择、删除，落在 `<data>/runtimes/`、`<data>/components/` | 未实现（R4.6、R16.5） |
+| 运行环境页 | runner 列表、默认 runtime、组件源、全局默认值、prefix 只读总览与维护操作 | 未实现；只有 `RuntimeCatalog` 只读数据层（R10） |
+| 附加程序与包装层 | 游戏进程出现后派生 / 手动同环境启动；gamescope 等 argv 外层 | 只有 `ExtraProgramStore`；未接入界面或启动链（R9） |
+| 调试 shell | 用同一 runner/env/prefix 打开终端（`$TERMINAL` 或 xterm） | 只有 `DebugShell.BuildArguments`；没有按钮/调用方（R9.3） |
+| 版本漂移提示 | 启动前比较 `runnerVersion`，提供“重建 / 继续” | 只有 `IsRuntimeDrift`；未接入启动流程 |
+| HUD / protonfixes / 日志开关的 UI | 每游戏/全局配置 | `ProtonSession` 已支持对应字段；当前启动调用与界面未传 |
+| 游戏启动以外的自更新 | — | 按 `R4.10` 不做；只查 AUR 并提示 |
+
+## 8. 运行时相关实测事实
 
 | # | 事实 |
 |---|---|
 | F1 | 最小 env 四个变量即可，`proton run` rc=0 |
 | F2/F19 | 首建 prefix 266 MB（纯 wine）/ 333 MB（含 protonfixes 组件）；E2E 用例里 328 MB |
-| F3/F4 | DXVK/VKD3D 由 Proton 落盘；盘符 `c:`/`z:` 如预期 |
+| F3/F4 | DXVK/VKD3D 由 Proton 落盘；盘符 `c:` / `z:` 如预期 |
 | F8 | `proton` 默认分支 argv = `[wine, "c:\\windows\\system32\\steam.exe"] + sys.argv[2:]`；有 `UMU_ID` 且 `UMU_USE_STEAM != "1"` 才走 `umu.exe` |
 | F9/F24 | `proton run` 提前返回、rc 恒 0；`waitforexitandrun` 常驻 |
-| F10 | 无 `UMU_ID` 时 protonfixes 只 WARN，零副作用 |
+| F10 | 无 `UMU_ID` 时 protonfixes 只 WARN，对前缀零副作用 |
 | F11 | HUD 来自宿主隐式层，dwproton 目录内无 mangohud 文件 |
-| F12 | `dwproton-bin` 许可 BSD-2/LGPL-2.1/Zlib/MIT/MPL → 无 GPL 传染，Starward 保持 MIT |
+| F12 | `dwproton-bin` 许可 BSD-2/LGPL-2.1/Zlib/MIT/MPL，Starward 保持 MIT |
 | F17/F23 | 真实拉起原神过反作弊：`proton → steam.exe → YuanShen.exe → BLPlatform64/game_security_protection.exe`，无 1114/643；冷启动 4–8 s |
 | F18 | B 服渠道 SDK 是 CEF 4.1.8，隐私弹窗由 CEF 绘制，EIS/uinput 都打不进该弹窗（`Enter` 亦无效） |
 | F25 | 新前缀首个进程是 `wineboot.exe`，判定必须匹配游戏 exe |
+
+> 其它跨领域实测事实（WebView、Wine 注册表、Skia、视频壁纸等）见 `status.md` §5；运行时的功能可用性见 `acceptance-table.md` 第 8/16 行等。

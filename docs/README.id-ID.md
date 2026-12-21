@@ -1,4 +1,8 @@
+[English](../README.md) | [简体中文](./README.zh-CN.md) | [Tiếng Việt](./README.vi-VN.md) | [日本語](./README.ja-JP.md) | [ภาษาไทย](./README.th-TH.md) | [Русский](./README.ru-RU.md) | [Bahasa Indonesia](./README.id-ID.md)
+
 # Starward
+
+> **Catatan:** Dokumen ini menjelaskan Starward versi Windows asli. Untuk versi port Linux, lihat [dokumentasi port Linux](./linux-port/README.md).
 
 > **Starward** berasal dari slogan Star Rail: May This Journey Lead Us **Starward**, yang sangat cocok dijadikan nama aplikasi.
 

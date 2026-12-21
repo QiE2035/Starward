@@ -6,6 +6,8 @@
 
 配套：`requirements.md` R10（界面分层）、`runtime.md`（运行时能提供什么）。其余沿用 Starward 原有页面结构。
 
+> **当前状态（2026-12-21）**：本文是**目标界面规格**，不是实现清单。§2 运行环境页与 §3–§6 的游戏页新增区块（运行期切服、HUD、包装层、附加程序、调试 shell）目前都**尚未接入上游 UI**；平台层已有部分存储/命令/单测，实际接入状态以 [`status.md`](status.md) 与 [`acceptance-table.md`](acceptance-table.md) 的「Linux 新增界面与接线」为准。
+
 ---
 
 ## 1. 导航结构
@@ -13,7 +15,7 @@
 ```
 NavigationView
 ├── 游戏列表 / 启动        （原有）
-├── 抽卡 / 战绩 / 截图 …   （原有 23 个功能目录）
+├── 各游戏功能页            （原有）
 ├── 运行环境              ← 新增，位于「设置」之上
 └── 设置                  （原有）
 ```
@@ -60,7 +62,7 @@ NavigationView
 - 官服 → B 服时若检测到缺渠道 SDK：提示走「安装 B 服客户端」补；
 - B 服 → 官服：不提示任何清理动作。
 
-实现约束：定点替换，不经过 `GameConfigIni` / `Configuration.Ini` 往返重写（会丢空值键、会重排键序）。
+实现约束：定点替换，不经过 `Configuration.Ini` 的整文件往返重写（会丢空值键、会重排键序）；平台层 `GameConfigIni.SetChannel` 已按定点替换实现并有单测，**尚未接入界面**。
 
 ## 5. 附加程序
 
@@ -73,7 +75,7 @@ NavigationView
 ## 6. 调试 shell
 
 - 按钮位置：游戏页，游戏运行中才可用（否则给"游戏未运行"提示）。
-- 行为：以**同一 runner + 同一 env + 同一 prefix**拉起终端（`$TERMINAL` 或 `xterm` 兜底），cwd 为游戏目录。
+- 行为：以**同一 runner + 同一 env + 同一 prefix**拉起终端（当前 `DebugShell` 按可用终端查找：konsole、gnome-terminal、kgx、alacritty、kitty、foot、xterm），cwd 为游戏目录。
 - 不写入任何配置，纯诊断通道。
 
 ## 7. 空状态与错误文案

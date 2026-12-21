@@ -1,4 +1,8 @@
+[English](./Localization.md) | [简体中文](./Localization.zh-CN.md) | Tiếng Việt
+
 # Dịch thuật
+
+> **Lưu ý:** Tài liệu này mô tả quy trình bản địa hóa của dự án Windows gốc. Bản port Linux này **không** cấu hình đồng bộ bản địa hóa tự động hay quy trình dịch thuật: `.github/workflows/` chỉ chứa các quy trình build/phát hành Windows gốc, không có workflow `New Crowdin updates`. Để sửa văn bản trong ứng dụng của bản port này, hãy chỉnh trực tiếp các tệp `.resx` trong `src/Starward.Language/` (`Lang.resx` là văn bản nguồn, `Lang.<locale>.resx` là bản dịch). Xem [tài liệu về bản port Linux](./linux-port/README.md).
 
 Đầu tiên, tôi xin gửi lời cảm ơn chân thành nhất đến tất cả những người đóng góp cho dự án này. Nhờ những đóng góp quên mình của bạn, Starward có thể được sử dụng bởi mọi người ở nhiều ngôn ngữ khác nhau trên thế giới. Cho dù đóng góp của bạn là một dòng mã, một bản sửa lỗi hay một đề xuất thì công việc của bạn sẽ tăng thêm giá trị đáng kể cho dự án. Mọi người đều là một phần không thể thiếu của cộng đồng sôi động này.
 
@@ -21,8 +25,16 @@ Sau khi dịch xong, vui lòng gửi lại về repo này thông qua Pull Reques
 
 ## Dịch văn bản trong ứng dụng
 
-Bản dịch văn bản trong ứng dụng cho Starward được lưu trữ trên nền tảng [Crowdin](https://crowdin.com/project/starward), nơi bạn có thể sửa đổi nội dung văn bản bất cứ lúc nào. Nếu bạn muốn thêm ngôn ngữ dịch mới, vui lòng tạo [issue](https://github.com/Scighost/Starward/issues).
+Ở dự án gốc, bản dịch văn bản trong ứng dụng cho Starward được lưu trữ trên nền tảng [Crowdin](https://crowdin.com/project/starward), nơi bạn có thể sửa đổi nội dung văn bản bất cứ lúc nào. Nếu bạn muốn thêm ngôn ngữ dịch mới, vui lòng tạo [issue](https://github.com/Scighost/Starward/issues).
 
-Những thay đổi bạn thực hiện trên Crowdin sẽ được đồng bộ hóa với nhánh [l10n/main](https://github.com/Scighost/Starward/tree/l10n/main) trong vòng 1 giờ đổng hồ, kích hoạt quá trình build tự động. Tìm quy trình làm việc mới nhất có tên `New Crowdin updates` trong [GitHub Actions](https://github.com/Scighost/Starward/actions/workflows/build.yml) và tải xuống tệp đã biên dịch (Artifacts). Bạn có thể kiểm tra hiệu ứng hiển thị của văn bản dịch trong ứng dụng theo thời gian thực. **Phiên bản đang được phát triển có thể làm hỏng cơ sở dữ liệu cá nhân của bạn `StarwardDatabase.db`. Vui lòng sao lưu trước khi kiểm tra. Phiên bản này không nên được sử dụng trong một thời gian dài.**
+Ở kho lưu trữ gốc, những thay đổi bạn thực hiện trên Crowdin sẽ được đồng bộ hóa với nhánh [l10n/main](https://github.com/Scighost/Starward/tree/l10n/main) trong vòng 1 giờ đồng hồ, kích hoạt quá trình build tự động. Tìm quy trình làm việc mới nhất có tên `New Crowdin updates` trong [GitHub Actions](https://github.com/Scighost/Starward/actions/workflows/build.yml) của dự án gốc và tải xuống tệp đã biên dịch (Artifacts). Bạn có thể kiểm tra hiệu ứng hiển thị của văn bản dịch trong ứng dụng theo thời gian thực. **Phiên bản đang được phát triển có thể làm hỏng cơ sở dữ liệu cá nhân của bạn `StarwardDatabase.db`. Vui lòng sao lưu trước khi kiểm tra. Phiên bản này không nên được sử dụng trong một thời gian dài.**
 
 Vì trình độ tiếng Anh của tôi còn hạn chế nên có thể mắc nhiều lỗi khác nhau. Vì văn bản nguồn không thể được sửa đổi tự do trên Crowdin nên nếu bạn thấy bất kỳ khu vực nào trong văn bản tiếng Anh cần chỉnh sửa, vui lòng gửi các sửa đổi của bạn thông qua Pull Request.
+
+## Trong bản fork này
+
+Bản fork này giữ nguyên bố cục `.resx` của dự án gốc nhưng không có quy trình đồng bộ bản địa hóa tự động:
+
+- Không chờ đồng bộ từ Crowdin — hãy chỉnh trực tiếp `src/Starward.Language/Lang.resx` (văn bản nguồn) và tệp `src/Starward.Language/Lang.<locale>.resx` tương ứng rồi gửi thay đổi.
+- Tệp `crowdin.yml` ở thư mục gốc là cấu hình Crowdin của dự án gốc được giữ lại tham khảo; không có workflow nào trong kho lưu trữ này sử dụng nó.
+- Tài liệu liên quan đến bản port xem tại [tài liệu về bản port Linux](./linux-port/README.md); các tệp `docs/README.*.md` mô tả phiên bản Windows gốc.

@@ -1,15 +1,32 @@
 # 归档
 
-> **不维护、不作依据。** 这里的文件只用于追溯“当时为什么这么判断”。现行文档在上一层：`README.md`、`requirements.md`、`status.md`、`porting-ledger.md`、`acceptance-table.md`、`runtime.md`、`ui-spec.md`、`patches.md`。
+> **本目录是历史归档：只进不出、不维护，不作为实施/验收依据。**
+> 现行文档入口是 [`../README.md`](../README.md)；当前状态看 `../status.md`，需求与口径看 `../requirements.md`，覆盖率看 `../porting-ledger.md`，功能可用性看 `../acceptance-table.md`。
 
-| 文件 | 原来是什么 | 为什么归档 |
-|---|---|---|
-| `state-2026-12-07.md` | 旧 `state.md` 全文（状态 + 决策 + 事实 + 缺口 + 变更日志混在一起，467 行 / 75 KB） | 拆成 `status.md` / `requirements.md` / `runtime.md` / `archive/changelog.md` |
-| `changelog.md` | 旧 `state.md` §9 及之后追加的全部变更日志 | 历史流水，现行文档只讲“现在” |
-| `feature-audit.md` | 23 功能逐项审计（依赖分布、Linux 方案、验收标准） | 依赖与方案表并入 `porting-ledger.md` §2.1 |
-| `plan-dwproton-first.md` | dwproton 运行时方案（235 行） | 并入 `runtime.md` |
-| `m0-desktop.md` | M0 桌面环境实测（单实例、WebView、MediaPlayer、托盘） | M0 已完成，结论已被现行事实覆盖 |
-| `m0-xaml-spike.md` | Uno XAML 编译闸门三轮实验 | 同上 |
-| `m0-win2d-probe.md` | Win2D 能力边界探测 | 同上 |
+## 归档规则
 
-截图证据仍在 `../screenshots/`，未归档；归档文档里的旧路径（不带 `screenshots/` 前缀）不再修正。
+- **用途**：只追溯“当时为什么这么判断”，不回答现在是什么状态。
+- **只进不出**：不在归档里追加新结论、不修订旧结论、不维护历史矛盾；原文（包括已被推翻的判断、旧计数、旧路径、旧工程名）按原样保留。
+- **不作为依据**：归档内容不得用于实施、验收或排期；与现行文档冲突时以现行文档与代码行为为准。
+- **不被现行文档引用**：现行文档不引用本目录作为依据。
+- **横幅统一**：每份归档文档标题下都有“历史快照（截至原日期）· 已过时”的横幅；文中“当前/现在/待办/下一步”等表述只代表该日期。
+- **路径与截图**：归档中的旧文档名（如 `state.md`）与旧工程路径（如 `src/Starward.LinuxApp`）仅作历史记录，不再保证存在。截图证据仍放在 `../screenshots/`，正文以行内代码引用历史文件名，不使用 Markdown 图片链接；个别截图文件已不存在或不曾入库，未补造、未改写。
+
+## 清单
+
+| 文件 | 历史日期 | 原来是什么 | 归档原因 / 现状提示 |
+|---|---|---|---|
+| `state-2026-12-07.md` | 2026-12-07 | 旧 `state.md` 全文：状态 + 决策 + 实测事实 + 缺口 + 变更日志（原始标题“单一事实来源”） | 已拆分为 `status.md` / `requirements.md` / `runtime.md` / `archive/changelog.md`；全文的“当前仓库状态/下一步”已失效 |
+| `changelog.md` | 2026-12-07 | 旧 `state.md` §9 及 2026-12-07 追加的全部变更日志 | 历史流水；含已推翻的判断（如 WebView 尺寸结论、fork 判断），不代表现行实现 |
+| `feature-audit.md` | 2026-12-06 | 23 功能目录 + 4 基类逐项审计（依赖分布、Linux 方案、验收标准） | 依赖与方案表并入 `porting-ledger.md`；部分状态/方案口径已被后续修订 |
+| `plan-dwproton-first.md` | 2026-12-06 | dwproton 第一优先运行时方案、实测与里程碑 | 并入 `runtime.md`；其中 M0 闸门“现状”、工期与实现规格均为当时计划 |
+| `m0-desktop.md` | 2026-12-03（补注至 12-07） | M0 桌面能力实测：单实例、WebView、MediaPlayerElement、SNI 托盘 | M0 阶段记录；WebView 尺寸结论已被 2026-12-07 复测作废（文中保留原结论与更正） |
+| `m0-xaml-spike.md` | 2026-12-03 | Uno XAML 编译闸门三轮实验 | 临时实验与旧工程结构（`Starward.XamlProbe` 等）已不存在；结论已被现行路线覆盖 |
+| `m0-win2d-probe.md` | 2026-12-03（澄清于 12-06） | Win2D / 媒体 / VLC 能力边界探测 | M0 探针记录；探针项目 `/tmp/pw2d/app` 未入库，能力边界以现行 `patches.md`/代码为准 |
+| `porting-ledger-2026-12-21.md` | 2026-12-21 | 重构前的完整 `porting-ledger.md`（611 行，含 `STARWARD_PROBE*`、head 路径、`#if STARWARD_LINUX` 等历史叙述） | 2026-12-21 文档体系整理时归档；现行覆盖表见 [`../porting-ledger.md`](../porting-ledger.md)，旧 F 编号与旧路径不再适用 |
+
+## 如何查阅
+
+1. 先明确问题发生在哪一天，再看对应文档横幅上的截止日期。
+2. 只把这些文档当作过程证据；需要现行结论时回到 [`../README.md`](../README.md) 的阅读顺序。
+3. 发现归档原文与现行事实冲突属于预期，不要改归档；只在现行文档里记录正确的现在。

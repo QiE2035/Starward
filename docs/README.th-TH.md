@@ -1,4 +1,8 @@
+[English](../README.md) | [简体中文](./README.zh-CN.md) | [Tiếng Việt](./README.vi-VN.md) | [日本語](./README.ja-JP.md) | [ภาษาไทย](./README.th-TH.md) | [Русский](./README.ru-RU.md) | [Bahasa Indonesia](./README.id-ID.md)
+
 # อะไรคือ Starward?
+
+> **หมายเหตุ:** เอกสารนี้อธิบาย Starward เวอร์ชัน Windows ต้นฉบับ สำหรับเวอร์ชันพอร์ต Linux โปรดดูที่ [เอกสารการพอร์ต Linux](./linux-port/README.md)
 
 **Starward**  มาจากสโลแกนของ Star Rail: ขอให้การเดินทางครั้งนี้ พาเรามุ่งไปสู่ดวงดาว (May This Journey Lead Us **Starward**) ซึ่งเหมาะมากที่จะใช้เป็นชื่อแอพ 
 Starward เป็น launcer ที่รองรับเกมบนเดสก์ท็อปทั้งหมดของ miHoYo/HoYoverse โดยมีเป้าหมายที่จะแทนที่ launcher หลักอย่างเป็นทางการ พร้อมกับเพิ่มฟีเจอร์ใหม่ๆเข้าไปด้วย
@@ -26,7 +30,7 @@ Starward เป็น launcer ที่รองรับเกมบนเด�
 ดาวน์โหลดแพ็คเกจสำหรับสถาปัตยกรรม CPU ที่ใช้อยู่จาก [GitHub Release](https://github.com/Scighost/Starward/releases) แตกไฟล์ แล้วรัน 'Starward.exe' แล้วทำตามที่มันบอกจนเซ็ทอัพเสร็จ
 
 Starward อาจ crash ได้บนบางอุปกรณ์ หากพบเจอปัญหานี้ให้สร้าง 'config.ini' ไฟล์ในโฟลเดอร์ 'Starward' แล้ววางข้อความต่อไปนี้ลงไป 
-ไปที่ [docs/Configuration.md](./Configuration.md) หากต้องการข้อมูลเพิ่มเติมเกี่ยวกับ 'config.ini'
+ดูรายละเอียดเพิ่มเติมเกี่ยวกับ 'config.ini' ได้ที่เอกสารของรีโปต้นฉบับ
 
 ``` ini
 UserDataFolder=.
@@ -66,7 +70,7 @@ Starward ไม่เพียงแต่จะใช้ทรัพยาก�
 
 <img alt="cloudflare" height="72px" src="https://github.com/user-attachments/assets/c1fba88e-4cd1-45df-b681-bf5634215f41" />&nbsp;&nbsp;&nbsp;&nbsp;<img alt="signpath foundation" height="72px" src="https://github.com/user-attachments/assets/052c654a-13fa-4e7a-8f1d-9f57c83f438b" />
 
-และ[ไลบรารีของบุคคลที่สาม](./docs/ThirdParty.md) ที่ใช้ในโครงการนี้ 
+และ[ไลบรารีของบุคคลที่สาม](./ThirdParty.md) ที่ใช้ในโครงการนี้
 
 
 ## Screenshot

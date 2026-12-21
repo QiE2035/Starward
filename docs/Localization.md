@@ -2,6 +2,8 @@ English | [简体中文](./Localization.zh-CN.md) | [Tiếng Việt](./Localizat
 
 # Localization
 
+> **Note:** This document describes the localization process of the upstream Windows project. This Linux port fork does **not** configure automatic localization sync or a translation workflow: `.github/workflows/` contains only upstream Windows build/release workflows, and there is no `New Crowdin updates` workflow here. To change in-app text in this fork, edit the `.resx` files under `src/Starward.Language/` directly (source: `Lang.resx`, translations: `Lang.<locale>.resx`). See the [Linux port documentation](./linux-port/README.md).
+
 Firstly, I would like to express my sincerest thanks to all contributors to this project. Thanks to your selfless contributions, Starward can be used by people in different languages ​​around the world. Whether your contribution is a line of code, a translation correction, or a suggestion, your work adds significant value to the project. Everyone is an indispensable part of this vibrant community.
 
 <picture>
@@ -26,9 +28,16 @@ After the translation is completed, please submit it back to this repository thr
 
 ## In-app Text Translation
 
-The in-app text translation for Starward is hosted on the [Crowdin](https://crowdin.com/project/starward) platform, where you can modify the text content at any time. If you would like to add a new translation language, please create an [issue](https://github.com/Scighost/Starward/issues).
+In the upstream project, the in-app text translation for Starward is hosted on the [Crowdin](https://crowdin.com/project/starward) platform, where you can modify the text content at any time. If you would like to add a new translation language, please create an [issue](https://github.com/Scighost/Starward/issues).
 
-The changes you make on Crowdin will be synchronized to the [l10n/main](https://github.com/Scighost/Starward/tree/l10n/main) branch within an hour, triggering an automated build process. Find the latest workflow named `New Crowdin updates` in [GitHub Actions](https://github.com/Scighost/Starward/actions/workflows/build.yml) and download the compiled binary file (Artifacts). You can check the display effect of translated text in the app in real time. **The version under development may corrupt your personal database `StarwardDatabase.db`. Please make a backup before testing. This version should not be used for a long time.**
+In the upstream repository, changes made on Crowdin are synchronized to the [l10n/main](https://github.com/Scighost/Starward/tree/l10n/main) branch within an hour, triggering an automated build process. Find the latest workflow named `New Crowdin updates` in the upstream [GitHub Actions](https://github.com/Scighost/Starward/actions/workflows/build.yml) and download the compiled binary file (Artifacts). You can check the display effect of translated text in the app in real time. **The version under development may corrupt your personal database `StarwardDatabase.db`. Please make a backup before testing. This version should not be used for a long time.**
 
 As my proficiency in English is limited, there might be various errors. Since the source text cannot be freely modified on Crowdin, if you find any areas in the English text that need correction, please submit your modifications through a pull request.
 
+## In this fork
+
+This fork keeps the upstream `.resx` layout but has no automatic localization pipeline:
+
+- Do not wait for Crowdin synchronization — edit `src/Starward.Language/Lang.resx` (source text) and the matching `src/Starward.Language/Lang.<locale>.resx` file directly and submit the change.
+- The root `crowdin.yml` is the upstream Crowdin configuration kept for reference; it is not wired to any workflow in this repository.
+- The [Linux port documentation](./linux-port/README.md) is the entry point for port-specific docs; translated `docs/README.*.md` files describe the upstream Windows version.

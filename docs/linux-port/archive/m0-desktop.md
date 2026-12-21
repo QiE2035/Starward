@@ -1,5 +1,9 @@
 # M0 桌面能力验证记录（2026-12-03）
 
+> **历史快照（截至 2026-12-07，原文日期 2026-12-03）· 已过时，不作为实施/验收依据；现行文档见 [../README.md](../README.md)。**
+>
+> 本文保留当时实验记录及后续补注，未按现行结论改写；“已通过/部分通过/待 M1”等为当时判断，结论以现行文档为准。
+
 ## 单实例（已通过）
 
 - 实现：`src/Starward.Linux/Interop/SingleInstanceService.cs`，`XDG_RUNTIME_DIR` 下 Unix socket。

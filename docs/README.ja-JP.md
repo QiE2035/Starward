@@ -1,4 +1,8 @@
+[English](../README.md) | [简体中文](./README.zh-CN.md) | [Tiếng Việt](./README.vi-VN.md) | [日本語](./README.ja-JP.md) | [ภาษาไทย](./README.th-TH.md) | [Русский](./README.ru-RU.md) | [Bahasa Indonesia](./README.id-ID.md)
+
 # Starward って何ですか?
+
+> **注意：** このドキュメントは上流の Windows 版 Starward について説明しています。Linux 移植版については [Linux 移植ドキュメント](./linux-port/README.md) を参照してください。
 
 **Starward** は、崩壊:スターレイルのスローガン「May This Journey Lead Us Starward」(この旅が私たちを星へと導くように)に由来しています。 **Starward** は、miHoYo のすべてのデスクトップ版ゲームをサポートするゲームランチャーです。このプロジェクトの目標は、公式ランチャーを完全に置き換える事と更にいくつかの拡張機能を追加する事になります。
 
@@ -25,7 +29,7 @@
 
 [GitHub のリリースページ](https://github.com/Scighost/Starward/releases)から使用している CPU のアーキテクチャに対応したパッケージをダウンロードして展開を行い、`Starward.exe` のプロンプトに従って操作をしてください。
 
-一部のデバイスで `Starward.exe` を実行時にクラッシュをする問題が発生する事があります。この問題が発生した場合は、`Starward.exe` が存在するフォルダーに `config.ini` のファイルを作成して、以下を貼り付けてください。`config.ini` の詳細は、[docs/Configuration.ja-JP.md](./Configuration.ja-JP.md) を参照してください。
+一部のデバイスで `Starward.exe` を実行時にクラッシュをする問題が発生する事があります。この問題が発生した場合は、`Starward.exe` が存在するフォルダーに `config.ini` のファイルを作成して、以下を貼り付けてください。`config.ini` の詳細は上流リポジトリのドキュメントを参照してください。
 
 ``` ini
 UserDataFolder=.
@@ -63,7 +67,7 @@ Starward はローカライズに[Crowdin](https://crowdin.com/project/starward)
 
 <img alt="cloudflare" height="72px" src="https://github.com/user-attachments/assets/c1fba88e-4cd1-45df-b681-bf5634215f41" />&nbsp;&nbsp;&nbsp;&nbsp;<img alt="signpath foundation" height="72px" src="https://github.com/user-attachments/assets/052c654a-13fa-4e7a-8f1d-9f57c83f438b" />
   
-および、本プロジェクトで使用されている[サードパーティライブラリ](./docs/ThirdParty.md)。
+および、本プロジェクトで使用されている[サードパーティライブラリ](./ThirdParty.md)。
 
 
 ## スクリーンショット

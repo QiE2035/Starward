@@ -1,4 +1,8 @@
+[English](./Localization.md) | 简体中文 | [Tiếng Việt](./Localization.vi-VN.md)
+
 # 本地化
+
+> **说明：** 本文档描述上游 Windows 项目的本地化流程。本 Linux 移植 fork **未配置**自动本地化同步或翻译工作流：`.github/workflows/` 只有上游 Windows 构建/发布相关流程，没有 `New Crowdin updates` workflow。如需修改本 fork 的应用内文本，请直接编辑 `src/Starward.Language/` 下的 `.resx` 文件（源文本 `Lang.resx`，译文 `Lang.<locale>.resx`）。Linux 移植版入口见 [Linux 移植文档](./linux-port/README.md)。
 
 首先，我要向本项目的所有贡献者致以最诚挚的感谢。因为你们的无私贡献，Starward 可以被世界各地不同语言的人们使用。无论你的贡献是一行代码、一个翻译修正，或是一个建议，你们的工作都为我们的项目增色不少。在这个充满活力的社区中，每一个人都是不可或缺的一部分。
 
@@ -24,9 +28,16 @@
 
 ## 应用内文本翻译
 
-Starward 的应用内文本翻译托管在 [Crowdin](https://crowdin.com/project/starward) 平台上，您可以随时修改其中的文本内容。如果您想增加一个新的翻译语言，请创建一个 [issue](https://github.com/Scighost/Starward/issues)。
+在上游项目中，Starward 的应用内文本翻译托管在 [Crowdin](https://crowdin.com/project/starward) 平台上，您可以随时修改其中的文本内容。如果您想增加一个新的翻译语言，请创建一个 [issue](https://github.com/Scighost/Starward/issues)。
 
-您在 Crowdin 中做出的修改会在一个小时内同步到 [l10n/main](https://github.com/Scighost/Starward/tree/l10n/main) 分支，并触发自动构建流程。在 [GitHub Actions](https://github.com/Scighost/Starward/actions/workflows/build.yml) 中找到最新的名为 `New Crowdin updates` 的 workflow，下载编译完成的二进制文件（Artifacts），您可以及时地检查翻译文本在应用内的显示效果。**开发中的版本可能会损坏您的个人数据库 `StarwardDatabase.db`，请做好备份后再测试，此版本不应该长时间使用。**
+在上游仓库中，您在 Crowdin 中做出的修改会在一个小时内同步到 [l10n/main](https://github.com/Scighost/Starward/tree/l10n/main) 分支，并触发自动构建流程。在上游的 [GitHub Actions](https://github.com/Scighost/Starward/actions/workflows/build.yml) 中找到最新的名为 `New Crowdin updates` 的 workflow，下载编译完成的二进制文件（Artifacts），您可以及时地检查翻译文本在应用内的显示效果。**开发中的版本可能会损坏您的个人数据库 `StarwardDatabase.db`，请做好备份后再测试，此版本不应该长时间使用。**
 
 我个人的英文水平有限，难免会出现各种错误。但是 Crowdin 中无法自由修改源文本，如果您认为英文文本有需要修改的地方，请通过 pull request 提交您的修改内容。
 
+## 本 fork 的说明
+
+本 fork 保留上游的 `.resx` 布局，但没有本地化自动同步流程：
+
+- 不要等待 Crowdin 同步——请直接编辑 `src/Starward.Language/Lang.resx`（源文本）和对应的 `src/Starward.Language/Lang.<locale>.resx` 并提交修改。
+- 根目录的 `crowdin.yml` 是保留的上游 Crowdin 配置，本仓库没有任何 workflow 使用它。
+- 移植相关文档入口见 [Linux 移植文档](./linux-port/README.md)；`docs/README.*.md` 描述的是上游 Windows 版。
