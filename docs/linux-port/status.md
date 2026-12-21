@@ -14,12 +14,12 @@
 
 | 项 | 值 |
 |---|---|
-| 当前任务 | **依赖引入收口（2026-12-20，已完成）**：依赖缺能力一律 fork 依赖源码改（通用修复，不限 Uno）；Uno / CommunityToolkit / tooling 三个 fork 以 GitHub Release 发布 `.nupkg`，本仓库 `forks.lock.json` + `tools/forks.sh` 同步到 `artifacts/forks-feed`，根 `nuget.config` 隔离包缓存到 `.nuget/packages` 并锁定 source mapping；删除 `facade/`、`uno-ui-toolkit-shim/`、`mkfacade/`、`ilpatch/`、`patch-*.sh`、`build-uno-fork.sh`（F102） |
-| 分支 / HEAD | `feat/linux-uno`；Uno fork `linux-fixes` 顶部 `5f852a18`；CommunityToolkit fork `linux-fixes` 顶部 `ca03b890`（tooling `03dd4494`） |
-| 时间线 | `tree-f534d7541f3b3a57`「依赖引入收口：通用 fork 与仓库内 feed」；上一条时间线 `tree-4e8419f8476143ef` 三缺陷修复代码完成待真机复验 |
-| 已完成 | mpv render API 上屏（F93）、F95、F94、F96 坏帧修复、RPC 预下载修复（F97）、视频壁纸 CPU 判定（F98）、三缺陷修复代码与单测（F99–F101）；依赖引入收口（2026-12-20，F102） |
-| 未收口 | F99–F101 三项修复待真机复验；F94 冷启动后仍会空白一次（点渠道 tab 恢复）；9.78 GB 预下载全程已由用户真机跑完（2026-12-16 确认），Post 配置键（`predownload`）写入未单独核对；安装/更新流程回归未跑（`pd-regress`） |
-| 下一步 | 真机复验 F99–F101（图标间距、视频壁纸下进出选择页不透明、开始游戏后切走再切回仍显示运行中计时器）；剩余项：`pd-regress`（安装/更新回归）、F94 冷启动空白（§3 阻塞表） |
+| 当前任务 | **原神过场动画资源管理 Linux 修复（2026-12-20 完成）**：X11 窗口标题 UTF-8（P37）、WebView 原生子窗口置顶（P38）、`WebResourceRequested` 页面 `fetch` 脚本消息桥（P3，B6 解除）、过场动画/热更新反斜杠路径改 `Path.Combine`；真机隔离验证加载 310/310 条资源（F103）；随后修复删除过场动画时的崩溃（P39，Uno `38200e97`），真机验证取消一集 51 个文件删除成功且进程存活 |
+| 分支 / HEAD | `feat/linux-uno`（远端 `my-fork`）；Uno fork `linux-fixes` 顶部 `38200e97`；CommunityToolkit fork `linux-fixes` 顶部 `ca03b890`（tooling `03dd4494`） |
+| 时间线 | `tree-a6e7c568ef08aeec`「原神过场动画资源管理 Linux 修复」（活跃）；上一条 `tree-f534d7541f3b3a57`「依赖引入收口：通用 fork 与仓库内 feed」已完成 |
+| 已完成 | 依赖引入收口（F102）；过场动画管理：标题、置顶、fetch 桥、路径修正与删除崩溃修复（2026-12-20，F103、P39）；此前：mpv render API 上屏（F93）、F95、F94、F96 坏帧修复、RPC 预下载修复（F97）、视频壁纸 CPU 判定（F98）、三缺陷修复代码与单测（F99–F101） |
+| 未收口 | 过场动画的更新/下载与热更新判定未真机回归（删除已验：取消一集 51 个文件后无崩溃并写入 blocklist，测试文件已从备份恢复）；XHR 未桥接；F99–F101 三项修复待真机复验；F94 冷启动后仍会空白一次（点渠道 tab 恢复）；9.78 GB 预下载全程已由用户真机跑完（2026-12-16 确认），Post 配置键（`predownload`）写入未单独核对；安装/更新流程回归未跑（`pd-regress`） |
+| 下一步 | 提交本次 `feat/linux-uno` 改动；真机回归过场动画的更新与热更新判定（删除已验证）；再验 F99–F101（图标间距、视频壁纸下进出选择页不透明、开始游戏后切走再切回仍显示运行中计时器）；剩余项：`pd-regress`（安装/更新回归）、F94 冷启动空白（§3 阻塞表） |
 
 ### 复现与取证配方（新会话直接照抄）
 
@@ -32,7 +32,7 @@
 | 截图 | `import -window 0x1c00003`（真窗口 `0x1a00002` 的唯一子窗口；id 每次启动都变，用 `xwininfo -root -tree` 查）。`kwin-mcp screenshot(region)` 对本应用的子窗口返回纯黑 |
 | 坏帧判据 | 连拍 20 帧后 `magick x.png -format '%[fx:mean]'`：正常 **0.33**，坏帧 0.16–0.24（发暗/花屏）或 0.67 以上（整窗过亮） |
 | 鼠标 | `kwin-mcp` 用**逻辑坐标**；`window_geometry` 报的 `client` 原点是每次都要重读的（本机曾在 (168,122) 与 (200,28) 之间变过），`屏幕 = client 原点 + 客户端内坐标` |
-| fork | `~/projects/github/uno`、`~/projects/github/Windows`（子模块 `tooling`）；均为 `linux-fixes` 分支；commit 以 `forks.lock.json` 为准（Uno `5f852a18`、Windows `ca03b890`、tooling `03dd4494`） |
+| fork | `~/projects/github/uno`、`~/projects/github/Windows`（子模块 `tooling`）；均为 `linux-fixes` 分支；commit 以 `forks.lock.json` 为准（Uno `38200e97`、Windows `ca03b890`、tooling `03dd4494`） |
 | 日志 | `<data>/Starward/logs/starward.log`（`Starward.Linux.Logger`，`INF/WRN`）与 `<data>/Starward/log/Starward_<yyMMdd>.log`（上游 Serilog） |
 
 ---
@@ -83,7 +83,7 @@
 | B3 | Skia 绘制面（`src/Starward.Linux/Drawing/`，约 40 个 `Canvas*`/`Effect*` 类型）只完成编译验证 | 运行时只验过设置页、壁纸、截图这几条链路；`GameSetting` 的图形页签已渲染，但截图/HDR 取色与小组件未逐目录验收 | `M3`/`M6`：逐目录真机验收 |
 | B4 | 上游应用层已全部纳入编译；真机跑到「能运行」的只有 `GameSetting`（读 + 写）、`ViewHost`（外壳）、`GameLauncher`（启动链路，`porting-ledger` §2.8）与 `GameInstall`（选址对话框，§2.7 第六个缝） | 其余目录按 `R3.1` 口径**都还不算移植完成**；17 个功能页只验到 XAML 实例化与首次布局（`porting-ledger` §2.9），不证明数据面 | 编译 0 错误（`dotnet build` 全绿）；按 §4 顺序逐目录推进 |
 | B5 | `hyg_cn`（官服星布谷地）从未在 dwproton 下拉起过 | 四款验收底线之一，未验证即无法结案 | 本机有 `~/Games/hyg_cn` 1.0.0（官方形状 `config.ini`），上游 `GameId.hyg_cn = ERYDdvf0w8`、数据库表映射齐全，只差真机跑一次 |
-| B6 | X11 WebView provider 只拦截**顶层导航**（`porting-ledger` §2.11） | 依赖 `fetch("https://starward.local/…")` 做宿主握手的页面（过场动画、更新日志）永远停在「无法连接 Starward」 | 按裁决冻结：WebView 全线暂不推进；补法方向记在 §2.11 |
+| B6 | ~~X11 WebView provider 只拦截**顶层导航**~~ | 依赖 `fetch("https://starward.local/…")` 做宿主握手的页面（过场动画、更新日志）曾停在「无法连接 Starward」 | **已解决（2026-12-20，P3）**：provider 增加脚本消息桥，页面 `fetch` 命中过滤器后经 `unoWebView` 交回同一个 `WebResourceRequested` 事件并回写响应，绕开 WebKitGTK 对 https→http 回环的混合内容拦截；真机过场动画页加载 310/310 条资源（F103）。XHR 暂未桥接；标题乱码与 WebView 子窗口遮挡同轮修复（P37/P38） |
 | B7 | ~~工程结构未收口~~ | 与 `R3.1`/`R4.11`/`R11.10`/`R12.2` 冲突；也是「同一件事两套实现」的来源 | **已解决（2026-12-13，P3）**：head 与 Windows 专属工程、`publish.cs` 已删；22 个上游文件的 38 处 `#if STARWARD_LINUX` 全部收敛为单向（269 行条件编译指令移除，`STARWARD_LINUX` 常量不再需要）；`MergeUpstreamResources()` 随 head 消失。遗留项已于 2026-12-13 清掉：`docs/linux-port/uno-patches/` 已删除 |
 | B8 | **`App.Exit` 之后进程在原生卸载阶段 abort**（`vkDestroyDevice`，NVIDIA 620.85.02） | 退出码 134，崩溃报告/核心转储里看不到「正常退出」；旧实现的 `Environment.Exit(0)` 把这个问题掩盖成正常 | 已定性归档 F84（含 gdb 栈与复现步骤），属 Uno X11/Vulkan 卸载路径或驱动，不在「移植改写上游语义」范围内，未修 |
 
@@ -102,7 +102,7 @@
 | P6 | **结构收口**：环境变量三分类（`R12.7`）；删除 `docs/linux-port/uno-patches/`（`patches.md` 改指 fork commit）；`packaging/aur/` 落地 `PKGBUILD`；删过期截图与死链自查 | `grep` 无 `uno-patches/` 引用；`makepkg` 能出包；链接检查 0 断链 | 🟡 AUR 打包与 `uno-patches` 清理完成，`makepkg` 实包未跑 |
 | P7 | **视频壁纸零拷贝**：mpv render API 把帧画进我们建的 GL 纹理、`SKCanvasElement` 直接画进 Skia 画布，分辨率与帧率等于源；fork 侧 P33/P34/P35 | 壁纸 2 s 内 16.9% 像素变化、`Using hardware decoding (nvdec).`、画质口径 `R11.13` 成立、坏帧归零 | ✅（2026-12-15）mpv 上屏与画质达标（1500×845 窗口、原尺寸原帧率、单核 23–27%），F96 已修复：转储逐帧噪声 0、真机截图干净、运行 40 s+ 无告警/崩溃；稳态 CPU 约 30% 单核经实测判定为 Uno 合成固有成本（F98），不做新帧门控 |
 
-已冻结、不进序列：登录类（`R8.1`/`R8.5`）、应用内自更新（`R4.10`）、Windows 目标（`R4.11`）、WebView 子资源拦截（`B6`）。
+已冻结、不进序列：登录类（`R8.1`/`R8.5`）、应用内自更新（`R4.10`）、Windows 目标（`R4.11`）。
 
 其余待排：`GameInstall` 的真实下载/暂停/续传/修复（长任务，需单独排时间与目录）；`rt-fallback` 兜底 runner + 组件管理（`R4.8` 排 M2 之后）。
 
@@ -115,7 +115,7 @@
 | F20 | Uno 7.0.65 的 X11 WebView 子窗口尺寸已随布局同步（旧“固定 200×150”结论来自 7.0.22 + Xvfb） |
 | F21 | NVIDIA 上 WebView 白屏真因是 WebKit 的 DMABUF 渲染器；`WEBKIT_DISABLE_DMABUF_RENDERER=1` 后正常 |
 | F26 | 托管 `Environment.SetEnvironmentVariable` 对该变量无效，**必须 libc `setenv` 且在 WebKit 初始化前**；已不需要自重启 |
-| F22 | `WebResourceRequested` 在 Uno X11 里已实现（P1）：请求改写为回环 `http://<host>.localhost:<port>/`，`nativeImplementation` 管理本地文件供给 |
+| F22 | `WebResourceRequested` 在 Uno X11 里已实现（P1）：顶层导航改写为回环 `http://<host>.localhost:<port>/`；页面 `fetch` 走脚本消息桥（`__uno_resource_request` / `__uno_resource_response`）交给同一个事件并回写响应（F103）；`nativeImplementation` 管理本地文件供给 |
 | F17/F23–F25 | dwproton 拉起原神过反作弊；`proton run` 异步且退出码恒 0，只能按 `/proc` 观测；`WINEPREFIX` 带尾斜杠需 `TrimEnd('/')`；首个进程是 `wineboot.exe` |
 | F13/F14 | 真实 `config.ini` 有 `uapc={...}`、`downloading_mode=`（空值）等键；`SetGameConfigIniAsync` 会丢空值键并重排 → 切服只做定点替换 |
 | F34/F35 | 上游三处 `Kernel32.CreateHardLink` 被 NTFS/ReFS 判断挡住，btrfs 上不崩、退化为整份复制（失去硬链接复用） |
@@ -127,7 +127,7 @@
 | F39 | Skia 后端上 `DisplayArea` 与 `Microsoft.Graphics.Display.DisplayInformation` 都是生成桩：前者抛异常打断 `OnLoaded`，后者被上游 `try/catch` 吞掉 → 页面静默停在初始值。两处都已在 fork 里实现（P19/P20），语义是「单显示器 + SDR」 |
 | F40 | `ComboBox`/`NumberBox` 只有在页面自己赋值后才显示设置值；页面加载链一断，界面就停在控件默认值，**不要**据此判断绑定坏了 |
 | F49 | Uno 的 `CoreWebView2.Profile` 是**能力接口转发**（`ISupportsWebViewProfile`）：X11 provider 不实现它时，上游 `CutsceneResourceWindow` 的 `Profile.PreferredColorScheme = …` 抛 `NotImplementedException`、被 `catch` 后 `Close()`，窗口一闪就关。定位时以为「`_logger` 在 Linux 无输出」，实际是上游 Serilog file sink 没落盘（见 F52），改用 `Console.Error` 才看到堆栈。fork 已补（P29），窗口可常驻 |
-| F50 | X11 provider 的 `WebResourceRequested` **只改写顶层导航**（`TryRewriteForInterception` 由 `ProcessNavigation` 调），页面 JS 发出的 `fetch("https://starward.local/…")` 不会进回环服务器 → 依赖该请求做宿主握手的页面（如过场动画页）永远显示「无法连接 Starward」。要做子资源拦截得走 `webkit_web_context_register_uri_scheme` 或 `send-request` 信号 |
+| F50 | **2026-12-20 已解决**：X11 provider 原先只改写顶层导航（`TryRewriteForInterception` 由 `ProcessNavigation` 调），页面 `fetch("https://starward.local/…")` 不进回环 → 过场动画页停在「无法连接 Starward」。现在 document-start shim 拦截命中过滤器的 `fetch`，经 `unoWebView` 脚本消息桥回传宿主并由 `WebResourceRequested` 处理器作答（P3，提交 `6ac7a695`）；WebKitGTK 会以混合内容拦截 https→http 回环，因此不能走 loopback。真机过场动画页加载 310/310 条资源（F103）；XHR 尚未桥接 |
 | F46 | 会话锁屏在 Linux 上由 login1 的 `Lock`/`Unlock` 信号取代 `WTSRegisterSessionNotification`：`SessionLockMonitor` 订阅后用上游同一条 `MainWindowStateChangedMessage{SessionLock=true}` 通知（`porting-ledger.md` §2.10）。**2026-12-13 订正**：当时只映射了 Locked、且没跨线程投递，见 F81（含 `Unlocked` → `SessionLock=false` 与真机线程号证据） |
 | F42 | 设置页九个子页在不登录的情况下全部读到真实值（版本、数据文件夹、截图目录、语言、下载限速、UIGF 版本），路径统一落在 `<data>/Starward/userdata` 之下；`AdvancedSetting` 显示「已是安装版」是上游非便携分支的固定文案，不是缺陷（证据 `porting-ledger.md` §2.9） |
 | F47 | 「本地构建的 `Uno.UI.WebView.X11.dll` 会让 WebView 整片白屏」**不成立（2026-12-08 撤回）**：同一台机器上 Debug 与 Release 两种自建件都能渲染本地页面（色数 240、与官方原件同）与远程页面，当日的白屏发生在登录 SPA 上、无法复现为构建问题。WebView X11 provider 由 Uno fork 以 Release 构建并打包进 nupkg（P29） |
@@ -178,4 +178,5 @@
 | F99 | **游戏选择页图标挤在一起（2026-12-16 修复代码，待真机复验）**：根因是 Uno `ListViewItemPresenter` 继承 `ContentPresenter`，但完全没有实现 WinUI 的 `ContentMargin`；Uno 的 `ListViewItem` 模板用 `ContentMargin="{TemplateBinding Padding}"` 传入间距，值被丢弃 → 选择页顶部/列表里的游戏图标紧贴无间距。修法：官方 fork `c073cf03`（P36）在 `ListViewItemPresenter` 构造函数注册 `ContentMarginProperty` 变更回调，把值转发到 `Padding`。证据：本机构建通过，真机复验待做 |
 | F100 | **视频壁纸播放时整个窗口偶发透明，进入游戏选择页高概率触发（2026-12-16 修复代码，待真机复验）**：mpv render API 在同一 GL 上下文上渲染前要求默认 GL 状态，渲染后留下默认状态（program/纹理/FBO/混合等），而 Uno/Skia 的 GL 状态缓存仍以为自己的对象绑着 → 后续半透明图层绘制命中错误目标/混合，整窗透出桌面。修法：`src/Starward.Linux/Video/MpvGlState.cs` 增加 `TryCapture`/`Restore`（覆盖 12 个能力开关、混合/深度/模板、program/VAO/buffer/FBO、16 个纹理单元与 sampler、pixelStore、viewport/scissor/clearColor），`MpvRenderPlayer.RenderFrame` 与 `EnsureRenderContext` 进出 mpv 时成对调用，mpv 用完原样还回 Skia 状态。证据：本机构建通过，真机复验待做 |
 | F101 | **开始游戏后切换过游戏，再回来显示「开始游戏」按钮而不是运行中计时器（2026-12-16 修复代码，待真机复验）**：`GameLauncherService.GetGameProcessAsync` 用 Windows 口径的 `Process.GetProcessesByName` 查进程，Linux 下 Wine 进程的 `/proc/<pid>/comm` 被内核截断到 15 字符，长 exe 名（如 `ZenlessZoneZero.exe`）查不到；且 `IsProcessPending` 遍历 `process.Threads` 在 Unix 上不可用，异常被 catch 后返回 `true`，等于所有进程都被判为挂起 → 切换游戏重查时恒为 null，状态退回未运行。修法：新增 `src/Starward.Linux/Games/RunningGameProcess.cs`，扫 `/proc` 以 comm 精确/15 字符截断匹配 + cmdline[0] 路径兜底，按会话过滤并取最早启动的同名进程；`IsProcessPending` 改读 `/proc/<pid>/stat` 的 state（`T`/`t` 判挂起）；`GameLauncherPage` 的 `RunningGameInfo` 兼容 ProcessName 已带 `.exe`。单测 5 passed；真机复验待做 |
-| F102 | **依赖引入收口（2026-12-20）**：依赖缺能力统一改为 fork 依赖源码改依赖（通用修复，不含 Starward 专属命名，范围不限 Uno）。Uno fork `QiE2035/uno` 分支 `linux-fixes`（`5f852a18`，从旧 `starward-linux` 整理提交信息并把 Starward 字样清出注释）、CommunityToolkit fork `QiE2035/Windows` 分支 `linux-fixes`（`ca03b890`，基于 `a6b4dc45` 把 6 个包按 Uno 7.0.65/net11.0 重建，子模块 tooling fork `03dd4494`）、tooling 子模块 fork。两个 fork 的 `build/linux-packages.sh` 产出 `.nupkg` + `SHA256SUMS`，发布到 GitHub Release（Uno tag `linux-fixes-7.0.65`、Windows tag `linux-fixes-8.2.251219`）。本仓库根 `forks.lock.json` 锁定 repo/branch/commit/URL/sha256，`tools/forks.sh sync` 下载校验到 `artifacts/forks-feed`（`verify` OK），根 `nuget.config` 设 `globalPackagesFolder=.nuget/packages` 和 `packageSourceMapping`（Uno 6 包 + `CommunityToolkit.WinUI.*` → `starward-forks`，其余 → `nuget.org`）。旧 `src/Starward/facade`、`tools/uno-ui-toolkit-shim`、`tools/mkfacade`、`tools/make-uno-facade.sh`、`tools/ilpatch`、`tools/patch-*.sh`、`tools/build-uno-fork.sh` 已删除；`~/.nuget/packages` 的 12 个 `.upstream` 原件已恢复并删除备份。验证：清空 `.nuget` 与 obj 后 `dotnet restore Starward.slnx` 成功且 `project.assets.json` 的 packageFolders 指向仓库内 `.nuget/packages`、`Uno.UI.dll` 哈希与 fork 构建产物一致、CTK 包为 `lib/net11.0` 重建版；`dotnet build Starward.slnx` 0 错误；真机隔离数据目录启动窗口 1500×845 渲染正常、日志无 `Uno.UI.Toolkit`/`BackgroundProperty`/`FrameworkTemplateBuilder` 异常。 |
+| F102 | **依赖引入收口（2026-12-20）**：依赖缺能力统一改为 fork 依赖源码改依赖（通用修复，不含 Starward 专属命名，范围不限 Uno）。Uno fork `QiE2035/uno` 分支 `linux-fixes`（基础整理 `5f852a18`，当前 `38200e97`，含 X11 修复 P3/P37/P38/P39；从旧 `starward-linux` 整理提交信息并把 Starward 字样清出注释）、CommunityToolkit fork `QiE2035/Windows` 分支 `linux-fixes`（`ca03b890`，基于 `a6b4dc45` 把 6 个包按 Uno 7.0.65/net11.0 重建，子模块 tooling fork `03dd4494`）、tooling 子模块 fork。两个 fork 的 `build/linux-packages.sh` 产出 `.nupkg` + `SHA256SUMS`，发布到 GitHub Release（Uno tag `linux-fixes-7.0.65`、Windows tag `linux-fixes-8.2.251219`）。本仓库根 `forks.lock.json` 锁定 repo/branch/commit/URL/sha256，`tools/forks.sh sync` 下载校验到 `artifacts/forks-feed`（`verify` OK），根 `nuget.config` 设 `globalPackagesFolder=.nuget/packages` 和 `packageSourceMapping`（Uno 6 包 + `CommunityToolkit.WinUI.*` → `starward-forks`，其余 → `nuget.org`）。旧 `src/Starward/facade`、`tools/uno-ui-toolkit-shim`、`tools/mkfacade`、`tools/make-uno-facade.sh`、`tools/ilpatch`、`tools/patch-*.sh`、`tools/build-uno-fork.sh` 已删除；`~/.nuget/packages` 的 12 个 `.upstream` 原件已恢复并删除备份。验证：清空 `.nuget` 与 obj 后 `dotnet restore Starward.slnx` 成功且 `project.assets.json` 的 packageFolders 指向仓库内 `.nuget/packages`、`Uno.UI.dll` 哈希与 fork 构建产物一致、CTK 包为 `lib/net11.0` 重建版；`dotnet build Starward.slnx` 0 错误；真机隔离数据目录启动窗口 1500×845 渲染正常、日志无 `Uno.UI.Toolkit`/`BackgroundProperty`/`FrameworkTemplateBuilder` 异常。 |
+| F103 | **原神过场动画资源管理在 Linux 打通（2026-12-20）**：① X11 窗口标题改用 `_NET_WM_NAME`（UTF8_STRING，`X11WindowWrapper`，Uno `9454abee`），新窗标题「Starward · 过场动画资源管理」正确；② X11 原生子窗口（WebKitGTK 视图）在宿主映射后重新置顶（`X11XamlRootHost` + `X11NativeElementHostingExtension`，Uno `b8103148`），页面不再被 XAML 内容窗口遮挡；③ B6 子资源握手用脚本消息桥（`X11NativeWebView.WebResourceRequested.cs` + `X11NativeWebView.cs`，Uno `6ac7a695`），`fetch` 经 `unoWebView` → `WebResourceRequested` → `__unoWebResourceBridgeDispatch`，避开 WebKitGTK 混合内容拦截；④ `CutsceneResourceWindow.xaml.cs` 的 `CNVideoPath/OSVideoPath` 与 `GenshinHotUpdateService.cs` 11 处反斜杠路径改 `Path.Combine`；⑤ 删除一集后崩溃的修复（Uno `38200e97`，P39）：`UserContentManagerOnScriptMessageReceived` 在两个早退分支前未 `GC.SuppressFinalize(value)`，JSValue 已随 `result.Dispose()` 释放而 wrapper finalizer 再次 `g_object_remove_toggle_ref` → SIGSEGV / GLib critical；现在在 `result.Dispose()` 后立即抑制 wrapper finalizer。真机隔离数据（`/tmp/sw-cutscene-verify`，`XDG_DATA_HOME` 重定向）打开「游戏设置 → 资源管理 → 管理资源」：页面显示「文件 310 / 310」「大小 47.20 GB / 47.20 GB」与按分类的 310 条资源，日志无异常。删除已验：取消一集（51 个 `.usm`、8.45 GB）并应用后进程存活、页面刷新「文件 259 / 310」「大小 38.75 GB / 47.20 GB」、`CutsceneBlockList.jsonl` 写入 51 个唯一项且与删除文件一致、日志无 critical/异常；测试后已从备份恢复 51 个文件并移除 blocklist（游戏目录恢复 310 个文件）。重建后的包内 `Uno.UI.WebView.X11.dll`（`90bc1a33…`，与 `.nuget/packages`、`artifacts/forks-feed` nupkg 一致）复验同一删除流程通过，`dotnet test Starward.slnx --no-build` 361/361。更新（下载/恢复）与 `GlobalHotUpdate` 判定待后续真机回归。 |

@@ -300,9 +300,13 @@ P3 之后这一条链就是应用本身（`dotnet run --project src/Starward`）
 `Assets/Template/GachaLog.xlsx`）、`Features/Gacha/ZZZGachaService.cs:376`（`ZZZGachaLog.xlsx`）、
 `Features/Update/UpdateWindow.xaml.cs:656`（更新日志样式 `Assets/Web/github-markdown.css`）、
 `Features/GameSetting/GenshinHDRLuminanceSettingDialog.xaml.cs:49-51`（HDR 校准三张图 `Scene.jxr`/`Sign.png`/`UI.jxr`）。
-同类但**未改**的一处：`Features/GameInstall/CutsceneResourceWindow.xaml.cs:112,114` 的
-`YuanShen_Data\StreamingAssets\VideoAssets\StandaloneWindows64` —— 那是**游戏安装目录内部**的 Windows 相对路径，
-dwp 前缀下游戏按 Windows 路径寻址，等 `GameInstall` 目录真机验收时再判断要不要转。
+同类后续已改的一处（2026-12-20）：`Features/GameInstall/CutsceneResourceWindow.xaml.cs` 的
+`CNVideoPath`/`OSVideoPath`（原 `YuanShen_Data\StreamingAssets\VideoAssets\StandaloneWindows64` 与
+`GenshinImpact_Data\...`）改成用 `Path.Combine` 拼目录段，`GameInstall/HotUpdate/GenshinHotUpdateService.cs`
+的 11 处反斜杠路径（`Persistent\ChannelName`、`StreamingAssets\res_versions_streaming` 等）同样改 `Path.Combine`。
+它们虽然是**游戏安装目录内部**的 Windows 相对路径，但 Starward 侧要用 Linux 的 `Directory/File` API 去查这些
+目录，反斜杠会被当文件名字符 → 枚举恒空或 `File.Exists` 恒 false。dwp 前缀下游戏自身仍按 Windows 路径寻址，
+两边互不影响。真机过场动画页已加载 310/310 条资源（`status.md` F103）。
 
 **第六个缝（安装路径与磁盘空间，2026-12-08）**：`InstallGameDialog.SetDefaultInstallationPath` 默认根目录取
 `Environment.SpecialFolder.ProgramFiles`，Linux 上它是空串，`Path.Combine("", "HoYoGame")` 不是绝对路径，
@@ -511,7 +515,7 @@ Skia 侧没有消息循环，改用 login1 的 `Lock`/`Unlock` 信号，**两个
 注意：用 `gdbus emit` 注入是为了在不锁真实桌面的前提下验证订阅，**真实设备上的发信号方是锁屏程序**；
 这也是验收口径里「按契约订阅、按实测证据记录」的例子。
 
-## 2.11 WebView provider 的两个实测缺口（2026-12-08）
+## 2.11 WebView provider 的实测缺口与修复（2026-12-08；2026-12-20 更新）
 
 2026-12-08 早先关于 WebView 的结论（白屏、自建件不可用）起飞于一次被撤下的登录页取证，全部作废后重测。
 现在的证据分两层：**provider 本身**与**上游消费者**。
@@ -520,13 +524,24 @@ Skia 侧没有消息循环，改用 login1 的 `Lock`/`Unlock` 信号，**两个
 |---|---|---|
 | provider 渲染 | 正常 | `STARWARD_PROBE=webview-retest STARWARD_PROBE_PAGE=local`：本地页中文 + 每 500 ms 的 JS 计时都画出来（截图色数 240，背景 `#102030`）；`STARWARD_PROBE_PAGE=filter` 打开真实过场动画页（`starward-static.scighost.com`），整页版式与中文均正确。包内官方 `Uno.UI.WebView.X11.dll` 与本地 Debug/Release 构建件结果一致 |
 | 上游消费者 | 打开即关 → 已修（P29） | 未实现 `ISupportsWebViewProfile` 时，`CutsceneResourceWindow` 在 `Profile.PreferredColorScheme = …` 抛 `NotImplementedException`，被 `catch` 吞掉后 `Close()`；补上之后窗口常驻（标题「过场动画资源管理」） |
-| 上游消费者 | 页面仍显示「无法连接 Starward」 | 该页用 `fetch("https://starward.local/…")` 与宿主握手；X11 provider 的 `WebResourceRequested` 只在 `ProcessNavigation` 里改写 URI，**子资源请求不进回环服务器**，握手必然超时 |
+| 上游消费者 | 页面握手已修（2026-12-20，P3） | 该页用 `fetch("https://starward.local/…")` 与宿主握手；X11 provider 的 `WebResourceRequested` 原先只在 `ProcessNavigation` 里改写 URI，**子资源请求不进回环服务器**。现在 document-start shim 拦截命中过滤器的 `fetch`，经 `unoWebView` 脚本消息桥交给同一个 `WebResourceRequested` 事件并回写响应（`__uno_resource_request` / `__uno_resource_response`）。WebKitGTK 会以混合内容拦截 https→http 回环，所以不能走 loopback。真机过场动画页加载 310/310 条资源（`status.md` F103）；XHR 尚未桥接 |
 
 `PreferredColorScheme` 的实现语义：值会被存下并回读，但 WebKitGTK 的 `prefers-color-scheme` 跟随进程 GTK 主题、
 没有 per-view 开关，所以页面配色不会变——这是后端限制，不是占位实现。
 
-要做子资源拦截，得在 provider 里挂 `webkit_web_context_register_uri_scheme` 或 WebKit 的 `send-request` 信号，
-属于 provider 级改动（登记为 `status.md` §3 阻塞表 B6，按裁决冻结）。
+子资源拦截的落地方式不是 `webkit_web_context_register_uri_scheme` / `send-request` 信号，而是脚本消息桥：
+页面 `fetch` → `unoWebView` → 宿主 `WebResourceRequested` → 同一桥回写 `Response`。`status.md` B6 已标解决。
+同轮真机还验证了 X11 窗口标题 UTF-8（`_NET_WM_NAME`，P37）与 WebView 原生子窗口置顶（P38）。
+
+2026-12-20 追加修复 P39（Uno `38200e97`）：删除过场动画一集时启动器崩溃。根因在
+`X11NativeWebView.cs` 的 `UserContentManagerOnScriptMessageReceived`：`result.Dispose()` 释放 JSValue 后，
+桥接请求（`TryHandleNativeResourceRequest`）与响应捕获（`TryHandleResponseCapture`）两条早退路径跳过
+`GC.SuppressFinalize(value)`，wrapper finalizer 随后对已释放对象调用 `g_object_remove_toggle_ref`
+（GLib critical / SIGSEGV，随后 .NET 报 stack smashing 并 abort）。修复把 `GC.SuppressFinalize(value)`
+移到 `result.Dispose()` 之后、所有早退分支之前。真机隔离数据删除一集（51 个 `.usm`、8.45 GB）并应用后，
+进程存活，页面刷新为「文件 259 / 310」「大小 38.75 GB / 47.20 GB」，`CutsceneBlockList.jsonl` 写入
+51 个唯一条目且与删除文件一致，日志无 critical/异常；测试后已从 `/home/qie2035/Games/hk4e_cn-bak`
+恢复 51 个文件并移除 blocklist。过场动画的更新（下载/恢复）与热更新判定仍未真机回归。
 
 ## 2.12 平台层（`src/Starward.Linux`）的目录性质（2026-12-09 定案）
 
