@@ -1,4 +1,5 @@
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -35,30 +36,55 @@ public sealed class ReleaseDownloader
             throw new ArgumentException("GitHub 仓库格式应为 owner/repo。", nameof(repository));
         }
         string url = $"https://api.github.com/repos/{repository.Trim()}/releases/latest";
-        using var response = await _http.GetAsync(url, cancellationToken).ConfigureAwait(false);
-        string body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode)
+        Exception? lastError = null;
+        for (int attempt = 0; attempt < 3; attempt++)
         {
-            string detail = TryReadMessage(body) ?? ((int)response.StatusCode).ToString();
-            throw new InvalidOperationException($"获取 {repository} 最新发布失败：{detail}");
-        }
-
-        using var document = JsonDocument.Parse(body);
-        var root = document.RootElement;
-        string tag = root.TryGetProperty("tag_name", out var tagElement) ? tagElement.GetString() ?? "" : "";
-        if (root.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
-        {
-            foreach (var asset in assets.EnumerateArray())
+            cancellationToken.ThrowIfCancellationRequested();
+            try
             {
-                string name = asset.TryGetProperty("name", out var nameElement) ? nameElement.GetString() ?? "" : "";
-                string download = asset.TryGetProperty("browser_download_url", out var urlElement) ? urlElement.GetString() ?? "" : "";
-                if (!string.IsNullOrWhiteSpace(name) && !string.IsNullOrWhiteSpace(download) && assetFilter(name))
+                using var response = await _http.GetAsync(url, cancellationToken).ConfigureAwait(false);
+                string body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                if (!response.IsSuccessStatusCode)
                 {
-                    return new ReleaseAsset(tag, name, download);
+                    string detail = TryReadMessage(body) ?? ((int)response.StatusCode).ToString();
+                    var error = new InvalidOperationException($"获取 {repository} 最新发布失败：{detail}");
+                    int code = (int)response.StatusCode;
+                    if ((code is 403 or 429 || code >= 500) && attempt < 2)
+                    {
+                        lastError = error;
+                        Logger.Warn($"GitHub release API {repository} returned {code}; retrying ({attempt + 1}/3).");
+                        await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken).ConfigureAwait(false);
+                        continue;
+                    }
+                    throw error;
                 }
+
+                using var document = JsonDocument.Parse(body);
+                var root = document.RootElement;
+                string tag = root.TryGetProperty("tag_name", out var tagElement) ? tagElement.GetString() ?? "" : "";
+                if (root.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var asset in assets.EnumerateArray())
+                    {
+                        string name = asset.TryGetProperty("name", out var nameElement) ? nameElement.GetString() ?? "" : "";
+                        string download = asset.TryGetProperty("browser_download_url", out var urlElement) ? urlElement.GetString() ?? "" : "";
+                        if (!string.IsNullOrWhiteSpace(name) && !string.IsNullOrWhiteSpace(download) && assetFilter(name))
+                        {
+                            return new ReleaseAsset(tag, name, download);
+                        }
+                    }
+                }
+                throw new InvalidOperationException($"{repository} 的最新发布中没有可用的下载文件。");
+            }
+            catch (Exception ex) when ((ex is HttpRequestException or IOException or TaskCanceledException)
+                && !cancellationToken.IsCancellationRequested && attempt < 2)
+            {
+                lastError = ex;
+                Logger.Warn($"GitHub release API {repository} failed; retrying ({attempt + 1}/3): {ex.Message}");
+                await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken).ConfigureAwait(false);
             }
         }
-        throw new InvalidOperationException($"{repository} 的最新发布中没有可用的下载文件。");
+        throw lastError ?? new InvalidOperationException($"获取 {repository} 最新发布失败。");
     }
 
     public async Task<DownloadedRelease> DownloadLatestAsync(
@@ -71,28 +97,68 @@ public sealed class ReleaseDownloader
         var asset = await GetLatestAssetAsync(repository, assetFilter, cancellationToken).ConfigureAwait(false);
         Directory.CreateDirectory(downloadDirectory);
         string file = Path.Combine(downloadDirectory, Guid.NewGuid().ToString("N") + "-" + SanitizeFileName(asset.Name));
+        Exception? lastError = null;
         try
         {
-            using var response = await _http.GetAsync(asset.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-                .ConfigureAwait(false);
-            response.EnsureSuccessStatusCode();
-            long total = response.Content.Headers.ContentLength ?? -1;
-            await using var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-            await using var target = File.Create(file);
-            byte[] buffer = new byte[81920];
-            long done = 0;
-            int read;
-            while ((read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+            // Large Proton archives can lose the TLS connection several times on a flaky link;
+            // resume from the bytes already on disk instead of restarting the whole download.
+            for (int attempt = 0; attempt < 600; attempt++)
             {
-                await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
-                done += read;
-                if (total > 0)
+                cancellationToken.ThrowIfCancellationRequested();
+                long existing = File.Exists(file) ? new FileInfo(file).Length : 0;
+                try
                 {
-                    progress?.Report(Math.Clamp((double)done / total, 0, 1));
+                    using var request = new HttpRequestMessage(HttpMethod.Get, asset.DownloadUrl);
+                    if (existing > 0)
+                    {
+                        request.Headers.Range = new RangeHeaderValue(existing, null);
+                    }
+                    using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+                        .ConfigureAwait(false);
+                    bool resume = existing > 0 && response.StatusCode == System.Net.HttpStatusCode.PartialContent;
+                    response.EnsureSuccessStatusCode();
+                    if (!resume)
+                    {
+                        existing = 0;
+                    }
+                    long total = response.Content.Headers.ContentRange?.Length
+                        ?? (response.Content.Headers.ContentLength is long length ? existing + length : -1);
+                    await using var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+                    await using var target = new FileStream(
+                        file,
+                        resume ? FileMode.Append : FileMode.Create,
+                        FileAccess.Write,
+                        FileShare.None,
+                        81920,
+                        useAsync: true);
+                    byte[] buffer = new byte[81920];
+                    long done = existing;
+                    int read;
+                    while ((read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+                    {
+                        await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+                        done += read;
+                        if (total > 0)
+                        {
+                            progress?.Report(Math.Clamp((double)done / total, 0, 1));
+                        }
+                    }
+                    await target.FlushAsync(cancellationToken).ConfigureAwait(false);
+                    progress?.Report(1);
+                    return new DownloadedRelease(asset, file);
+                }
+                catch (Exception ex) when ((ex is HttpRequestException or IOException or TaskCanceledException)
+                    && !cancellationToken.IsCancellationRequested && attempt < 599)
+                {
+                    lastError = ex;
+                    if (attempt == 0 || (attempt + 1) % 10 == 0)
+                    {
+                        Logger.Warn($"Download of {asset.Name} interrupted at {existing} bytes; retrying ({attempt + 1}/600): {ex.Message}");
+                    }
+                    await Task.Delay(TimeSpan.FromMilliseconds(250), cancellationToken).ConfigureAwait(false);
                 }
             }
-            progress?.Report(1);
-            return new DownloadedRelease(asset, file);
+            throw lastError ?? new IOException($"下载 {asset.Name} 失败。");
         }
         catch
         {

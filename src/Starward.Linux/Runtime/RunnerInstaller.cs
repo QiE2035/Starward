@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 
 namespace Starward.Linux.Runtime;
@@ -34,11 +35,7 @@ public sealed class RunnerInstaller
             string downloadDirectory = Path.Combine(Path.GetDirectoryName(_runtimesRoot)!, ".runtime-downloads");
             var downloaded = await _releases.DownloadLatestAsync(
                 repository,
-                name => (name.StartsWith("GE-Proton", StringComparison.OrdinalIgnoreCase)
-                        || name.StartsWith("Proton", StringComparison.OrdinalIgnoreCase))
-                    && (name.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase)
-                        || name.EndsWith(".tar.xz", StringComparison.OrdinalIgnoreCase)
-                        || name.EndsWith(".tar.zst", StringComparison.OrdinalIgnoreCase)),
+                IsCompatibleArchive,
                 downloadDirectory,
                 progress: null,
                 cancellationToken).ConfigureAwait(false);
@@ -106,6 +103,34 @@ public sealed class RunnerInstaller
 
     private static bool IsProtonRoot(string directory) =>
         File.Exists(Path.Combine(directory, "proton")) && Directory.Exists(Path.Combine(directory, "files"));
+
+    /// <summary>
+    /// Proton releases ship one archive per CPU architecture. GitHub returns assets in the
+    /// release's upload order, so a filter that only checks the name prefix would install an
+    /// aarch64 archive on x86_64 when it happens to be listed first.
+    /// </summary>
+    internal static bool IsCompatibleArchive(string name)
+    {
+        bool isProtonArchive = (name.StartsWith("GE-Proton", StringComparison.OrdinalIgnoreCase)
+                || name.StartsWith("Proton", StringComparison.OrdinalIgnoreCase))
+            && (name.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase)
+                || name.EndsWith(".tar.xz", StringComparison.OrdinalIgnoreCase)
+                || name.EndsWith(".tar.zst", StringComparison.OrdinalIgnoreCase));
+        if (!isProtonArchive)
+        {
+            return false;
+        }
+
+        string lower = name.ToLowerInvariant();
+        bool isArm = lower.Contains("aarch64") || lower.Contains("arm64") || lower.Contains("armv");
+        bool isX64 = lower.Contains("x86_64") || lower.Contains("x64") || lower.Contains("amd64");
+        return RuntimeInformation.ProcessArchitecture switch
+        {
+            Architecture.X64 => !isArm,
+            Architecture.Arm64 => !isX64,
+            _ => true,
+        };
+    }
 
     private static string? FindProtonRoot(string staging)
     {
