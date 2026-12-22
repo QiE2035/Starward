@@ -3331,4 +3331,43 @@
   <data name="GameLauncherPage_DebugShellNotRunning" xml:space="preserve">
     <value>游戏未运行，无法打开调试 shell。</value>
   </data>
+  <data name="GameLauncherPage_SwitchChannel" xml:space="preserve">
+    <value>切换区服</value>
+  </data>
+  <data name="GameLauncherPage_ChannelOfficial" xml:space="preserve">
+    <value>官服</value>
+  </data>
+  <data name="GameLauncherPage_ChannelBilibili" xml:space="preserve">
+    <value>B 服</value>
+  </data>
+  <data name="GameLauncherPage_SwitchChannelWithCurrent" xml:space="preserve">
+    <value>切换区服（当前：{0}）</value>
+  </data>
+  <data name="GameLauncherPage_CurrentChannelFormat" xml:space="preserve">
+    <value>当前区服：{0}（channel={1}）</value>
+  </data>
+  <data name="GameLauncherPage_TargetChannel" xml:space="preserve">
+    <value>目标区服</value>
+  </data>
+  <data name="GameLauncherPage_SwitchChannelDescription" xml:space="preserve">
+    <value>只修改 config.ini 中 [General] 下的 channel 这一行；不重装客户端，也不改动 prefix 与其余配置。</value>
+  </data>
+  <data name="GameLauncherPage_SwitchChannelSdkHint" xml:space="preserve">
+    <value>未检测到渠道 SDK（config.ini 缺少 sdk_version）。切换到 B 服后若无法启动或登录异常，请使用「安装 B 服客户端」补全客户端，而不是只切换 channel。</value>
+  </data>
+  <data name="GameLauncherPage_SwitchChannelBusy" xml:space="preserve">
+    <value>游戏正在运行或安装/更新中，请先退出游戏或等待任务完成后再切换区服。</value>
+  </data>
+  <data name="GameLauncherPage_ChannelUnavailable" xml:space="preserve">
+    <value>无法从 config.ini 读取 channel，未执行切换。</value>
+  </data>
+  <data name="GameLauncherPage_SwitchChannelConfirm" xml:space="preserve">
+    <value>确认切换</value>
+  </data>
+  <data name="GameLauncherPage_SwitchChannelSuccess" xml:space="preserve">
+    <value>已切换区服：{0}。原 config.ini 已备份。</value>
+  </data>
+  <data name="GameLauncherPage_SwitchChannelFailed" xml:space="preserve">
+    <value>切换区服失败：{0}</value>
+  </data>
 </root>

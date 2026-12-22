@@ -3331,4 +3331,43 @@ After retrieving the data, you can save it to the database in any language or ex
   <data name="GameLauncherPage_DebugShellNotRunning" xml:space="preserve">
     <value>The game is not running, so the debug shell is unavailable.</value>
   </data>
+  <data name="GameLauncherPage_SwitchChannel" xml:space="preserve">
+    <value>Switch server</value>
+  </data>
+  <data name="GameLauncherPage_ChannelOfficial" xml:space="preserve">
+    <value>Official</value>
+  </data>
+  <data name="GameLauncherPage_ChannelBilibili" xml:space="preserve">
+    <value>Bilibili</value>
+  </data>
+  <data name="GameLauncherPage_SwitchChannelWithCurrent" xml:space="preserve">
+    <value>Switch server (current: {0})</value>
+  </data>
+  <data name="GameLauncherPage_CurrentChannelFormat" xml:space="preserve">
+    <value>Current server: {0} (channel={1})</value>
+  </data>
+  <data name="GameLauncherPage_TargetChannel" xml:space="preserve">
+    <value>Target server</value>
+  </data>
+  <data name="GameLauncherPage_SwitchChannelDescription" xml:space="preserve">
+    <value>Only the channel line under [General] in config.ini is changed. The client installation and prefix are left untouched.</value>
+  </data>
+  <data name="GameLauncherPage_SwitchChannelSdkHint" xml:space="preserve">
+    <value>No channel SDK was detected in config.ini (sdk_version is missing). After switching to Bilibili, if the game fails to start or login, use "Install Bilibili client" to add the Bilibili client files instead of only switching channel.</value>
+  </data>
+  <data name="GameLauncherPage_SwitchChannelBusy" xml:space="preserve">
+    <value>The game is running or being installed/updated. Exit the game or wait for the task to finish before switching servers.</value>
+  </data>
+  <data name="GameLauncherPage_ChannelUnavailable" xml:space="preserve">
+    <value>Cannot read channel from config.ini; server was not switched.</value>
+  </data>
+  <data name="GameLauncherPage_SwitchChannelConfirm" xml:space="preserve">
+    <value>Switch</value>
+  </data>
+  <data name="GameLauncherPage_SwitchChannelSuccess" xml:space="preserve">
+    <value>Server switched: {0}. The original config.ini was backed up.</value>
+  </data>
+  <data name="GameLauncherPage_SwitchChannelFailed" xml:space="preserve">
+    <value>Switch server failed: {0}</value>
+  </data>
 </root>

@@ -9605,5 +9605,122 @@ namespace Starward.Language {
                 return ResourceManager.GetString("GameLauncherPage_DebugShellNotRunning", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   查找类似 Switch server 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherPage_SwitchChannel {
+            get {
+                return ResourceManager.GetString("GameLauncherPage_SwitchChannel", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Official 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherPage_ChannelOfficial {
+            get {
+                return ResourceManager.GetString("GameLauncherPage_ChannelOfficial", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Bilibili 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherPage_ChannelBilibili {
+            get {
+                return ResourceManager.GetString("GameLauncherPage_ChannelBilibili", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Switch server (current: {0}) 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherPage_SwitchChannelWithCurrent {
+            get {
+                return ResourceManager.GetString("GameLauncherPage_SwitchChannelWithCurrent", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Current server: {0} (channel={1}) 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherPage_CurrentChannelFormat {
+            get {
+                return ResourceManager.GetString("GameLauncherPage_CurrentChannelFormat", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Target server 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherPage_TargetChannel {
+            get {
+                return ResourceManager.GetString("GameLauncherPage_TargetChannel", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Only the channel line under [General] in config.ini is changed. The client installation and prefix are left untouched. 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherPage_SwitchChannelDescription {
+            get {
+                return ResourceManager.GetString("GameLauncherPage_SwitchChannelDescription", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 No channel SDK was detected in config.ini (sdk_version is missing). After switching to Bilibili, if the game fails to start or login, use &quot;Install Bilibili client&quot; to add the Bilibili client files instead of only switching channel. 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherPage_SwitchChannelSdkHint {
+            get {
+                return ResourceManager.GetString("GameLauncherPage_SwitchChannelSdkHint", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 The game is running or being installed/updated. Exit the game or wait for the task to finish before switching servers. 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherPage_SwitchChannelBusy {
+            get {
+                return ResourceManager.GetString("GameLauncherPage_SwitchChannelBusy", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Cannot read channel from config.ini; server was not switched. 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherPage_ChannelUnavailable {
+            get {
+                return ResourceManager.GetString("GameLauncherPage_ChannelUnavailable", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Switch 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherPage_SwitchChannelConfirm {
+            get {
+                return ResourceManager.GetString("GameLauncherPage_SwitchChannelConfirm", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Server switched: {0}. The original config.ini was backed up. 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherPage_SwitchChannelSuccess {
+            get {
+                return ResourceManager.GetString("GameLauncherPage_SwitchChannelSuccess", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Switch server failed: {0} 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherPage_SwitchChannelFailed {
+            get {
+                return ResourceManager.GetString("GameLauncherPage_SwitchChannelFailed", resourceCulture);
+            }
+        }
     }
 }

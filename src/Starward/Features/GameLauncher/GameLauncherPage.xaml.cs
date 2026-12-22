@@ -4,7 +4,9 @@ using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
+using Microsoft.UI.Xaml.Media;
 using Starward.Core;
 using Starward.Core.HoYoPlay;
 using Starward.Features.Background;
@@ -14,6 +16,9 @@ using Starward.Features.Overlay;
 using Starward.Features.ViewHost;
 using Starward.GameInstall;
 using Starward.Helpers;
+using Starward.Linux.Platform;
+using GameConfigIni = Starward.Linux.Games.GameConfigIni;
+using RuntimeChannelSwitch = Starward.Linux.Games.RuntimeChannelSwitch;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -92,6 +97,7 @@ public sealed partial class GameLauncherPage : PageBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(InstalledLocateGameEnabled))]
     [NotifyPropertyChangedFor(nameof(ShowDebugShellButton))]
+    [NotifyPropertyChangedFor(nameof(ShowChannelSwitchButton))]
     public partial GameState GameState { get; set; }
 
 
@@ -101,6 +107,30 @@ public sealed partial class GameLauncherPage : PageBase
     /// </summary>
     public bool ShowDebugShellButton => GameState is GameState.StartGame or GameState.GameIsRunning or GameState.UpdateGame or GameState.UpdatePlugin;
 
+
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowChannelSwitchButton))]
+    [NotifyPropertyChangedFor(nameof(ChannelSwitchSummary))]
+    [NotifyPropertyChangedFor(nameof(ChannelSwitchToolTip))]
+    public partial int? CurrentGameChannel { get; set; }
+
+
+    /// <summary>
+    /// 运行期区服切换只适用于仍使用官服/B 服客户端的国服游戏；
+    /// 当前 channel 无法识别（例如自定义渠道）时不显示入口。
+    /// </summary>
+    public bool ShowChannelSwitchButton => RuntimeChannelSwitch.Supports(CurrentGameBiz)
+        && (GameState is GameState.StartGame or GameState.GameIsRunning or GameState.UpdateGame or GameState.UpdatePlugin)
+        && (CurrentGameChannel is RuntimeChannelSwitch.OfficialChannel or RuntimeChannelSwitch.BilibiliChannel);
+
+
+    public string ChannelSwitchSummary => CurrentGameChannel == RuntimeChannelSwitch.BilibiliChannel
+        ? Lang.GameLauncherPage_ChannelBilibili
+        : Lang.GameLauncherPage_ChannelOfficial;
+
+
+    public string ChannelSwitchToolTip => string.Format(Lang.GameLauncherPage_SwitchChannelWithCurrent, ChannelSwitchSummary);
 
 
     [RelayCommand]
@@ -207,7 +237,17 @@ public sealed partial class GameLauncherPage : PageBase
     #region Game Version
 
 
-    public string? GameInstallPath { get; set => SetProperty(ref field, value); }
+    public string? GameInstallPath
+    {
+        get;
+        set
+        {
+            if (SetProperty(ref field, value))
+            {
+                OnPropertyChanged(nameof(ShowChannelSwitchButton));
+            }
+        }
+    }
 
     /// <summary>
     /// 可移动存储设备提示
@@ -279,6 +319,7 @@ public sealed partial class GameLauncherPage : PageBase
 
             GameInstallPath = GameLauncherService.GetGameInstallPath(CurrentGameId, out bool storageRemoved);
             IsInstallPathRemovableTipEnabled = storageRemoved;
+            UpdateChannelSwitchState();
             if (GameInstallPath is null || storageRemoved)
             {
                 if (await CheckGameReservationAsync(cancellation))
@@ -657,6 +698,170 @@ public sealed partial class GameLauncherPage : PageBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Open debug shell");
+            InAppToast.MainWindow?.Error(ex);
+        }
+    }
+
+
+    private void UpdateChannelSwitchState()
+    {
+        try
+        {
+            CurrentGameChannel = RuntimeChannelSwitch.Supports(CurrentGameBiz) && !string.IsNullOrWhiteSpace(GameInstallPath)
+                ? RuntimeChannelSwitch.ReadChannel(GameInstallPath)
+                : null;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Read runtime channel");
+            CurrentGameChannel = null;
+        }
+    }
+
+
+    private static string ChannelDisplayName(int channel) => channel switch
+    {
+        RuntimeChannelSwitch.OfficialChannel => Lang.GameLauncherPage_ChannelOfficial,
+        RuntimeChannelSwitch.BilibiliChannel => Lang.GameLauncherPage_ChannelBilibili,
+        _ => channel.ToString(),
+    };
+
+
+    [RelayCommand]
+    private async Task SwitchChannelAsync()
+    {
+        if (GameState is GameState.GameIsRunning or GameState.Installing)
+        {
+            InAppToast.MainWindow?.Warning(Lang.GameLauncherPage_SwitchChannel, Lang.GameLauncherPage_SwitchChannelBusy);
+            return;
+        }
+
+        try
+        {
+            string? installPath = GameInstallPath;
+            if (string.IsNullOrWhiteSpace(installPath) || !RuntimeChannelSwitch.Supports(CurrentGameBiz))
+            {
+                return;
+            }
+
+            int? current = RuntimeChannelSwitch.ReadChannel(installPath);
+            if (current is not (RuntimeChannelSwitch.OfficialChannel or RuntimeChannelSwitch.BilibiliChannel))
+            {
+                InAppToast.MainWindow?.Warning(Lang.GameLauncherPage_SwitchChannel, Lang.GameLauncherPage_ChannelUnavailable);
+                return;
+            }
+
+            string configPath = Path.Combine(installPath, "config.ini");
+            string? sdkVersion = GameConfigIni.ReadValue(configPath, "General", "sdk_version");
+            var officialItem = new ComboBoxItem
+            {
+                Content = Lang.GameLauncherPage_ChannelOfficial,
+                Tag = RuntimeChannelSwitch.OfficialChannel,
+            };
+            var bilibiliItem = new ComboBoxItem
+            {
+                Content = Lang.GameLauncherPage_ChannelBilibili,
+                Tag = RuntimeChannelSwitch.BilibiliChannel,
+            };
+            var targetCombo = new ComboBox
+            {
+                Header = Lang.GameLauncherPage_TargetChannel,
+                MinWidth = 220,
+                HorizontalAlignment = HorizontalAlignment.Left,
+            };
+            targetCombo.Items.Add(officialItem);
+            targetCombo.Items.Add(bilibiliItem);
+            targetCombo.SelectedItem = current.Value == RuntimeChannelSwitch.BilibiliChannel ? officialItem : bilibiliItem;
+
+            var sdkHint = new TextBlock
+            {
+                Text = Lang.GameLauncherPage_SwitchChannelSdkHint,
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = Application.Current.Resources["SystemFillColorCautionBrush"] as Brush,
+                Visibility = Visibility.Collapsed,
+            };
+            var errorText = new TextBlock
+            {
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = Application.Current.Resources["SystemFillColorCriticalBrush"] as Brush,
+                Visibility = Visibility.Collapsed,
+            };
+            var panel = new StackPanel { Spacing = 12 };
+            panel.Children.Add(new TextBlock
+            {
+                Text = string.Format(Lang.GameLauncherPage_CurrentChannelFormat, ChannelDisplayName(current.Value), current.Value),
+                TextWrapping = TextWrapping.Wrap,
+            });
+            panel.Children.Add(new TextBlock
+            {
+                Text = Lang.GameLauncherPage_SwitchChannelDescription,
+                TextWrapping = TextWrapping.Wrap,
+            });
+            panel.Children.Add(targetCombo);
+            panel.Children.Add(sdkHint);
+            panel.Children.Add(errorText);
+
+            void UpdateSdkHint()
+            {
+                int selected = targetCombo.SelectedItem is ComboBoxItem { Tag: int value } ? value : 0;
+                sdkHint.Visibility = selected == RuntimeChannelSwitch.BilibiliChannel && string.IsNullOrWhiteSpace(sdkVersion)
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+            }
+            targetCombo.SelectionChanged += (_, _) =>
+            {
+                errorText.Visibility = Visibility.Collapsed;
+                UpdateSdkHint();
+            };
+            UpdateSdkHint();
+
+            Starward.Linux.Games.RuntimeChannelSwitchResult? result = null;
+            var dialog = new ContentDialog
+            {
+                XamlRoot = XamlRoot,
+                Title = Lang.GameLauncherPage_SwitchChannel,
+                Content = panel,
+                PrimaryButtonText = Lang.GameLauncherPage_SwitchChannelConfirm,
+                CloseButtonText = Lang.Common_Cancel,
+                DefaultButton = ContentDialogButton.Primary,
+            };
+            dialog.PrimaryButtonClick += (_, args) =>
+            {
+                if (targetCombo.SelectedItem is not ComboBoxItem { Tag: int target })
+                {
+                    args.Cancel = true;
+                    return;
+                }
+                try
+                {
+                    result = RuntimeChannelSwitch.Switch(
+                        CurrentGameBiz,
+                        installPath,
+                        target,
+                        LinuxStartup.Paths.PrefixesDirectory);
+                    _logger.LogInformation("Switch channel to {Channel}, backup: {Backup}", target, result.Change.BackupPath);
+                }
+                catch (Exception ex)
+                {
+                    args.Cancel = true;
+                    errorText.Text = string.Format(Lang.GameLauncherPage_SwitchChannelFailed, ex.Message);
+                    errorText.Visibility = Visibility.Visible;
+                    _logger.LogError(ex, "Switch channel");
+                }
+            };
+            await dialog.ShowAsync();
+
+            if (result is not null)
+            {
+                UpdateChannelSwitchState();
+                InAppToast.MainWindow?.Success(
+                    Lang.GameLauncherPage_SwitchChannel,
+                    string.Format(Lang.GameLauncherPage_SwitchChannelSuccess, ChannelDisplayName(result.Change.NewChannel)));
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Switch channel");
             InAppToast.MainWindow?.Error(ex);
         }
     }

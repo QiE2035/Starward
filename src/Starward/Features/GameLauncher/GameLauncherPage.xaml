@@ -223,6 +223,26 @@
                     Visibility="{x:Bind ShowDebugShellButton}">
                 <FontIcon FontSize="16" Glyph="&#xE756;" />
             </Button>
+            <!--  运行期区服切换（Linux 新增入口，只改 config.ini 的 channel）  -->
+            <StackPanel Spacing="2"
+                        Visibility="{x:Bind ShowChannelSwitchButton, Mode=OneWay}">
+                <Button x:Name="Button_SwitchChannel"
+                        Width="40"
+                        Height="40"
+                        Padding="0"
+                        AutomationProperties.Name="{x:Bind ChannelSwitchToolTip, Mode=OneWay}"
+                        BorderThickness="0"
+                        Command="{x:Bind SwitchChannelCommand}"
+                        CornerRadius="8"
+                        Style="{ThemeResource DateTimePickerFlyoutButtonStyle}"
+                        ToolTipService.ToolTip="{x:Bind ChannelSwitchToolTip, Mode=OneWay}">
+                    <FontIcon FontSize="16" Glyph="&#xE8AB;" />
+                </Button>
+                <TextBlock HorizontalAlignment="Center"
+                           FontSize="10"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           Text="{x:Bind ChannelSwitchSummary, Mode=OneWay}" />
+            </StackPanel>
         </StackPanel>
 
     </Grid>
