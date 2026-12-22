@@ -3325,4 +3325,10 @@
   <data name="GameLauncherSettingDialog_ExtraProgramsEmpty" xml:space="preserve">
     <value>此游戏暂无附加程序。</value>
   </data>
+  <data name="GameLauncherPage_DebugShell" xml:space="preserve">
+    <value>调试 shell</value>
+  </data>
+  <data name="GameLauncherPage_DebugShellNotRunning" xml:space="preserve">
+    <value>游戏未运行，无法打开调试 shell。</value>
+  </data>
 </root>

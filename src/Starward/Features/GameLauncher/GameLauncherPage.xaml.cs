@@ -91,7 +91,15 @@ public sealed partial class GameLauncherPage : PageBase
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(InstalledLocateGameEnabled))]
+    [NotifyPropertyChangedFor(nameof(ShowDebugShellButton))]
     public partial GameState GameState { get; set; }
+
+
+    /// <summary>
+    /// The debug shell shares the game's Proton environment, so it is only meaningful
+    /// once the game client is installed.
+    /// </summary>
+    public bool ShowDebugShellButton => GameState is GameState.StartGame or GameState.GameIsRunning or GameState.UpdateGame or GameState.UpdatePlugin;
 
 
 
@@ -618,6 +626,37 @@ public sealed partial class GameLauncherPage : PageBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Start game");
+            InAppToast.MainWindow?.Error(ex);
+        }
+    }
+
+
+    [RelayCommand]
+    private async Task OpenDebugShellAsync()
+    {
+        if (GameState is not GameState.GameIsRunning)
+        {
+            InAppToast.MainWindow?.Warning(Lang.GameLauncherPage_DebugShell, Lang.GameLauncherPage_DebugShellNotRunning);
+            return;
+        }
+
+        try
+        {
+            string? installPath = GameLauncherService.GetGameInstallPath(CurrentGameId);
+            if (string.IsNullOrWhiteSpace(installPath))
+            {
+                InAppToast.MainWindow?.Warning(Lang.GameLauncherPage_DebugShell, Lang.GameLauncherPage_DebugShellNotRunning);
+                return;
+            }
+
+            string exeName = await _gameLauncherService.GetGameExeNameAsync(CurrentGameId, UnloadCancellationToken);
+            var process = new Starward.Linux.Games.GameLaunchService()
+                .StartDebugShell(CurrentGameBiz, Path.Join(installPath, exeName));
+            process.Dispose();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Open debug shell");
             InAppToast.MainWindow?.Error(ex);
         }
     }

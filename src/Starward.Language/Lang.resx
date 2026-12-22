@@ -3325,4 +3325,10 @@ After retrieving the data, you can save it to the database in any language or ex
   <data name="GameLauncherSettingDialog_ExtraProgramsEmpty" xml:space="preserve">
     <value>No extra programs for this game.</value>
   </data>
+  <data name="GameLauncherPage_DebugShell" xml:space="preserve">
+    <value>Debug shell</value>
+  </data>
+  <data name="GameLauncherPage_DebugShellNotRunning" xml:space="preserve">
+    <value>The game is not running, so the debug shell is unavailable.</value>
+  </data>
 </root>

@@ -82,6 +82,7 @@ public sealed class DebugShellTests
 
             Assert.NotNull(terminal);
             Assert.Equal("xterm", terminal!.Executable);
+            Assert.Equal(Path.GetFullPath(Path.Combine(folder, "xterm")), terminal.ResolvedPath);
         }
         finally
         {
@@ -115,6 +116,10 @@ public sealed class DebugShellTests
         Assert.Contains("-u", arguments);
         Assert.Contains("UMU_ID", arguments);
         Assert.Equal("/bin/bash", arguments[^1]);
+        var list = arguments.ToList();
+        Assert.True(
+            list.LastIndexOf("-u") < list.FindIndex(x => x.Contains('=')),
+            "GNU env rejects -u after NAME=VALUE.");
     }
 
     [Fact]

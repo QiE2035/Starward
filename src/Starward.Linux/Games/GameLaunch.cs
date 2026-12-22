@@ -177,6 +177,44 @@ public sealed class GameLaunchService
         return ExtraProgramLauncher.Start(program with { GameBiz = gameBiz.Value }, plan, fullInstallDirectory);
     }
 
+    /// <summary>
+    /// Opens the user's terminal in a shell that shares the game's Proton environment and prefix.
+    /// This is an explicit diagnostic request, so spawning the terminal is the feature itself.
+    /// </summary>
+    public System.Diagnostics.Process StartDebugShell(GameBiz gameBiz, string executablePath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(executablePath);
+
+        var terminal = DebugShell.Resolve()
+            ?? throw new InvalidOperationException("未找到可用的终端模拟器（konsole/gnome-terminal/kgx/alacritty/kitty/foot/xterm）。");
+        if (string.IsNullOrWhiteSpace(terminal.ResolvedPath))
+        {
+            throw new InvalidOperationException($"终端 '{terminal.Executable}' 的绝对路径无法解析。");
+        }
+
+        var runtime = ResolveRuntime()
+            ?? throw new InvalidOperationException("没有可用的 Proton 运行时，先在「运行环境」页安装或指定一个。");
+        var fullExecutable = Path.GetFullPath(executablePath);
+        var installDirectory = Path.GetDirectoryName(fullExecutable)
+            ?? throw new ArgumentException("The executable has no parent directory.", nameof(executablePath));
+        if (!Directory.Exists(installDirectory))
+        {
+            throw new DirectoryNotFoundException($"游戏安装目录不存在：{installDirectory}");
+        }
+
+        var prefixKey = GamePrefixName.For(gameBiz);
+        var plan = BuildPlan(runtime, prefixKey, installDirectory, fullExecutable, []);
+        var arguments = DebugShell.BuildArguments(terminal, plan);
+        var runner = new ProcessRunner(new RuntimeExecutablePolicy([runtime.RootDirectory], [terminal.ResolvedPath]));
+        var request = new ProcessRequest(
+            new ExecutableSpec(terminal.ResolvedPath, terminal.Executable),
+            arguments,
+            plan.WorkingDirectory,
+            plan.Environment,
+            EnvironmentToRemove: plan.EnvironmentToUnset);
+        return runner.Start(request);
+    }
+
     private ProtonLaunchPlan BuildPlan(
         ProtonRuntime runtime,
         string prefixKey,

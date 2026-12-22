@@ -209,6 +209,20 @@
             <sfgd:DailyNoteButton Width="40"
                                   Height="40"
                                   CurrentGameId="{x:Bind CurrentGameId}" />
+            <!--  调试 shell（Linux 新增入口，同游戏 Proton 环境）  -->
+            <Button x:Name="Button_DebugShell"
+                    Width="40"
+                    Height="40"
+                    Padding="0"
+                    AutomationProperties.Name="{x:Bind lang:Lang.GameLauncherPage_DebugShell, Mode=OneTime}"
+                    BorderThickness="0"
+                    Command="{x:Bind OpenDebugShellCommand}"
+                    CornerRadius="8"
+                    Style="{ThemeResource DateTimePickerFlyoutButtonStyle}"
+                    ToolTipService.ToolTip="{x:Bind lang:Lang.GameLauncherPage_DebugShell, Mode=OneTime}"
+                    Visibility="{x:Bind ShowDebugShellButton}">
+                <FontIcon FontSize="16" Glyph="&#xE756;" />
+            </Button>
         </StackPanel>
 
     </Grid>

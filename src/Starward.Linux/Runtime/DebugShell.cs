@@ -1,7 +1,7 @@
 namespace Starward.Linux.Runtime;
 
 /// <summary>A terminal emulator resolved from <c>PATH</c>, plus the flag that precedes its command.</summary>
-public sealed record TerminalCommand(string Executable, string ExecuteFlag);
+public sealed record TerminalCommand(string Executable, string ExecuteFlag, string? ResolvedPath = null);
 
 /// <summary>
 /// Builds the argv that opens an interactive shell inside a game's prefix environment.
@@ -37,7 +37,7 @@ public static class DebugShell
             {
                 if (File.Exists(Path.Combine(directory, terminal.Executable)))
                 {
-                    return terminal;
+                    return terminal with { ResolvedPath = Path.GetFullPath(Path.Combine(directory, terminal.Executable)) };
                 }
             }
         }
@@ -65,17 +65,17 @@ public static class DebugShell
         }
 
         arguments.Add("env");
-        foreach (var pair in plan.Environment.OrderBy(x => x.Key, StringComparer.Ordinal))
-        {
-            arguments.Add($"{pair.Key}={pair.Value}");
-        }
-
-        // Dropping the AMBIENT variables that would redirect wine somewhere else matters more
-        // than keeping them: `env -u` is honoured by coreutils' env.
+        // GNU env only accepts options before NAME=VALUE pairs: `env NAME=VALUE -u X`
+        // treats "-u" as the command name. Keep every unset option first.
         foreach (var name in plan.EnvironmentToUnset.Order(StringComparer.Ordinal))
         {
             arguments.Add("-u");
             arguments.Add(name);
+        }
+
+        foreach (var pair in plan.Environment.OrderBy(x => x.Key, StringComparer.Ordinal))
+        {
+            arguments.Add($"{pair.Key}={pair.Value}");
         }
 
         arguments.Add(shell ?? "/bin/bash");
