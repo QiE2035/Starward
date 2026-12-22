@@ -14,12 +14,12 @@
 
 | 项 | 值 |
 |---|---|
-| 当前任务 | **Linux 移植待办：缺口收尾与真机回归（进行中）**；三种 PKGBUILD（`starward` / `starward-git` / `starward-bin`）已准备并本地 `makepkg` 通过（F109），下一步跑 `pd-regress`（安装/更新回归） |
+| 当前任务 | **Linux 移植待办：缺口收尾与真机回归（进行中）**；`pd-regress` 安装/修复/更新/卸载回归已完成（F110），下一步落地 Linux 新增界面与接线（运行环境页） |
 | 分支 / HEAD | `feat/linux-uno`（远端 `my-fork`）；Uno fork `linux-fixes` 顶部 `b8883d31`；CommunityToolkit fork `linux-fixes` 顶部 `ca03b890`（tooling `03dd4494`）；均以 `forks.lock.json` 为唯一事实来源 |
-| 时间线 | `tree-a6164c9df2ceca1e`「Linux 移植待办：缺口收尾与真机回归」进行中（2026-12-22 起：F99–F101 已复验，URL Scheme 生产注册与端到端激活完成，过场动画更新/热更新已回归，XHR 桥与 HYP 登录窗口已完成，P8 `LaunchFolderAsync` 已完成，`packaging-mpv-makepkg` 已改为三种本地 PKGBUILD 并完成本地实包）；`tree-30ee84e569c61c46`「切换页面后运行状态回退修复」已完成；`tree-0697f643a86a0203`「原神启动失败与前缀目录命名修复」已完成 |
-| 上一项 | 三种本地 PKGBUILD（2026-12-22，F109，本次提交）；再上一项 P8 `LaunchFolderAsync` 实现（2026-12-22，F108，提交 `4379d4d`）；再上一项 XHR 桥与 HYP 登录窗口修复（2026-12-22，F107，提交 `7679f2a`）；再上一项过场动画更新/热更新真机回归（2026-12-22，F103，已提交） |
-| 未收口 | 过场动画资源窗口在设置对话框仍打开时关闭，主进程报 `X11Accessibility.BuildTree` 的 `AccessViolationException`（2026-12-22 两次复现，B12）；安装/更新流程回归（`pd-regress`）未跑；Linux 新增界面与接线未落地（`acceptance-table.md` 的「Linux 新增界面与接线」）：运行环境页、附加程序/包装层、调试 shell、运行期区服切换 |
-| 下一步 | 1) `pd-regress`（安装/更新回归）；2) 运行环境页等 Linux 新增界面与接线；3) 其它阻塞（§3） |
+| 时间线 | `tree-a6164c9df2ceca1e`「Linux 移植待办：缺口收尾与真机回归」进行中（2026-12-22 起：F99–F101 已复验，URL Scheme 生产注册与端到端激活完成，过场动画更新/热更新已回归，XHR 桥与 HYP 登录窗口已完成，P8 `LaunchFolderAsync` 已完成，三种本地 PKGBUILD 完成本地实包，安装/修复/更新/卸载回归完成）；`tree-30ee84e569c61c46`「切换页面后运行状态回退修复」已完成；`tree-0697f643a86a0203`「原神启动失败与前缀目录命名修复」已完成 |
+| 上一项 | 安装/修复/更新/卸载回归（2026-12-22，F110，本轮文档改动）；再上一项三种本地 PKGBUILD（2026-12-22，F109，提交 `2cda25c`）；再上一项 P8 `LaunchFolderAsync` 实现（2026-12-22，F108，提交 `4379d4d`）；再上一项 XHR 桥与 HYP 登录窗口修复（2026-12-22，F107，提交 `7679f2a`） |
+| 未收口 | 过场动画资源窗口在设置对话框仍打开时关闭，主进程报 `X11Accessibility.BuildTree` 的 `AccessViolationException`（2026-12-22 两次复现，B12）；Linux 新增界面与接线未落地（`acceptance-table.md` 的「Linux 新增界面与接线」）：运行环境页、附加程序/包装层、调试 shell、运行期区服切换 |
+| 下一步 | 1) 运行环境页等 Linux 新增界面与接线；2) B12（资源窗口关闭崩溃）；3) 其它阻塞（§3） |
 
 ### 复现与取证配方（新会话直接照抄）
 
@@ -45,7 +45,7 @@
 | 依赖消费 | 根 `nuget.config`（`globalPackagesFolder=.nuget/packages`、`packageSourceMapping`）+ `forks.lock.json` + `tools/forks.sh`；fork 包源 `artifacts/forks-feed` |
 | 应用工程 | `src/Starward/Starward.csproj`，`Sdk=Uno.Sdk`、单目标 `net11.0-desktop`、`UnoFeatures=Skia;Toolkit;WebView;MediaPlayerElement`；入口是上游 `src/Starward/Program.cs` |
 | 应用层状态 | 上游工程**就是**应用：`src/Starward/**`（2026-12-21 实测 275 `.cs` + 89 `.xaml`）编译进唯一可执行文件；`Starward.Linux` 是平台层；`Starward.Compat` 提供缺失控件兼容；`Starward.Setup.Core` 保留（上游 `Features/Update` 需要 `ReleaseClient` 等类型）；head、`Setup`、`Launcher`、`XamlProbe`、`publish.cs` 已删（P3，2026-12-13） |
-| 测试 | `dotnet test Starward.slnx --no-build`：382 通过 / 0 失败（2026-12-22 实测；含 GamePrefixNameTests 与 GameLaunchTests 新增前缀用例） |
+| 测试 | `dotnet test Starward.slnx --no-build`：392 通过 / 0 失败（2026-12-22 实测；含 GamePrefixNameTests、GameLaunchTests、RunningGameProcessTests、UrlSchemeArgumentsTests 等） |
 
 ## 2. 已验证的关键能力
 
@@ -55,7 +55,7 @@
 |---|---|
 | 上游外壳与核心页面 | `MainWindow` / `MainView` / `GameSelector` / `GameLauncher` / `GameSetting` / 过场动画资源管理都跑在上游代码上；窗口 1500×845，截图 `screenshots/p3-upstream-app.png`、`screenshots/p4-game-setting-tabs.png`、`screenshots/cutscene-window-close.png` |
 | 游戏启动（dwproton） | `GameLaunchService` → `ProtonSession` → `proton waitforexitandrun`；已实测进程链 `proton → steam.exe → YuanShen.exe → BLPlatform64/game_security_protection.exe`，无 1114/643（F17/F23）；2026-12-22 隔离数据首启原神前缀 `hk4e_cn`、未初始化前缀时跳过 HDR 写入（F105） |
-| 安装与预下载 | 上游 `Starward.GameInstall` 真机跑通下载阶段（2974 个 chunk，35 s 落盘 331 MB）；预下载走 RPC 子进程经 Unix socket，用户已确认 9.78 GB 预下载全程跑完（F97）；完整安装/更新回归未跑 |
+| 安装与预下载 | 上游 `Starward.GameInstall` 真机跑通下载阶段（2974 个 chunk，35 s 落盘 331 MB）；预下载走 RPC 子进程经 Unix socket，用户已确认 9.78 GB 预下载全程跑完（F97）；2026-12-22 隔离数据跑完完整安装/暂停恢复/修复/更新/卸载（F110：hyg_cn 完整安装 14 GB，hk4e 7.2.0→7.3.0 更新）；更新时目标文件已是 7.3.0，真实补丁下载/应用未触发 |
 | 托盘与多窗口 | StatusNotifierItem + DBusMenu 菜单可用（F90）；窗口隐藏/恢复到托盘可逆（F91） |
 | WebView | 本地页与远程页可渲染；`chrome.webview` 消息面双向可用；页面 `fetch` 与 `XMLHttpRequest` 经脚本消息桥交给 `WebResourceRequested`（P3，F22/F50）；过场动画页真机加载 310/310 条资源（F103）；HYP 登录窗口可打开并渲染登录页（F107） |
 | 注册表 | `user.reg` 读入再序列化字节级一致；游戏键与 HKCU 键分流（F5/F6、F38、F85/F86） |
@@ -69,7 +69,7 @@
 |---|---|---|---|
 | B1 | **WebKitGTK 无法在“不改 URL”的前提下替换响应** | 米哈游登录页只能本地供给，origin 变成回环 → 同源 API / Cookie 错位；公告页这类整站反代不受影响 | 平台能力缺口；issue 草稿在 [`issues/webkitgtk-resource-replacement.md`](issues/webkitgtk-resource-replacement.md)，待提交。登录类功能按 `R8.1`/`R8.5` 冻结 |
 | B2 | 登录/战绩/抽卡刷新等需要真账号 | 只能验到请求链路与错误映射，不能端到端验数据 | 冻结，等用户提供账号或明确替代路径 |
-| B3 | 全量验收缺口未清账 | `acceptance-table.md` 的 11 个 🟡 项（含安装全流程、图形/HDR、手柄回放等）以及「Linux 新增界面与接线」尚未完成 | 按 `R16.6` 推进；不在已完成路径上阻塞 |
+| B3 | 全量验收缺口未清账 | `acceptance-table.md` 的 11 个 🟡 项（含真实补丁下载/应用、图形/HDR、手柄回放等）以及「Linux 新增界面与接线」尚未完成 | 按 `R16.6` 推进；不在已完成路径上阻塞 |
 | B5 | `hyg_cn`（官服星布谷地）尚未在 dwproton 下拉起过 | 四款验收底线之一缺启动证据 | 本机有 `~/Games/hyg_cn` 1.0.0；页面渲染已验，启动未验 |
 | B8 | **`App.Exit` 之后进程在原生卸载阶段 abort**（`vkDestroyDevice`，NVIDIA 620.85.02） | 退出码 134；崩溃转储里看不到「正常退出」 | 已定性归档 F84，属 Uno X11/Vulkan 卸载路径或驱动，未修 |
 | B9 | ~~`Windows.System.Launcher.LaunchFolderAsync` 在 Uno 7.0.65 仍是 `NotImplemented` 桩~~（2026-12-22 已解） | 上游 14 处「打开文件夹」入口不再抛 `NotImplementedException` | 已在 Uno fork `b8883d31` 实现两重载（`xdg-open`），F108；真机测试调用返回 true |
@@ -78,10 +78,9 @@
 
 ## 4. 下一步（按顺序）
 
-1. 跑 `pd-regress`（安装/更新回归）。
-2. 落地 `requirements.md` R9/R10 与 R7 的 Linux 新增界面和接线：运行环境页、附加程序/包装层、调试 shell、运行期区服切换。
-3. 推进 `requirements.md` R16.5 / M4：兜底 runner（wine / umu-run / 自定义）与环境管理（runner、DXVK/VKD3D 组件的探测、下载、安装、版本选择、删除）。
-4. 按 `R16.6` 完成全量验收、缺口清账与文档定稿。
+1. 落地 `requirements.md` R9/R10 与 R7 的 Linux 新增界面和接线：运行环境页、附加程序/包装层、调试 shell、运行期区服切换。
+2. 推进 `requirements.md` R16.5 / M4：兜底 runner（wine / umu-run / 自定义）与环境管理（runner、DXVK/VKD3D 组件的探测、下载、安装、版本选择、删除）。
+3. 按 `R16.6` 完成全量验收、缺口清账与文档定稿。
 
 已冻结、不进序列：登录类（`R8.1`/`R8.5`）、应用内自更新（`R4.10`）、Windows 目标（`R4.11`）。
 
@@ -130,6 +129,7 @@
 | F107 | HYP 登录窗口与 XHR 桥：`HypLoginWindow.xaml(.cs)` 去掉 `User32.SetWindowLong`（Linux 抛 DllNotFound）、移除 `OverlappedPresenter` 限制（窗口卡 1×740）、`CenterInScreen(520, 740)` 移入 `InitializeWindow`、WebView 初始不再 `Collapsed`（Uno 不触发 `DOMContentLoaded`，页面停在 spinner）；Uno P3 桥在 `9042168a` 补 `XMLHttpRequest`（方法/请求头/body→`__uno_resource_request`，响应按 text/json/arraybuffer/blob/document 回填，同步回退原生）。2026-12-22 隔离 XDG 真机窗口 520×740 渲染出短信/密码登录页，注入测试 XHR `GET https://hyp-api.mihoyo.com/index.html` 返回 200/1574 字节；`forks.lock.json` 升至 `9042168a`。真实登录/回调未验 |
 | F108 | P8：Uno fork `b8883d31` 在 `Launcher.skia.cs` 实现 `LaunchFolderAsync` 两重载（通过 `xdg-open` 打开 `StorageFolder.Path`，不存在/启动失败返回 false；`FolderLauncherOptions.ItemsToSelect` 无 xdg-open 等价，按所在文件夹打开）；14 处上游调用共享该入口。2026-12-22 临时探针调用两重载均返回 true（`LaunchFolderProbeTests`，已删除）；`dotnet build` 0 errors；Uno 包发布到 `linux-fixes-7.0.65`，lock 同步至 `b8883d31` |
 | F109 | 2026-12-22 三种本地 PKGBUILD：`packaging/aur/starward`（`pkgrel=3`，固定 commit `4379d4d` 源码归档，12 个 fork 包哈希与 `forks.lock.json` 同步）、`starward-git`（`pkgver()` 供分支）、`starward-bin`（`source` 指向 `v0.1.0` 预编译归档，sha256 `a390abd7…`）；共用 `../starward.desktop` 与 `../starward-launcher.sh`。三个包本地 `makepkg` 均通过（219M / 218M / 219M，文件清单一致、依赖含 `mpv`）；未发布 AUR，`.SRCINFO` 仍不入库。`packaging/aur/README.md` 记录发布时需复制共享文件、上传 bin 资产 |
+| F110 | 安装/修复/更新/卸载回归（2026-12-22，隔离 `HOME`/XDG 数据，完成后已清理）：`hyg_cn` 从「安装游戏」开始完整安装 2258 个 chunk（网络 12.84 GB、落盘 14.00 GB，30 MB/s 左右），暂停后目录停止增长、继续恢复，HTTP/2 EOF 重试后成功；`config.ini` 写入 `channel=1`、`game_version=1.0.0`，DB `InstallPath` 指向隔离目录。删除 manifest 内 `.../blocks/00/00000050.blk` 后点「修复游戏」，日志 `1 of 2258 files need repair`，7.8 s 完成且 SHA-256 恢复。`hk4e_cn` 用 reflink 副本把 `game_version` 改为 7.2.0（`channel=1`），重启后按钮显示「更新游戏」；更新日志 `Start patching 1262 files, network: 6673394827 bytes`、`Delete 28 outdated files`、`Start verifying 2800 chunk files`、`0 of 2800 files need repair`，结束写回 `game_version=7.3.0`、`channel=1`，按钮回「开始游戏」。卸载确认后删除 2260 个文件，DB `InstallPath` 置空，按钮回「安装游戏」。**遗留缺口**：更新时副本目标文件已是 7.3.0，1262 个 patch 项没有实际下载/应用 hdiff；`hk4e_cn` 完整安装未重新跑 |
 
 ## 6. 文档维护
 
