@@ -12,7 +12,9 @@ public sealed record ProtonLaunchRequest(
     bool EnableMangoHud = false,
     string? MangoHudConfig = null,
     string? ProtonFixesAppId = null,
-    bool EnableProtonLog = false);
+    bool EnableProtonLog = false,
+    string? UmuProtonPath = null,
+    string? WineDllOverrides = null);
 
 /// <summary>
 /// A ready-to-execute plan: the argv for <c>proton</c>, the environment to add, and the
@@ -52,6 +54,8 @@ public sealed class ProtonSession
         "MANGOHUD_CONFIG",
         "PROTON_LOG",
         "PROTON_LOG_DIR",
+        "PROTONPATH",
+        "GAMEID",
         "WINEPREFIX",
         "WINEDLLOVERRIDES",
     ];
@@ -76,19 +80,46 @@ public sealed class ProtonSession
         }
 
         var unset = new HashSet<string>(AlwaysUnset, StringComparer.Ordinal);
-        var environment = new Dictionary<string, string>(StringComparer.Ordinal)
-        {
-            ["STEAM_COMPAT_DATA_PATH"] = request.PrefixRoot,
-            ["STEAM_COMPAT_CLIENT_INSTALL_PATH"] = request.ClientInstallPath,
-            ["STEAM_COMPAT_INSTALL_PATH"] = request.InstallDirectory,
-        };
+        var environment = new Dictionary<string, string>(StringComparer.Ordinal);
+        RunnerKind kind = request.Runtime.Kind;
 
-        if (!string.IsNullOrWhiteSpace(request.SteamAppId))
+        if (kind == RunnerKind.Proton)
+        {
+            environment["STEAM_COMPAT_DATA_PATH"] = request.PrefixRoot;
+            environment["STEAM_COMPAT_CLIENT_INSTALL_PATH"] = request.ClientInstallPath;
+            environment["STEAM_COMPAT_INSTALL_PATH"] = request.InstallDirectory;
+        }
+        else
+        {
+            unset.Add("STEAM_COMPAT_DATA_PATH");
+            unset.Add("STEAM_COMPAT_CLIENT_INSTALL_PATH");
+            unset.Add("STEAM_COMPAT_INSTALL_PATH");
+            environment["WINEPREFIX"] = Path.Combine(request.PrefixRoot, "pfx");
+            environment["STARWARD_WINE_PREFIX"] = request.PrefixRoot;
+            unset.Remove("WINEPREFIX");
+            if (kind == RunnerKind.Umu)
+            {
+                environment["GAMEID"] = "starward";
+                unset.Remove("GAMEID");
+                if (!string.IsNullOrWhiteSpace(request.UmuProtonPath))
+                {
+                    environment["PROTONPATH"] = request.UmuProtonPath;
+                    unset.Remove("PROTONPATH");
+                }
+            }
+            if (!string.IsNullOrWhiteSpace(request.WineDllOverrides))
+            {
+                environment["WINEDLLOVERRIDES"] = request.WineDllOverrides;
+                unset.Remove("WINEDLLOVERRIDES");
+            }
+        }
+
+        if (kind == RunnerKind.Proton && !string.IsNullOrWhiteSpace(request.SteamAppId))
         {
             environment["STEAM_COMPAT_APP_ID"] = request.SteamAppId;
         }
 
-        if (!string.IsNullOrWhiteSpace(request.ProtonFixesAppId))
+        if (kind == RunnerKind.Proton && !string.IsNullOrWhiteSpace(request.ProtonFixesAppId))
         {
             // Explicit opt-in only, and never combined with UMU_USE_STEAM so Proton keeps using steam.exe.
             environment["UMU_ID"] = request.ProtonFixesAppId;
@@ -106,7 +137,7 @@ public sealed class ProtonSession
             }
         }
 
-        if (request.EnableProtonLog)
+        if (kind == RunnerKind.Proton && request.EnableProtonLog)
         {
             environment["PROTON_LOG"] = "1";
             environment["PROTON_LOG_DIR"] = Path.Combine(request.PrefixRoot, "logs");
@@ -114,10 +145,35 @@ public sealed class ProtonSession
             unset.Remove("PROTON_LOG_DIR");
         }
 
-        var arguments = new List<string> { "waitforexitandrun", request.ExecutablePath };
-        if (request.Arguments is not null)
+        var arguments = new List<string>();
+        switch (kind)
         {
-            arguments.AddRange(request.Arguments);
+            case RunnerKind.Proton:
+                arguments.Add("waitforexitandrun");
+                arguments.Add(request.ExecutablePath);
+                if (request.Arguments is not null)
+                {
+                    arguments.AddRange(request.Arguments);
+                }
+                break;
+            case RunnerKind.Custom:
+                if (request.Runtime.CustomArguments is not null)
+                {
+                    arguments.AddRange(request.Runtime.CustomArguments);
+                }
+                arguments.Add(request.ExecutablePath);
+                if (request.Arguments is not null)
+                {
+                    arguments.AddRange(request.Arguments);
+                }
+                break;
+            default:
+                arguments.Add(request.ExecutablePath);
+                if (request.Arguments is not null)
+                {
+                    arguments.AddRange(request.Arguments);
+                }
+                break;
         }
 
         return new ProtonLaunchPlan(arguments, environment, unset.ToArray(), request.InstallDirectory, request.PrefixRoot);

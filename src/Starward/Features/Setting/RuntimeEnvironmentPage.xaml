@@ -112,12 +112,189 @@
                                             Tag="{x:Bind Id}">
                                         <TextBlock Text="{x:Bind lang:Lang.RuntimeEnvironmentPage_CopyCommand, Mode=OneTime}" />
                                     </Button>
+                                    <Button HorizontalAlignment="Right"
+                                            Click="Button_RemoveRuntime_Click"
+                                            Tag="{x:Bind Id}"
+                                            Visibility="{x:Bind CanRemove}">
+                                        <TextBlock Text="{x:Bind lang:Lang.RuntimeEnvironmentPage_RemoveRuntime, Mode=OneTime}" />
+                                    </Button>
                                 </StackPanel>
                             </Grid>
                         </Border>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+
+            <!--  组件  -->
+            <TextBlock Margin="0,20,0,0"
+                       FontSize="20"
+                       FontWeight="SemiBold"
+                       Text="{x:Bind lang:Lang.RuntimeEnvironmentPage_Components, Mode=OneTime}" />
+            <TextBlock Margin="0,4,0,0"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                       Text="{x:Bind lang:Lang.RuntimeEnvironmentPage_ComponentsNote, Mode=OneTime}"
+                       TextWrapping="Wrap" />
+            <Grid Margin="0,8,0,0"
+                  ColumnSpacing="12"
+                  RowSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="240" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock VerticalAlignment="Center"
+                           Text="{x:Bind lang:Lang.RuntimeEnvironmentPage_ProtonSource, Mode=OneTime}" />
+                <TextBox x:Name="TextBox_ProtonSource"
+                         Grid.Column="1"
+                         PlaceholderText="owner/repo" />
+                <Button Grid.Column="2"
+                        Click="Button_SaveSources_Click">
+                    <TextBlock Text="{x:Bind lang:Lang.RuntimeEnvironmentPage_SaveSources, Mode=OneTime}" />
+                </Button>
+                <Button Grid.Column="3"
+                        Click="Button_InstallProton_Click"
+                        IsEnabled="{x:Bind CanInstall}">
+                    <TextBlock Text="{x:Bind lang:Lang.RuntimeEnvironmentPage_InstallProton, Mode=OneTime}" />
+                </Button>
+                <StackPanel Grid.Row="1"
+                            Grid.ColumnSpan="4"
+                            Spacing="8"
+                            Visibility="{x:Bind ShowComponentSources}">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="240" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock VerticalAlignment="Center"
+                                   Text="{x:Bind lang:Lang.RuntimeEnvironmentPage_DxvkSource, Mode=OneTime}" />
+                        <TextBox x:Name="TextBox_DxvkSource"
+                                 Grid.Column="1"
+                                 PlaceholderText="owner/repo" />
+                        <Button Grid.Column="2"
+                                Click="Button_InstallDxvk_Click"
+                                IsEnabled="{x:Bind CanInstall}">
+                            <TextBlock Text="{x:Bind lang:Lang.RuntimeEnvironmentPage_InstallDxvk, Mode=OneTime}" />
+                        </Button>
+                    </Grid>
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="240" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock VerticalAlignment="Center"
+                                   Text="{x:Bind lang:Lang.RuntimeEnvironmentPage_Vkd3dSource, Mode=OneTime}" />
+                        <TextBox x:Name="TextBox_Vkd3dSource"
+                                 Grid.Column="1"
+                                 PlaceholderText="owner/repo" />
+                        <Button Grid.Column="2"
+                                Click="Button_InstallVkd3d_Click"
+                                IsEnabled="{x:Bind CanInstall}">
+                            <TextBlock Text="{x:Bind lang:Lang.RuntimeEnvironmentPage_InstallVkd3d, Mode=OneTime}" />
+                        </Button>
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" Spacing="24">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       Text="{x:Bind lang:Lang.RuntimeEnvironmentPage_ActiveComponent, Mode=OneTime}" />
+                            <TextBlock Text="{x:Bind DxvkActiveText}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       Text="VKD3D" />
+                            <TextBlock Text="{x:Bind Vkd3dActiveText}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <TextBlock Margin="0,4,0,0"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               Text="{x:Bind lang:Lang.RuntimeEnvironmentPage_DxvkVersions, Mode=OneTime}" />
+                    <ItemsControl ItemsSource="{x:Bind DxvkVersions}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="runtime:ComponentVersionRow">
+                                <StackPanel Margin="0,4,0,0"
+                                            Orientation="Horizontal"
+                                            Spacing="8">
+                                    <TextBlock VerticalAlignment="Center"
+                                               Text="{x:Bind Label}" />
+                                    <Button Click="Button_ActivateComponent_Click"
+                                            IsEnabled="{x:Bind CanActivate}"
+                                            Tag="{x:Bind ActionTag}">
+                                        <TextBlock Text="{x:Bind lang:Lang.RuntimeEnvironmentPage_Activate, Mode=OneTime}" />
+                                    </Button>
+                                    <Button Click="Button_RemoveComponent_Click"
+                                            Tag="{x:Bind RemoveTag}">
+                                        <TextBlock Text="{x:Bind lang:Lang.Common_Remove, Mode=OneTime}" />
+                                    </Button>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock Margin="0,4,0,0"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               Text="{x:Bind lang:Lang.RuntimeEnvironmentPage_Vkd3dVersions, Mode=OneTime}" />
+                    <ItemsControl ItemsSource="{x:Bind Vkd3dVersions}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="runtime:ComponentVersionRow">
+                                <StackPanel Margin="0,4,0,0"
+                                            Orientation="Horizontal"
+                                            Spacing="8">
+                                    <TextBlock VerticalAlignment="Center"
+                                               Text="{x:Bind Label}" />
+                                    <Button Click="Button_ActivateComponent_Click"
+                                            IsEnabled="{x:Bind CanActivate}"
+                                            Tag="{x:Bind ActionTag}">
+                                        <TextBlock Text="{x:Bind lang:Lang.RuntimeEnvironmentPage_Activate, Mode=OneTime}" />
+                                    </Button>
+                                    <Button Click="Button_RemoveComponent_Click"
+                                            Tag="{x:Bind RemoveTag}">
+                                        <TextBlock Text="{x:Bind lang:Lang.Common_Remove, Mode=OneTime}" />
+                                    </Button>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Grid>
+
+            <!--  自定义 runner  -->
+            <TextBlock Margin="0,20,0,0"
+                       FontSize="20"
+                       FontWeight="SemiBold"
+                       Text="{x:Bind lang:Lang.RuntimeEnvironmentPage_CustomRunners, Mode=OneTime}" />
+            <TextBlock Margin="0,4,0,0"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                       Text="{x:Bind lang:Lang.RuntimeEnvironmentPage_CustomRunnersNote, Mode=OneTime}"
+                       TextWrapping="Wrap" />
+            <Grid Margin="0,8,0,0"
+                  ColumnSpacing="8"
+                  RowSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="TextBox_CustomRunnerName"
+                         PlaceholderText="{x:Bind lang:Lang.RuntimeEnvironmentPage_CustomRunnerName, Mode=OneTime}" />
+                <TextBox x:Name="TextBox_CustomRunnerExecutable"
+                         Grid.Column="1"
+                         PlaceholderText="{x:Bind lang:Lang.RuntimeEnvironmentPage_CustomRunnerExecutable, Mode=OneTime}" />
+                <TextBox x:Name="TextBox_CustomRunnerArguments"
+                         Grid.Column="2"
+                         PlaceholderText="{x:Bind lang:Lang.RuntimeEnvironmentPage_CustomRunnerArguments, Mode=OneTime}" />
+                <Button Grid.Column="3"
+                        Click="Button_AddCustomRunner_Click">
+                    <TextBlock Text="{x:Bind lang:Lang.RuntimeEnvironmentPage_AddCustomRunner, Mode=OneTime}" />
+                </Button>
+            </Grid>
 
             <!--  启动选项  -->
             <TextBlock Margin="0,20,0,0"

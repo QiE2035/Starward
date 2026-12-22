@@ -9722,5 +9722,212 @@ namespace Starward.Language {
                 return ResourceManager.GetString("GameLauncherPage_SwitchChannelFailed", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   查找类似 Components 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_Components {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_Components", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Applied only when the active runner is Wine or umu-run. Proton supplies its own DXVK/VKD3D. 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_ComponentsNote {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_ComponentsNote", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Proton source (owner/repo) 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_ProtonSource {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_ProtonSource", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 DXVK source (owner/repo) 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_DxvkSource {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_DxvkSource", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 VKD3D source (owner/repo) 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_Vkd3dSource {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_Vkd3dSource", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Save sources 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_SaveSources {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_SaveSources", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Install Proton 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_InstallProton {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_InstallProton", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Install DXVK 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_InstallDxvk {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_InstallDxvk", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Install VKD3D 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_InstallVkd3d {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_InstallVkd3d", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 DXVK versions 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_DxvkVersions {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_DxvkVersions", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 VKD3D versions 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_Vkd3dVersions {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_Vkd3dVersions", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Active 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_ActiveComponent {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_ActiveComponent", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Use 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_Activate {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_Activate", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Custom runners 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_CustomRunners {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_CustomRunners", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 A custom runner needs an absolute executable path; its arguments are placed before the game executable. 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_CustomRunnersNote {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_CustomRunnersNote", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Name 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_CustomRunnerName {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_CustomRunnerName", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Executable 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_CustomRunnerExecutable {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_CustomRunnerExecutable", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Arguments (optional) 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_CustomRunnerArguments {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_CustomRunnerArguments", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Add 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_AddCustomRunner {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_AddCustomRunner", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Remove runtime 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_RemoveRuntime {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_RemoveRuntime", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Installing... 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_Installing {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_Installing", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Remove runtime '{0}'? Only a runtime installed by Starward or a custom runner is deleted; system runners are untouched. 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_RemoveRuntimeConfirm {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_RemoveRuntimeConfirm", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Remove component version '{0}'? 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_RemoveComponentConfirm {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_RemoveComponentConfirm", resourceCulture);
+            }
+        }
     }
 }

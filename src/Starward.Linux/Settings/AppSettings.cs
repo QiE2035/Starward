@@ -36,6 +36,15 @@ public sealed class AppSettings
     private const string DefaultRuntimeIdKey = "Settings.DefaultRuntimeId";
     private const string EnableMangoHudKey = "Settings.EnableMangoHud";
     private const string EnableProtonLogKey = "Settings.EnableProtonLog";
+    private const string DxvkSourceKey = "Settings.ComponentSource.Dxvk";
+    private const string Vkd3dSourceKey = "Settings.ComponentSource.Vkd3d";
+    private const string ProtonSourceKey = "Settings.RunnerSource.Proton";
+    private const string DxvkVersionKey = "Settings.ComponentVersion.Dxvk";
+    private const string Vkd3dVersionKey = "Settings.ComponentVersion.Vkd3d";
+
+    public const string DefaultDxvkSource = "doitsujin/dxvk";
+    public const string DefaultVkd3dSource = "HansKristian-Work/vkd3d-proton";
+    public const string DefaultProtonSource = "GloriousEggroll/proton-ge-custom";
 
     /// <summary>miHoYo resets daily counters at 04:00 local time.</summary>
     private const int DefaultDayStartHour = 4;
@@ -125,5 +134,64 @@ public sealed class AppSettings
     {
         get => StarwardDatabase.GetValue(EnableProtonLogKey, false);
         set => StarwardDatabase.SetValue(EnableProtonLogKey, value);
+    }
+
+    /// <summary>GitHub repository ("owner/repo") used to obtain DXVK releases.</summary>
+    public string DxvkSource
+    {
+        get => ReadSource(DxvkSourceKey, DefaultDxvkSource);
+        set => StarwardDatabase.SetValue(DxvkSourceKey, value?.Trim());
+    }
+
+    /// <summary>GitHub repository used to obtain VKD3D-Proton releases.</summary>
+    public string Vkd3dSource
+    {
+        get => ReadSource(Vkd3dSourceKey, DefaultVkd3dSource);
+        set => StarwardDatabase.SetValue(Vkd3dSourceKey, value?.Trim());
+    }
+
+    /// <summary>GitHub repository used to obtain Proton runner releases.</summary>
+    public string ProtonSource
+    {
+        get => ReadSource(ProtonSourceKey, DefaultProtonSource);
+        set => StarwardDatabase.SetValue(ProtonSourceKey, value?.Trim());
+    }
+
+    /// <summary>Selected DXVK version for fallback runners; null disables the component.</summary>
+    public string? DxvkVersion
+    {
+        get => ReadOptional(DxvkVersionKey);
+        set => WriteOptional(DxvkVersionKey, value);
+    }
+
+    /// <summary>Selected VKD3D-Proton version for fallback runners; null disables the component.</summary>
+    public string? Vkd3dVersion
+    {
+        get => ReadOptional(Vkd3dVersionKey);
+        set => WriteOptional(Vkd3dVersionKey, value);
+    }
+
+    private static string ReadSource(string key, string fallback)
+    {
+        string? value = StarwardDatabase.GetValue<string>(key);
+        return string.IsNullOrWhiteSpace(value) ? fallback : value.Trim();
+    }
+
+    private static string? ReadOptional(string key)
+    {
+        string? value = StarwardDatabase.GetValue<string>(key);
+        return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
+
+    private static void WriteOptional(string key, string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            StarwardDatabase.DeleteValue(key);
+        }
+        else
+        {
+            StarwardDatabase.SetValue(key, value.Trim());
+        }
     }
 }

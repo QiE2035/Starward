@@ -16,19 +16,29 @@ public sealed class GameLaunchService
 {
     private readonly LinuxPathService _paths;
     private readonly ProtonLocator _locator;
+    private readonly RuntimeLocator _runtimeLocator;
+    private readonly ComponentManager _components;
     private readonly PrefixMetadataStore _store;
     private readonly AppSettings _settings;
     private readonly ExtraProgramStore _extraPrograms;
     private readonly GameWrapperStore _wrappers;
 
-    public GameLaunchService(LinuxPathService? paths = null, ProtonLocator? locator = null, AppSettings? settings = null)
+    public GameLaunchService(
+        LinuxPathService? paths = null,
+        ProtonLocator? locator = null,
+        AppSettings? settings = null,
+        RuntimeLocator? runtimeLocator = null)
     {
         _paths = paths ?? new LinuxPathService();
-        _locator = locator ?? new ProtonLocator();
+        string runtimesRoot = Path.Combine(_paths.DataDirectory, "runtimes");
+        _locator = locator ?? new ProtonLocator(managedRoot: runtimesRoot);
+        _runtimeLocator = runtimeLocator
+            ?? new RuntimeLocator(_locator, locator is null ? new FallbackRunnerLocator(runtimesRoot) : null);
         _store = new PrefixMetadataStore();
         _settings = settings ?? new AppSettings();
         _extraPrograms = new ExtraProgramStore(_paths.DataDirectory);
         _wrappers = new GameWrapperStore(_paths.DataDirectory);
+        _components = new ComponentManager(_paths.DataDirectory, _settings);
     }
 
     /// <summary>
@@ -37,7 +47,7 @@ public sealed class GameLaunchService
     /// </summary>
     public ProtonRuntime? ResolveRuntime()
     {
-        var runtimes = _locator.Locate();
+        var runtimes = _runtimeLocator.Locate();
         string? wanted = _settings.DefaultRuntimeId;
         if (!string.IsNullOrWhiteSpace(wanted)
             && runtimes.FirstOrDefault(x => x.Id == wanted && x.IsUsable) is { } preferred)
@@ -67,7 +77,7 @@ public sealed class GameLaunchService
             ?? throw new ArgumentException("The executable has no parent directory.", nameof(executablePath));
 
         var runtime = ResolveRuntime()
-            ?? throw new InvalidOperationException("没有可用的 Proton 运行时，先在「运行环境」页安装或指定一个。");
+            ?? throw new InvalidOperationException("没有可用的运行时，先在「运行环境」页安装或指定一个。");
 
         var plan = BuildPlan(runtime, prefixKey, installDirectory, fullExecutable, SplitArguments(arguments));
 
@@ -159,7 +169,7 @@ public sealed class GameLaunchService
         ArgumentException.ThrowIfNullOrWhiteSpace(installDirectory);
 
         var runtime = ResolveRuntime()
-            ?? throw new InvalidOperationException("没有可用的 Proton 运行时，先在「运行环境」页安装或指定一个。");
+            ?? throw new InvalidOperationException("没有可用的运行时，先在「运行环境」页安装或指定一个。");
         var fullExecutable = Path.GetFullPath(executablePath);
         var fullInstallDirectory = Path.GetFullPath(installDirectory);
         if (!File.Exists(fullExecutable))
@@ -193,7 +203,7 @@ public sealed class GameLaunchService
         }
 
         var runtime = ResolveRuntime()
-            ?? throw new InvalidOperationException("没有可用的 Proton 运行时，先在「运行环境」页安装或指定一个。");
+            ?? throw new InvalidOperationException("没有可用的运行时，先在「运行环境」页安装或指定一个。");
         var fullExecutable = Path.GetFullPath(executablePath);
         var installDirectory = Path.GetDirectoryName(fullExecutable)
             ?? throw new ArgumentException("The executable has no parent directory.", nameof(executablePath));
@@ -224,6 +234,12 @@ public sealed class GameLaunchService
     {
         var prefixRoot = Directory.CreateDirectory(_paths.PrefixDirectory(prefixKey)).FullName;
         var clientRoot = Directory.CreateDirectory(Path.Combine(_paths.DataDirectory, "steamclient")).FullName;
+        string? overrides = runtime.Kind == RunnerKind.Proton
+            ? null
+            : _components.ApplyToPrefix(Path.Combine(prefixRoot, "pfx"));
+        string? umuProton = runtime.Kind == RunnerKind.Umu
+            ? _runtimeLocator.FirstUsableProton()?.RootDirectory
+            : null;
         return new ProtonSession().Build(new ProtonLaunchRequest(
             runtime,
             prefixRoot,
@@ -232,7 +248,9 @@ public sealed class GameLaunchService
             fullExecutable,
             arguments,
             EnableMangoHud: _settings.EnableMangoHud && MangoHudProbe.IsAvailable(),
-            EnableProtonLog: _settings.EnableProtonLog));
+            EnableProtonLog: _settings.EnableProtonLog,
+            UmuProtonPath: umuProton,
+            WineDllOverrides: overrides));
     }
 
     private void StartAfterGameStartPrograms(GameBiz gameBiz, ProtonLaunchPlan plan, string installDirectory)

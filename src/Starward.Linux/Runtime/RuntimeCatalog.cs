@@ -19,29 +19,56 @@ public sealed record PrefixSummary(
 /// Gathers what the “运行环境” page shows: installed runtimes, the prefixes they produced, and the
 /// facts needed to diagnose them. Read-only — maintenance actions belong to the page.
 /// </summary>
-public sealed class RuntimeCatalog(ProtonLocator locator, PrefixMetadataStore store, string prefixesRoot)
+public sealed class RuntimeCatalog
 {
+    private readonly RuntimeLocator _locator;
+    private readonly ProtonLocator? _proton;
+    private readonly PrefixMetadataStore _store;
+    private readonly string _prefixesRoot;
+
+    public RuntimeCatalog(ProtonLocator locator, PrefixMetadataStore store, string prefixesRoot)
+        : this(new RuntimeLocator(locator), store, prefixesRoot)
+    {
+        _proton = locator;
+    }
+
+    public RuntimeCatalog(RuntimeLocator locator, PrefixMetadataStore store, string prefixesRoot)
+    {
+        _locator = locator;
+        _store = store;
+        _prefixesRoot = prefixesRoot;
+    }
+
     /// <summary>Runtimes, recommended first.</summary>
     public IReadOnlyList<RuntimeEntry> Runtimes()
     {
-        var found = locator.Locate();
+        var found = _locator.Locate();
+        bool recommendedAssigned = false;
         return found
-            .Select((runtime, index) => new RuntimeEntry(runtime, DescribeSource(runtime.RootDirectory), index == 0 && runtime.IsUsable))
+            .Select(runtime =>
+            {
+                bool recommended = !recommendedAssigned && runtime.IsUsable;
+                if (recommended)
+                {
+                    recommendedAssigned = true;
+                }
+                return new RuntimeEntry(runtime, DescribeSource(runtime), recommended);
+            })
             .ToArray();
     }
 
     /// <summary>Every prefix directory that carries metadata, newest use first.</summary>
     public IReadOnlyList<PrefixSummary> Prefixes()
     {
-        if (!Directory.Exists(prefixesRoot))
+        if (!Directory.Exists(_prefixesRoot))
         {
             return [];
         }
 
         var result = new List<PrefixSummary>();
-        foreach (var directory in Directory.EnumerateDirectories(prefixesRoot))
+        foreach (var directory in Directory.EnumerateDirectories(_prefixesRoot))
         {
-            var metadata = store.Load(directory);
+            var metadata = _store.Load(directory);
             var gameId = metadata?.GameId ?? Path.GetFileName(directory);
             result.Add(new PrefixSummary(
                 gameId,
@@ -56,6 +83,22 @@ public sealed class RuntimeCatalog(ProtonLocator locator, PrefixMetadataStore st
         return result
             .OrderByDescending(x => x.LastLaunchedAt ?? x.CreatedAt ?? DateTimeOffset.MinValue)
             .ToArray();
+    }
+
+    /// <summary>Which well-known root a runtime came from, for the “来源” column.</summary>
+    public static string DescribeSource(ProtonRuntime runtime)
+    {
+        if (runtime.IsManaged)
+        {
+            return "Starward 运行时目录";
+        }
+        return runtime.Kind switch
+        {
+            RunnerKind.Wine => "系统 Wine",
+            RunnerKind.Umu => "系统 umu-run",
+            RunnerKind.Custom => "自定义 runner",
+            _ => DescribeSource(runtime.RootDirectory),
+        };
     }
 
     /// <summary>Which well-known root a runtime came from, for the “来源” column.</summary>

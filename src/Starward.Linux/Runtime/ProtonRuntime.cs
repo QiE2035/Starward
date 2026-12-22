@@ -1,5 +1,21 @@
 namespace Starward.Linux.Runtime;
 
+/// <summary>Which launcher family a discovered runtime belongs to.</summary>
+public enum RunnerKind
+{
+    /// <summary>A Proton build with <c>proton</c> and <c>files/</c>.</summary>
+    Proton,
+
+    /// <summary>A system Wine binary started against the prefix directly.</summary>
+    Wine,
+
+    /// <summary>The umu-run launcher, used as a last-resort Proton wrapper.</summary>
+    Umu,
+
+    /// <summary>A user-configured executable or script used as an argv prefix.</summary>
+    Custom,
+}
+
 /// <summary>
 /// One Proton installation found on disk. <see cref="Version"/> comes from the
 /// <c>version</c> file inside the directory and is what a prefix records, so that a
@@ -11,11 +27,18 @@ public sealed record ProtonRuntime(
     string Version,
     string RootDirectory,
     string ProtonScriptPath,
-    string FilesDirectory)
+    string FilesDirectory,
+    RunnerKind Kind = RunnerKind.Proton,
+    IReadOnlyList<string>? CustomArguments = null,
+    bool IsManaged = false)
 {
-    /// <summary>The layout Proton itself requires: the <c>proton</c> script plus <c>files/</c>.</summary>
-    public bool IsUsable => File.Exists(ProtonScriptPath) && Directory.Exists(FilesDirectory);
+    /// <summary>Proton needs <c>proton</c> + <c>files/</c>; fallback runners only need an executable.</summary>
+    public bool IsUsable => Kind == RunnerKind.Proton
+        ? File.Exists(ProtonScriptPath) && Directory.Exists(FilesDirectory)
+        : Path.IsPathFullyQualified(ProtonScriptPath) && File.Exists(ProtonScriptPath);
 
     /// <summary>Path of the bundled <c>wine</c> binary, used for registry read-back verification.</summary>
     public string WineBinaryPath => Path.Combine(FilesDirectory, "bin", "wine");
+
+    public bool IsFallback => Kind != RunnerKind.Proton;
 }

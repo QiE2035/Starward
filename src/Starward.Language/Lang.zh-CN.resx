@@ -3370,4 +3370,73 @@
   <data name="GameLauncherPage_SwitchChannelFailed" xml:space="preserve">
     <value>切换区服失败：{0}</value>
   </data>
+  <data name="RuntimeEnvironmentPage_Components" xml:space="preserve">
+    <value>组件</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_ComponentsNote" xml:space="preserve">
+    <value>仅当当前运行时为 Wine / umu-run 时生效；Proton 自带 DXVK/VKD3D，不应用这里的组件。</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_ProtonSource" xml:space="preserve">
+    <value>Proton 来源（owner/repo）</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_DxvkSource" xml:space="preserve">
+    <value>DXVK 来源（owner/repo）</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_Vkd3dSource" xml:space="preserve">
+    <value>VKD3D 来源（owner/repo）</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_SaveSources" xml:space="preserve">
+    <value>保存来源</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_InstallProton" xml:space="preserve">
+    <value>安装 Proton</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_InstallDxvk" xml:space="preserve">
+    <value>安装 DXVK</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_InstallVkd3d" xml:space="preserve">
+    <value>安装 VKD3D</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_DxvkVersions" xml:space="preserve">
+    <value>DXVK 版本</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_Vkd3dVersions" xml:space="preserve">
+    <value>VKD3D 版本</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_ActiveComponent" xml:space="preserve">
+    <value>当前使用</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_Activate" xml:space="preserve">
+    <value>设为使用</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_CustomRunners" xml:space="preserve">
+    <value>自定义 runner</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_CustomRunnersNote" xml:space="preserve">
+    <value>自定义 runner 需要绝对可执行文件路径；其参数会放在游戏可执行文件之前。</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_CustomRunnerName" xml:space="preserve">
+    <value>名称</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_CustomRunnerExecutable" xml:space="preserve">
+    <value>可执行文件</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_CustomRunnerArguments" xml:space="preserve">
+    <value>参数（可选）</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_AddCustomRunner" xml:space="preserve">
+    <value>添加</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_RemoveRuntime" xml:space="preserve">
+    <value>删除运行时</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_Installing" xml:space="preserve">
+    <value>正在安装…</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_RemoveRuntimeConfirm" xml:space="preserve">
+    <value>将删除运行时“{0}”。仅 Starward 安装的运行时或自定义 runner 会被删除，系统发现的 runner 不受影响。</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_RemoveComponentConfirm" xml:space="preserve">
+    <value>将删除组件版本“{0}”。</value>
+  </data>
 </root>

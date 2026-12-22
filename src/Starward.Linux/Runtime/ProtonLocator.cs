@@ -27,17 +27,25 @@ public sealed class ProtonLocator
 
     private readonly IReadOnlyList<string> _searchRoots;
     private readonly IReadOnlyList<string> _commonRoots;
+    private readonly string? _managedRoot;
 
     public ProtonLocator(
         IEnumerable<string>? searchRoots = null,
         IEnumerable<string>? commonRoots = null,
-        string? home = null)
+        string? home = null,
+        string? managedRoot = null)
     {
         var resolvedHome = home ?? Environment.GetEnvironmentVariable("HOME") ?? string.Empty;
+        _managedRoot = string.IsNullOrWhiteSpace(managedRoot)
+            ? null
+            : Expand(managedRoot, resolvedHome);
 
         _searchRoots = (searchRoots ?? DefaultSearchRoots)
             .Select(root => Expand(root, resolvedHome))
             .Where(static x => !string.IsNullOrWhiteSpace(x))
+            .Append(_managedRoot ?? string.Empty)
+            .Where(static x => !string.IsNullOrWhiteSpace(x))
+            .Distinct(StringComparer.Ordinal)
             .ToArray();
 
         _commonRoots = (commonRoots ?? DefaultCommonRoots)
@@ -95,7 +103,12 @@ public sealed class ProtonLocator
             }
 
             var name = Path.GetFileName(directory);
-            found.Add((new ProtonRuntime(name, name, ReadVersion(directory, name), directory, script, files), rank));
+            var runtime = new ProtonRuntime(name, name, ReadVersion(directory, name), directory, script, files);
+            if (_managedRoot is not null && IsUnder(directory, _managedRoot))
+            {
+                runtime = runtime with { IsManaged = true };
+            }
+            found.Add((runtime, rank));
         }
     }
 
@@ -147,6 +160,13 @@ public sealed class ProtonLocator
         {
             return fallback;
         }
+    }
+
+    private static bool IsUnder(string directory, string root)
+    {
+        string fullRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+        string fullDirectory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
+        return fullDirectory.StartsWith(fullRoot + Path.DirectorySeparatorChar, StringComparison.Ordinal);
     }
 
     private static IEnumerable<string> EnumerateDirectories(string root)

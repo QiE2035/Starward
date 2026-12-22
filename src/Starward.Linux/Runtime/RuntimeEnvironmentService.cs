@@ -22,6 +22,18 @@ public sealed record RuntimeRow(
     public string Subtitle => $"{Version} · {Source}";
 
     public bool CanSetDefault => IsUsable && !IsExplicitDefault;
+
+    public string Kind { get; init; } = "Proton";
+
+    public bool CanRemove { get; init; }
+}
+
+/// <summary>One installed component version as the page lists it.</summary>
+public sealed record ComponentVersionRow(string Version, bool IsActive, string ActionTag, string RemoveTag)
+{
+    public string Label => IsActive ? $"{Version} · 使用中" : Version;
+
+    public bool CanActivate => !IsActive;
 }
 
 /// <summary>「运行环境」页展示的已安装 prefix 行。</summary>
@@ -50,7 +62,24 @@ public sealed record RuntimeEnvironmentSnapshot(
     IReadOnlyList<string> Diagnostics,
     bool MangoHudAvailable,
     bool EnableMangoHud,
-    bool EnableProtonLog);
+    bool EnableProtonLog)
+{
+    public bool ShowComponentSources { get; init; }
+
+    public string ProtonSource { get; init; } = string.Empty;
+
+    public string DxvkSource { get; init; } = string.Empty;
+
+    public string Vkd3dSource { get; init; } = string.Empty;
+
+    public string DxvkActiveText { get; init; } = string.Empty;
+
+    public string Vkd3dActiveText { get; init; } = string.Empty;
+
+    public IReadOnlyList<ComponentVersionRow> DxvkVersions { get; init; } = [];
+
+    public IReadOnlyList<ComponentVersionRow> Vkd3dVersions { get; init; } = [];
+}
 
 /// <summary>前缀维护操作的结果；Message 可直接显示给用户。</summary>
 public sealed record PrefixMaintenanceResult(bool Success, string Message);
@@ -63,12 +92,17 @@ public sealed record PrefixMaintenanceResult(bool Success, string Message);
 /// </summary>
 public sealed class RuntimeEnvironmentService
 {
-    private readonly ProtonLocator _locator;
+    private readonly RuntimeLocator _runtimeLocator;
     private readonly PrefixMetadataStore _store;
     private readonly string _prefixesRoot;
+    private readonly string _dataDirectory;
+    private readonly string _runtimesRoot;
     private readonly AppSettings _settings;
     private readonly Func<string, IReadOnlyList<PrefixProcess>> _findProcesses;
     private readonly Func<bool> _mangoHudAvailable;
+    private readonly ComponentManager _components;
+    private readonly RunnerInstaller _runnerInstaller;
+    private readonly CustomRunnerStore _customRunners;
 
 
     public RuntimeEnvironmentService(
@@ -77,22 +111,38 @@ public sealed class RuntimeEnvironmentService
         ProtonLocator? locator = null,
         PrefixMetadataStore? store = null,
         Func<string, IReadOnlyList<PrefixProcess>>? findProcesses = null,
-        Func<bool>? mangoHudAvailable = null)
+        Func<bool>? mangoHudAvailable = null,
+        string? dataDirectory = null,
+        RuntimeLocator? runtimeLocator = null,
+        FallbackRunnerLocator? fallback = null,
+        ComponentManager? components = null,
+        RunnerInstaller? runnerInstaller = null,
+        CustomRunnerStore? customRunners = null,
+        ReleaseDownloader? releases = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(prefixesRoot);
         _prefixesRoot = prefixesRoot;
+        _dataDirectory = dataDirectory
+            ?? Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(prefixesRoot)))
+            ?? throw new ArgumentException("无法推断数据目录。", nameof(prefixesRoot));
+        _runtimesRoot = Path.Combine(_dataDirectory, "runtimes");
         _settings = settings ?? new AppSettings();
-        _locator = locator ?? new ProtonLocator();
+        var protonLocator = locator ?? new ProtonLocator(managedRoot: _runtimesRoot);
+        var fallbackLocator = fallback ?? (locator is null ? new FallbackRunnerLocator(_runtimesRoot) : null);
+        _runtimeLocator = runtimeLocator ?? new RuntimeLocator(protonLocator, fallbackLocator);
         _store = store ?? new PrefixMetadataStore();
         _findProcesses = findProcesses ?? (path => PrefixProcesses.Find(path));
         _mangoHudAvailable = mangoHudAvailable ?? MangoHudProbe.IsAvailable;
+        _components = components ?? new ComponentManager(_dataDirectory, _settings, releases);
+        _runnerInstaller = runnerInstaller ?? new RunnerInstaller(_runtimesRoot, releases);
+        _customRunners = customRunners ?? new CustomRunnerStore(_runtimesRoot);
     }
 
 
     /// <summary>扫描运行时、前缀与宿主依赖，并给出可读的诊断。</summary>
     public RuntimeEnvironmentSnapshot Read()
     {
-        var catalog = new RuntimeCatalog(_locator, _store, _prefixesRoot);
+        var catalog = new RuntimeCatalog(_runtimeLocator, _store, _prefixesRoot);
         var entries = catalog.Runtimes();
         string? wanted = _settings.DefaultRuntimeId;
         var explicitDefault = string.IsNullOrWhiteSpace(wanted)
@@ -107,11 +157,15 @@ public sealed class RuntimeEnvironmentService
                 entry.Runtime.DisplayName,
                 entry.Runtime.Version,
                 entry.Source,
-                entry.Runtime.RootDirectory,
+                entry.Runtime.Kind == RunnerKind.Custom ? entry.Runtime.ProtonScriptPath : entry.Runtime.RootDirectory,
                 entry.Runtime.IsUsable,
                 entry.IsRecommended,
                 effective is not null && entry.Runtime.Id == effective.Runtime.Id,
-                explicitDefault is not null && entry.Runtime.Id == explicitDefault.Runtime.Id))
+                explicitDefault is not null && entry.Runtime.Id == explicitDefault.Runtime.Id)
+            {
+                Kind = entry.Runtime.Kind.ToString(),
+                CanRemove = entry.Runtime.IsManaged || entry.Runtime.Kind == RunnerKind.Custom,
+            })
             .ToArray();
 
         var options = new List<DefaultRuntimeOption>
@@ -129,7 +183,7 @@ public sealed class RuntimeEnvironmentService
         var diagnostics = new List<string>();
         if (effective is null)
         {
-            diagnostics.Add("未找到可用的 Proton 运行时。");
+            diagnostics.Add("未找到可用的运行时。");
         }
         if (!string.IsNullOrWhiteSpace(wanted) && explicitDefault is null)
         {
@@ -140,6 +194,10 @@ public sealed class RuntimeEnvironmentService
         if (!mangoHud)
         {
             diagnostics.Add("未找到 MangoHud Vulkan 层，HUD 不可用。");
+        }
+        if (effective is not null && effective.Runtime.IsFallback)
+        {
+            diagnostics.Add($"当前使用兜底 runner：{effective.Runtime.DisplayName}。组件管理仅对 Wine/umu-run 生效。");
         }
 
         var summaries = catalog.Prefixes();
@@ -186,6 +244,8 @@ public sealed class RuntimeEnvironmentService
             diagnostics.Add("未发现异常。");
         }
 
+        var dxvkVersions = BuildComponentRows(ComponentKind.Dxvk, "Dxvk");
+        var vkd3dVersions = BuildComponentRows(ComponentKind.Vkd3d, "Vkd3d");
         return new RuntimeEnvironmentSnapshot(
             runtimes,
             options,
@@ -194,7 +254,17 @@ public sealed class RuntimeEnvironmentService
             diagnostics,
             mangoHud,
             _settings.EnableMangoHud,
-            _settings.EnableProtonLog);
+            _settings.EnableProtonLog)
+        {
+            ShowComponentSources = effective is not null && effective.Runtime.Kind != RunnerKind.Proton,
+            ProtonSource = _settings.ProtonSource,
+            DxvkSource = _settings.DxvkSource,
+            Vkd3dSource = _settings.Vkd3dSource,
+            DxvkActiveText = _components.ActiveVersion(ComponentKind.Dxvk) ?? "未启用",
+            Vkd3dActiveText = _components.ActiveVersion(ComponentKind.Vkd3d) ?? "未启用",
+            DxvkVersions = dxvkVersions,
+            Vkd3dVersions = vkd3dVersions,
+        };
     }
 
 
@@ -210,7 +280,7 @@ public sealed class RuntimeEnvironmentService
             return true;
         }
 
-        var runtime = _locator.Locate().FirstOrDefault(x => x.Id == runtimeId);
+        var runtime = _runtimeLocator.Locate().FirstOrDefault(x => x.Id == runtimeId);
         if (runtime is null || !runtime.IsUsable)
         {
             return false;
@@ -228,6 +298,143 @@ public sealed class RuntimeEnvironmentService
     public void SetEnableProtonLog(bool value)
     {
         _settings.EnableProtonLog = value;
+    }
+
+    public bool SetProtonSource(string? source)
+    {
+        string normalized = source?.Trim() ?? string.Empty;
+        if (!ReleaseDownloader.IsValidRepository(normalized))
+        {
+            return false;
+        }
+        _settings.ProtonSource = normalized;
+        return true;
+    }
+
+    public bool SetComponentSource(ComponentKind kind, string? source) =>
+        _components.SetSource(kind, source);
+
+    public ComponentOperationResult SetComponentActive(ComponentKind kind, string? version) =>
+        _components.SetActive(kind, version);
+
+    public ComponentOperationResult RemoveComponent(ComponentKind kind, string version) =>
+        _components.Remove(kind, version);
+
+    public Task<ComponentOperationResult> InstallComponentAsync(
+        ComponentKind kind,
+        IProgress<string>? status = null,
+        CancellationToken cancellationToken = default) =>
+        _components.InstallLatestAsync(kind, status, cancellationToken);
+
+    public Task<ComponentOperationResult> InstallProtonAsync(
+        IProgress<string>? status = null,
+        CancellationToken cancellationToken = default) =>
+        _runnerInstaller.InstallLatestAsync(_settings.ProtonSource, status, cancellationToken);
+
+    public ComponentOperationResult AddCustomRunner(string name, string executable, string? arguments)
+    {
+        if (!_customRunners.Add(name, executable, arguments, out var runner) || runner is null)
+        {
+            return new ComponentOperationResult(false, "自定义 runner 需要名称和存在的绝对可执行文件路径。");
+        }
+        return new ComponentOperationResult(true, $"已添加自定义 runner：{runner.Name}。");
+    }
+
+    /// <summary>Delete a managed Proton install or a custom runner; system runners stay untouched.</summary>
+    public ComponentOperationResult RemoveRuntime(string runtimeId)
+    {
+        var runtime = _runtimeLocator.Find(runtimeId);
+        if (runtime is null)
+        {
+            return new ComponentOperationResult(false, "找不到该运行时。");
+        }
+
+        if (runtime.Kind == RunnerKind.Custom)
+        {
+            string id = runtime.Id.StartsWith("custom:", StringComparison.Ordinal)
+                ? runtime.Id["custom:".Length..]
+                : runtime.Id;
+            if (!_customRunners.Remove(id))
+            {
+                return new ComponentOperationResult(false, "找不到该自定义 runner。");
+            }
+        }
+        else if (runtime.IsManaged && runtime.Kind == RunnerKind.Proton)
+        {
+            string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(_runtimesRoot));
+            string candidate = Path.TrimEndingDirectorySeparator(Path.GetFullPath(runtime.RootDirectory));
+            if (!candidate.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            {
+                return new ComponentOperationResult(false, "运行时路径不在 Starward 运行时目录内，拒绝删除。");
+            }
+            if (!Directory.Exists(candidate))
+            {
+                return new ComponentOperationResult(false, "运行时目录不存在。");
+            }
+            if ((File.GetAttributes(candidate) & System.IO.FileAttributes.ReparsePoint) != 0)
+            {
+                return new ComponentOperationResult(false, "运行时目录是符号链接，拒绝删除。");
+            }
+            if (HasRunningPrefix(runtime.Id))
+            {
+                return new ComponentOperationResult(false, "该运行时正被一个运行中的前缀使用，请先退出游戏。");
+            }
+            try
+            {
+                Directory.Delete(candidate, recursive: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return new ComponentOperationResult(false, $"删除运行时失败：{ex.Message}");
+            }
+        }
+        else
+        {
+            return new ComponentOperationResult(false, "系统发现的 runner 不能在此删除。");
+        }
+
+        if (string.Equals(_settings.DefaultRuntimeId, runtime.Id, StringComparison.Ordinal))
+        {
+            _settings.DefaultRuntimeId = null;
+        }
+        return new ComponentOperationResult(true, $"已删除运行时 {runtime.DisplayName}。");
+    }
+
+    private IReadOnlyList<ComponentVersionRow> BuildComponentRows(ComponentKind kind, string name)
+    {
+        string? active = _components.ActiveVersion(kind);
+        return _components.Installed(kind)
+            .Select(version => new ComponentVersionRow(
+                version,
+                string.Equals(version, active, StringComparison.Ordinal),
+                $"{name}|{version}",
+                $"{name}|{version}"))
+            .ToArray();
+    }
+
+    private bool HasRunningPrefix(string runtimeId)
+    {
+        try
+        {
+            if (!Directory.Exists(_prefixesRoot))
+            {
+                return false;
+            }
+            foreach (var directory in Directory.EnumerateDirectories(_prefixesRoot))
+            {
+                var metadata = _store.Load(directory);
+                if (metadata is not null
+                    && string.Equals(metadata.RunnerId, runtimeId, StringComparison.Ordinal)
+                    && FindProcesses(Path.Combine(directory, "pfx")).Count > 0)
+                {
+                    return true;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+        return false;
     }
 
 
@@ -291,7 +498,7 @@ public sealed class RuntimeEnvironmentService
     /// <summary>给一行 runner 生成可复制到终端执行的只读诊断命令。</summary>
     public string BuildDiagnosticCommand(string runtimeId)
     {
-        var runtime = _locator.Locate().FirstOrDefault(x => x.Id == runtimeId);
+        var runtime = _runtimeLocator.Find(runtimeId);
         if (runtime is null)
         {
             return string.Empty;

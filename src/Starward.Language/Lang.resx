@@ -3370,4 +3370,73 @@ After retrieving the data, you can save it to the database in any language or ex
   <data name="GameLauncherPage_SwitchChannelFailed" xml:space="preserve">
     <value>Switch server failed: {0}</value>
   </data>
+  <data name="RuntimeEnvironmentPage_Components" xml:space="preserve">
+    <value>Components</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_ComponentsNote" xml:space="preserve">
+    <value>Applied only when the active runner is Wine or umu-run. Proton supplies its own DXVK/VKD3D.</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_ProtonSource" xml:space="preserve">
+    <value>Proton source (owner/repo)</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_DxvkSource" xml:space="preserve">
+    <value>DXVK source (owner/repo)</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_Vkd3dSource" xml:space="preserve">
+    <value>VKD3D source (owner/repo)</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_SaveSources" xml:space="preserve">
+    <value>Save sources</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_InstallProton" xml:space="preserve">
+    <value>Install Proton</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_InstallDxvk" xml:space="preserve">
+    <value>Install DXVK</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_InstallVkd3d" xml:space="preserve">
+    <value>Install VKD3D</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_DxvkVersions" xml:space="preserve">
+    <value>DXVK versions</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_Vkd3dVersions" xml:space="preserve">
+    <value>VKD3D versions</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_ActiveComponent" xml:space="preserve">
+    <value>Active</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_Activate" xml:space="preserve">
+    <value>Use</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_CustomRunners" xml:space="preserve">
+    <value>Custom runners</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_CustomRunnersNote" xml:space="preserve">
+    <value>A custom runner needs an absolute executable path; its arguments are placed before the game executable.</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_CustomRunnerName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_CustomRunnerExecutable" xml:space="preserve">
+    <value>Executable</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_CustomRunnerArguments" xml:space="preserve">
+    <value>Arguments (optional)</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_AddCustomRunner" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_RemoveRuntime" xml:space="preserve">
+    <value>Remove runtime</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_Installing" xml:space="preserve">
+    <value>Installing...</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_RemoveRuntimeConfirm" xml:space="preserve">
+    <value>Remove runtime '{0}'? Only a runtime installed by Starward or a custom runner is deleted; system runners are untouched.</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_RemoveComponentConfirm" xml:space="preserve">
+    <value>Remove component version '{0}'?</value>
+  </data>
 </root>

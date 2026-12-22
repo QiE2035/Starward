@@ -126,6 +126,67 @@ public sealed class ProtonSessionTests : IDisposable
         Assert.Throws<ArgumentException>(() => new ProtonSession().Build(request));
     }
 
+    [Fact]
+    public void Fallback_wine_uses_wineprefix_and_drops_steam_variables()
+    {
+        string wine = Path.Combine(_root, "wine");
+        File.WriteAllText(wine, string.Empty);
+        var request = CreateRequest() with
+        {
+            Runtime = new ProtonRuntime("wine", "系统 Wine", "9.0", _root, wine, "", RunnerKind.Wine),
+            SteamAppId = "123",
+        };
+
+        var plan = new ProtonSession().Build(request);
+
+        Assert.Equal([_executable], plan.Arguments);
+        Assert.Equal(Path.Combine(_root, "prefix", "pfx"), plan.Environment["WINEPREFIX"]);
+        Assert.Equal(Path.Combine(_root, "prefix"), plan.Environment["STARWARD_WINE_PREFIX"]);
+        Assert.False(plan.Environment.ContainsKey("STEAM_COMPAT_APP_ID"));
+        Assert.False(plan.Environment.ContainsKey("STEAM_COMPAT_DATA_PATH"));
+        Assert.Contains("STEAM_COMPAT_DATA_PATH", plan.EnvironmentToUnset);
+        Assert.DoesNotContain("WINEPREFIX", plan.EnvironmentToUnset);
+    }
+
+    [Fact]
+    public void Umu_runner_sets_game_id_and_optional_proton_path()
+    {
+        string umu = Path.Combine(_root, "umu-run");
+        File.WriteAllText(umu, string.Empty);
+        var request = CreateRequest() with
+        {
+            Runtime = new ProtonRuntime("umu-run", "umu-run", "1.4.3", _root, umu, "", RunnerKind.Umu),
+            UmuProtonPath = "/opt/proton",
+            WineDllOverrides = "d3d11=n,b",
+        };
+
+        var plan = new ProtonSession().Build(request);
+
+        Assert.Equal("starward", plan.Environment["GAMEID"]);
+        Assert.Equal("/opt/proton", plan.Environment["PROTONPATH"]);
+        Assert.Equal("d3d11=n,b", plan.Environment["WINEDLLOVERRIDES"]);
+        Assert.DoesNotContain("GAMEID", plan.EnvironmentToUnset);
+        Assert.DoesNotContain("PROTONPATH", plan.EnvironmentToUnset);
+        Assert.DoesNotContain("WINEDLLOVERRIDES", plan.EnvironmentToUnset);
+    }
+
+    [Fact]
+    public void Custom_runner_puts_custom_arguments_before_the_game()
+    {
+        string runner = Path.Combine(_root, "custom-runner");
+        File.WriteAllText(runner, string.Empty);
+        var request = CreateRequest() with
+        {
+            Runtime = new ProtonRuntime("custom:tester", "Tester", "自定义", _root, runner, "",
+                RunnerKind.Custom, ["--wrapper", "fast"]),
+            Arguments = ["-windowed"],
+        };
+
+        var plan = new ProtonSession().Build(request);
+
+        Assert.Equal(["--wrapper", "fast", _executable, "-windowed"], plan.Arguments);
+    }
+
     private ProtonLaunchRequest CreateRequest() => new(
         new ProtonRuntime("dwproton", "dwproton", "dwproton-11.0-18", _runtimeDirectory,
             Path.Combine(_runtimeDirectory, "proton"), Path.Combine(_runtimeDirectory, "files")),
