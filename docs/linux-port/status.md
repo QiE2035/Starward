@@ -14,12 +14,12 @@
 
 | 项 | 值 |
 |---|---|
-| 当前任务 | **界面交互重构收尾（进行中）**：`tree-a06755c5ad5fe642`；运行环境页重构（`835bf04`）、游戏设置拆「兼容启动」「附加程序」两页（`d1184d8`）、游戏页区服 chip 与调试 shell chip（`421f10d`）已完成，正在收尾文档与测试验证。旧「Linux 移植待办：缺口收尾与真机回归」验收清账暂停（F116/F117 已完成） |
-| 分支 / HEAD | `feat/linux-uno`（远端 `my-fork`，代码 HEAD `421f10d`）；Uno fork `linux-fixes` 顶部 `63eee8d7`；CommunityToolkit fork `linux-fixes` 顶部 `ca03b890`（tooling `03dd4494`）；均以 `forks.lock.json` 为唯一事实来源 |
-| 时间线 | `tree-a06755c5ad5fe642`「界面交互重构」（2026-12-23，进行中：运行环境页、游戏设置拆页、游戏页工具 chip 已完成；文档与测试收尾中）；`tree-a6164c9df2ceca1e`「Linux 移植待办：缺口收尾与真机回归」暂停（F99–F117 已完成，验收清账余 8 个 🟡 与 N1）；`tree-30ee84e569c61c46`、`tree-0697f643a86a0203` 已完成 |
-| 上一项 | 游戏页区服 chip 与调试 shell chip（2026-12-23，F118，提交 `421f10d`）；再上一项游戏设置拆页（2026-12-23，提交 `d1184d8`）；再上一项运行环境页重构（2026-12-23，提交 `835bf04`）；再上一项 B12 过场动画资源窗口关闭崩溃修复（2026-12-22，F117，提交 `d83d5eb`）；再上一项验收表清账与包装层补验（2026-12-22，F116，提交 `d7ad9e5`） |
+| 当前任务 | **Linux 移植待办：缺口收尾与真机回归（进行中）**：界面交互重构（F118，`835bf04`/`d1184d8`/`421f10d` + 文档 `85e5c69`）已收尾并推送；恢复验收清账，继续处理剩余 8 个 🟡 与 N1 |
+| 分支 / HEAD | `feat/linux-uno`（远端 `my-fork`，HEAD `85e5c69`）；Uno fork `linux-fixes` 顶部 `63eee8d7`；CommunityToolkit fork `linux-fixes` 顶部 `ca03b890`（tooling `03dd4494`）；均以 `forks.lock.json` 为唯一事实来源 |
+| 时间线 | `tree-a6164c9df2ceca1e`「Linux 移植待办：缺口收尾与真机回归」进行中（F99–F117 已完成，F118 界面重构已收尾，验收清账余 8 个 🟡 与 N1）；`tree-a06755c5ad5fe642`「运行环境与启动配置交互重构」已完成（运行环境页、游戏设置拆页、游戏页工具 chip、文档与测试收尾）；`tree-30ee84e569c61c46`、`tree-0697f643a86a0203` 已完成 |
+| 上一项 | 界面交互重构收尾（2026-12-23，F118，文档 `85e5c69`，代码 `835bf04`/`d1184d8`/`421f10d`）；再上一项 B12 过场动画资源窗口关闭崩溃修复（2026-12-22，F117，提交 `d83d5eb`）；再上一项验收表清账与包装层补验（2026-12-22，F116，提交 `d7ad9e5`） |
 | 未收口 | 本次 UI 重构按用户指示只检查界面，未做功能与真实下载/安装测试（`13045`）；旧验收表仍余 8 个 🟡（Codec、Gacha、GameInstall、GameLauncher、GameRecord、GameSetting、GamepadControl、Passport）与 N1（GitHub 匿名 API 限流下未端到端验证真实 runner/组件下载、HUD/PROTON_LOG 未实际启动游戏、protonfixes 全局开关与每游戏 HUD 未实现） |
-| 下一步 | 1) 完成本次 UI 重构文档与测试提交，关闭 `tree-a06755c5ad5fe642`；2) 恢复旧时间线，清账剩余 8 个 🟡 与 N1 |
+| 下一步 | 1) 恢复验收清账：剩余 8 个 🟡（Codec、Gacha、GameInstall、GameLauncher、GameRecord、GameSetting、GamepadControl、Passport）与 N1（GitHub API 限额恢复后补真实 runner/组件下载与 HUD/PROTON_LOG、每游戏 HUD） |
 
 ### 复现与取证配方（新会话直接照抄）
 
