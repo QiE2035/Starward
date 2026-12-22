@@ -6,7 +6,7 @@
 
 配套：`requirements.md` R10（界面分层）、`runtime.md`（运行时能提供什么）。其余沿用 Starward 原有页面结构。
 
-> **当前状态（2026-12-22）**：本文是**目标界面规格**，不是实现清单。§2 运行环境页已接入（F111，N1 🟡）并有隔离真机验证，已落地运行时列表/默认运行时、HUD 与 Proton 日志全局开关、prefix 只读总览与重建清理、诊断命令复制；组件源与组件管理、protonfixes 默认值、游戏页覆盖仍未实现（组件管理归 M4）。§3–§6 的游戏页新增区块（运行期切服、HUD、包装层、附加程序、调试 shell）尚未接入上游 UI；平台层已有部分存储/命令/单测，实际接入状态以 [`status.md`](status.md) 与 [`acceptance-table.md`](acceptance-table.md) 的「Linux 新增界面与接线」为准。
+> **当前状态（2026-12-22）**：本文是**目标界面规格**，不是实现清单。§2 运行环境页已接入（F111，N1 🟡）并有隔离真机验证，已落地运行时列表/默认运行时、HUD 与 Proton 日志全局开关、prefix 只读总览与重建清理、诊断命令复制；组件源与组件管理、protonfixes 默认值、游戏页覆盖仍未实现（组件管理归 M4）。§5 的包装层与附加程序已接入上游 `GameLauncherSettingDialog` 的「Linux 选项」页（F112，N2 🟡，gamescope/gamemoderun 真实启动未验）；§3、§4、§6 的运行期切服、每游戏 HUD 与调试 shell 尚未接入。实际接入状态以 [`status.md`](status.md) 与 [`acceptance-table.md`](acceptance-table.md) 的「Linux 新增界面与接线」为准。
 
 ---
 
@@ -71,6 +71,7 @@ NavigationView
   - `随游戏启动`：**必须在游戏进程出现之后派生**（反作弊校验启动者，抢跑会弄脏链路）；
   - `手动同环境启动`：仅提供按钮，继承同一 prefix env（BetterGI 这类）。
 - **包装层不是附加程序**：`gamescope`/`gamemoderun` 改的是游戏自身 argv 外层，放在「包装层」区块。
+- **当前落地（F112）**：以上内容位于游戏设置对话框的「Linux 选项」页。包装层下拉为「无 / gamescope / gamemoderun / 自定义」，自定义模式可填 argv 前缀命令；附加程序支持名称、绝对路径、参数、工作目录、时机与继承环境，列表行提供启用、手动启动、删除。配置分别持久化到数据目录的 `game-wrappers.json` 与 `extra-programs.json`。
 
 ## 6. 调试 shell
 

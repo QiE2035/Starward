@@ -14,12 +14,12 @@
 
 | 项 | 值 |
 |---|---|
-| 当前任务 | **Linux 移植待办：缺口收尾与真机回归（进行中）**；运行环境页已接入并完成隔离真机验证（F111），下一步接入附加程序/包装层、调试 shell 与运行期区服切换（N2–N4） |
+| 当前任务 | **Linux 移植待办：缺口收尾与真机回归（进行中）**；附加程序/包装层已接入并完成隔离真机验证（F112），下一步接入调试 shell 与运行期区服切换（N3–N4） |
 | 分支 / HEAD | `feat/linux-uno`（远端 `my-fork`）；Uno fork `linux-fixes` 顶部 `b8883d31`；CommunityToolkit fork `linux-fixes` 顶部 `ca03b890`（tooling `03dd4494`）；均以 `forks.lock.json` 为唯一事实来源 |
-| 时间线 | `tree-a6164c9df2ceca1e`「Linux 移植待办：缺口收尾与真机回归」进行中（2026-12-22 起：F99–F101 已复验，URL Scheme 生产注册与端到端激活完成，过场动画更新/热更新已回归，XHR 桥与 HYP 登录窗口已完成，P8 `LaunchFolderAsync` 已完成，三种本地 PKGBUILD 完成本地实包，安装/修复/更新/卸载回归完成，运行环境页完成）；`tree-30ee84e569c61c46`「切换页面后运行状态回退修复」已完成；`tree-0697f643a86a0203`「原神启动失败与前缀目录命名修复」已完成 |
-| 上一项 | 运行环境页（2026-12-22，F111，提交 `376b027`）；再上一项安装/修复/更新/卸载回归（2026-12-22，F110，提交 `4d96848`）；再上一项三种本地 PKGBUILD（2026-12-22，F109，提交 `2cda25c`）；再上一项 P8 `LaunchFolderAsync` 实现（2026-12-22，F108，提交 `4379d4d`）；再上一项 XHR 桥与 HYP 登录窗口修复（2026-12-22，F107，提交 `7679f2a`） |
-| 未收口 | 过场动画资源窗口在设置对话框仍打开时关闭，主进程报 `X11Accessibility.BuildTree` 的 `AccessViolationException`（2026-12-22 两次复现，B12）；Linux 新增界面与接线尚未全部落地（`acceptance-table.md` 的「Linux 新增界面与接线」）：附加程序/包装层、调试 shell、运行期区服切换；运行环境页的组件源与组件管理归 M4，尚未实现 |
-| 下一步 | 1) 附加程序/包装层、调试 shell、运行期区服切换；2) B12（资源窗口关闭崩溃）；3) M4 环境管理（§3） |
+| 时间线 | `tree-a6164c9df2ceca1e`「Linux 移植待办：缺口收尾与真机回归」进行中（2026-12-22 起：F99–F101 已复验，URL Scheme 生产注册与端到端激活完成，过场动画更新/热更新已回归，XHR 桥与 HYP 登录窗口已完成，P8 `LaunchFolderAsync` 已完成，三种本地 PKGBUILD 完成本地实包，安装/修复/更新/卸载回归完成，运行环境页完成，附加程序/包装层完成）；`tree-30ee84e569c61c46`「切换页面后运行状态回退修复」已完成；`tree-0697f643a86a0203`「原神启动失败与前缀目录命名修复」已完成 |
+| 上一项 | 附加程序/包装层（2026-12-22，F112，提交 `508dc76`）；再上一项运行环境页（2026-12-22，F111，提交 `376b027`）；再上一项安装/修复/更新/卸载回归（2026-12-22，F110，提交 `4d96848`）；再上一项三种本地 PKGBUILD（2026-12-22，F109，提交 `2cda25c`）；再上一项 P8 `LaunchFolderAsync` 实现（2026-12-22，F108，提交 `4379d4d`）；再上一项 XHR 桥与 HYP 登录窗口修复（2026-12-22，F107，提交 `7679f2a`） |
+| 未收口 | 过场动画资源窗口在设置对话框仍打开时关闭，主进程报 `X11Accessibility.BuildTree` 的 `AccessViolationException`（2026-12-22 两次复现，B12）；Linux 新增界面与接线尚未全部落地（`acceptance-table.md` 的「Linux 新增界面与接线」）：调试 shell、运行期区服切换；运行环境页的组件源与组件管理归 M4，尚未实现 |
+| 下一步 | 1) 调试 shell、运行期区服切换；2) B12（资源窗口关闭崩溃）；3) M4 环境管理（§3） |
 
 ### 复现与取证配方（新会话直接照抄）
 
@@ -45,7 +45,7 @@
 | 依赖消费 | 根 `nuget.config`（`globalPackagesFolder=.nuget/packages`、`packageSourceMapping`）+ `forks.lock.json` + `tools/forks.sh`；fork 包源 `artifacts/forks-feed` |
 | 应用工程 | `src/Starward/Starward.csproj`，`Sdk=Uno.Sdk`、单目标 `net11.0-desktop`、`UnoFeatures=Skia;Toolkit;WebView;MediaPlayerElement`；入口是上游 `src/Starward/Program.cs` |
 | 应用层状态 | 上游工程**就是**应用：`src/Starward/**`（2026-12-21 实测 275 `.cs` + 89 `.xaml`）编译进唯一可执行文件；`Starward.Linux` 是平台层；`Starward.Compat` 提供缺失控件兼容；`Starward.Setup.Core` 保留（上游 `Features/Update` 需要 `ReleaseClient` 等类型）；head、`Setup`、`Launcher`、`XamlProbe`、`publish.cs` 已删（P3，2026-12-13） |
-| 测试 | `dotnet test Starward.slnx --no-build`：392 通过 / 0 失败（2026-12-22 实测；含 GamePrefixNameTests、GameLaunchTests、RunningGameProcessTests、UrlSchemeArgumentsTests 等） |
+| 测试 | `dotnet test Starward.slnx --no-build`：416 通过 / 0 失败（2026-12-22 实测；含 GameWrapperTests、ExtraProgramConfigurationTests、GamePrefixNameTests、GameLaunchTests、RunningGameProcessTests、UrlSchemeArgumentsTests 等） |
 
 ## 2. 已验证的关键能力
 
@@ -78,7 +78,7 @@
 
 ## 4. 下一步（按顺序）
 
-1. 落地 `requirements.md` R9/R7 的 Linux 新增界面和接线：附加程序/包装层、调试 shell、运行期区服切换（运行环境页 R10 已落地 F111，组件管理见下一项）。
+1. 落地 `requirements.md` R9/R7 的 Linux 新增界面和接线：调试 shell、运行期区服切换（运行环境页 R10 已落地 F111、附加程序/包装层 R9 已落地 F112，组件管理见下一项）。
 2. 推进 `requirements.md` R16.5 / M4：兜底 runner（wine / umu-run / 自定义）与环境管理（runner、DXVK/VKD3D 组件的探测、下载、安装、版本选择、删除）。
 3. 按 `R16.6` 完成全量验收、缺口清账与文档定稿。
 
@@ -131,6 +131,7 @@
 | F109 | 2026-12-22 三种本地 PKGBUILD：`packaging/aur/starward`（`pkgrel=3`，固定 commit `4379d4d` 源码归档，12 个 fork 包哈希与 `forks.lock.json` 同步）、`starward-git`（`pkgver()` 供分支）、`starward-bin`（`source` 指向 `v0.1.0` 预编译归档，sha256 `a390abd7…`）；共用 `../starward.desktop` 与 `../starward-launcher.sh`。三个包本地 `makepkg` 均通过（219M / 218M / 219M，文件清单一致、依赖含 `mpv`）；未发布 AUR，`.SRCINFO` 仍不入库。`packaging/aur/README.md` 记录发布时需复制共享文件、上传 bin 资产 |
 | F110 | 安装/修复/更新/卸载回归（2026-12-22，隔离 `HOME`/XDG 数据，完成后已清理）：`hyg_cn` 从「安装游戏」开始完整安装 2258 个 chunk（网络 12.84 GB、落盘 14.00 GB，30 MB/s 左右），暂停后目录停止增长、继续恢复，HTTP/2 EOF 重试后成功；`config.ini` 写入 `channel=1`、`game_version=1.0.0`，DB `InstallPath` 指向隔离目录。删除 manifest 内 `.../blocks/00/00000050.blk` 后点「修复游戏」，日志 `1 of 2258 files need repair`，7.8 s 完成且 SHA-256 恢复。`hk4e_cn` 用 reflink 副本把 `game_version` 改为 7.2.0（`channel=1`），重启后按钮显示「更新游戏」；更新日志 `Start patching 1262 files, network: 6673394827 bytes`、`Delete 28 outdated files`、`Start verifying 2800 chunk files`、`0 of 2800 files need repair`，结束写回 `game_version=7.3.0`、`channel=1`，按钮回「开始游戏」。卸载确认后删除 2260 个文件，DB `InstallPath` 置空，按钮回「安装游戏」。**遗留缺口**：更新时副本目标文件已是 7.3.0，1262 个 patch 项没有实际下载/应用 hdiff；`hk4e_cn` 完整安装未重新跑 |
 | F111 | 运行环境页（2026-12-22）：`Runtime/RuntimeEnvironmentService.cs` 汇总 `RuntimeCatalog`/prefix 元数据并提供默认运行时、维护与诊断命令；`Runtime/MangoHudProbe.cs` 探测宿主 MangoHud 层；`Features/Setting/RuntimeEnvironmentPage.xaml(.cs)` 接入 `MainView` 左侧导航（设置上方）。默认运行时持久化到 `Settings.DefaultRuntimeId`，MangoHud / Proton 日志开关写入 `Settings.EnableMangoHud` / `Settings.EnableProtonLog`；启动路径按默认运行时解析 runner（显式值失效回退自动），把 `MANGOHUD` 与 `PROTON_LOG`/`PROTON_LOG_DIR` 传入 `ProtonSession`，并在启动后写 prefix 元数据记录 runner/版本。页面支持刷新、设为默认、复制诊断命令、prefix 重建/清理（二次确认，拒绝运行中/路径穿越）。测试 402/402 通过；2026-12-22 隔离数据真机：页面正常渲染（截图 `screenshots/runtime-environment-page.png`），两个开关与默认运行时均写入数据库并刷新徽标，复制命令可从剪贴板读出，重建只删 pfx 与 `starward-prefix.json` 并保留 `logs/proton.log`，清理删除整个前缀目录。**未验**：用 MangoHud/PROTON_LOG 实际启动游戏；组件源与组件管理（M4） |
+| F112 | 附加程序/包装层（2026-12-22）：`Games/GameWrapper.cs` 提供每游戏包装层配置（无/gamescope/gamemoderun/自定义 argv 前缀，`game-wrappers.json`）与 `WrapperCommandBuilder`；`Games/ExtraProgram.cs` 扩展 GameBiz、工作目录、继承游戏 env，`ExtraProgramStore` 按游戏读写；新增 `Games/ExtraProgramLauncher.cs`（精确可执行路径白名单 + 同 prefix 环境）、`Games/CommandLine.cs`；`GameLaunchService` 将 Proton 命令包入包装层，观测到游戏进程后派生 `AfterGameStart` 程序，并提供手动同环境启动。`GameLauncherSettingDialog` 新增「Linux 选项」页：包装层下拉、额外参数/自定义命令、附加程序列表（启用、时机、手动启动、删除）与添加表单。`Lang` 增加 22 个键；`RuntimeExecutablePolicy` 支持精确路径白名单。测试 416/416；2026-12-22 隔离数据真机（`/tmp/sw-extra-ui-2035`，完成后清理）：手动添加程序并点「手动启动」出现成功提示；`game-wrappers.json` 落盘；自定义包装脚本收到 `proton waitforexitandrun /home/qie2035/Games/hyg_cn/PetitPlanet.exe` 后成功拉起游戏（前缀 `hyg_cn` 创建、`PetitPlanet.exe` 进程出现），`AfterGameStart` 附加程序在游戏进程出现约 10 s 后派生（日志 `Started extra program '测试程序' ... after game start.`）。**测试注意**：隔离路径需含数字，dwproton protonfixes 会对 `STEAM_COMPAT_DATA_PATH` 取最后一串数字；`/tmp/sw-extra-ui` 无数字会触发 `IndexError`，属路径问题。**未验**：gamescope/gamemoderun 仅验证 argv 构造，未真实拉起游戏 |
 
 ## 6. 文档维护
 

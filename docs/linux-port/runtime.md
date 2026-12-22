@@ -6,7 +6,7 @@
 
 最后更新：2026-12-22。
 
-> **状态说明**：本文区分「当前实现」与「目标口径」。截至 2026-12-22，**只实现了 Proton 直连路径**；系统 wine / umu-run / 自定义 runner、组件管理尚未实现；运行环境页已接入（F111，组件管理仍归 M4），全局 HUD / `PROTON_LOG` 开关与默认运行时已接入启动链；附加程序、包装层、调试 shell 接线和运行期切服 UI 仍**尚未实现**（能力口径见 `requirements.md`，实现缺口见 `acceptance-table.md` 的「Linux 新增界面与接线」）。
+> **状态说明**：本文区分「当前实现」与「目标口径」。截至 2026-12-22，**只实现了 Proton 直连路径**；系统 wine / umu-run / 自定义 runner、组件管理尚未实现；运行环境页已接入（F111，组件管理仍归 M4），全局 HUD / `PROTON_LOG` 开关与默认运行时已接入启动链；附加程序/包装层已接入（F112），自定义包装与 `AfterGameStart`/手动附加程序已隔离真机验证，调试 shell 接线和运行期切服 UI 仍**尚未实现**（能力口径见 `requirements.md`，实现缺口见 `acceptance-table.md` 的「Linux 新增界面与接线」）。
 
 ---
 
@@ -15,7 +15,7 @@
 - **dwproton 第一优先，且是唯一必须保证跑通的运行时**；系统 wine / umu-run / 自定义 runner 按 `requirements.md` R6.1 保留为兜底，但当前代码尚未接入（R16.5）。
 - **Proton 负责**：前缀创建、DXVK/VKD3D 落盘、盘符（`c:` / `z:`）、`steam.exe` 作为启动者（反作弊第二关）。
 - **我们负责**：构造 env、拉起进程、进程观测、注册表/账号读写、HUD 透传、界面。
-- **HUD 不是 Proton 能力**：`MANGOHUD` / `MANGOHUD_CONFIG` 只是传给宿主 MangoHud 的 Vulkan 隐式层，默认关闭；当前启动调用尚未传入这些选项，默认不开 HUD。
+- **HUD 不是 Proton 能力**：`MANGOHUD` / `MANGOHUD_CONFIG` 只是传给宿主 MangoHud 的 Vulkan 隐式层，默认关闭；`GameLaunchService` 在 `Settings.EnableMangoHud` 开启且 `MangoHudProbe.IsAvailable()` 为真时透传 `MANGOHUD=1`。
 - **protonfixes 默认关**：只有显式传入 `ProtonFixesAppId` 才设置 `UMU_ID`；当前 `GameLaunchService` 不传该字段，默认不启用。
 - **退出码不可依赖**：`proton waitforexitandrun` 运行期间，实际游戏进程由 `/proc` 观测判定，不依赖子进程退出码。
 
@@ -58,14 +58,15 @@
 | `STEAM_COMPAT_INSTALL_PATH` | 必设 | 游戏安装目录 |
 | `STEAM_COMPAT_APP_ID` | 仅在 `SteamAppId` 非空时设置 | 调用方传入；`GameLaunchService` 当前不传，故缺省不设 |
 | `UMU_ID` | 仅在 `ProtonFixesAppId` 非空时设置 | 启用 protonfixes；当前调用不传，默认关 |
-| `MANGOHUD` / `MANGOHUD_CONFIG` | 仅 `EnableMangoHud=true` 时设置 | 当前调用不传，默认关 |
+| `MANGOHUD` / `MANGOHUD_CONFIG` | 仅 `EnableMangoHud=true` 时设置 | `GameLaunchService` 传 `Settings.EnableMangoHud && MangoHudProbe.IsAvailable()`，默认关 |
+| `PROTON_LOG` / `PROTON_LOG_DIR` | 仅 `EnableProtonLog=true` 时设置 | `GameLaunchService` 传 `Settings.EnableProtonLog`；日志写到 `<prefixRoot>/logs`，默认关 |
 | `WINEPREFIX` / `WINEDLLOVERRIDES` / `UMU_USE_STEAM` | 始终从环境剔除 | 由 `ProcessRunner` 按 `EnvironmentToUnset` 删除，避免宿主环境串入 |
 
 - 启动参数：`<runtime>/proton waitforexitandrun <安装目录>/<exe> [参数...]`；工作目录为游戏安装目录。
 - `proton waitforexitandrun` 在游戏结束前常驻；`proton run` 会提前返回，当前不用。
 - 上游给的是 Windows 口径的参数字符串，`SplitArguments` 只处理「双引号包住空格」，不处理 shell 展开或转义。
 - 一律使用 `ProcessStartInfo.ArgumentList` / `ProcessRunner` 传 argv，不拼 shell 字符串，不经过 shell。
-- 当前没有包装层（gamescope / gamemoderun / 自定义脚本）和附加程序的派生逻辑；这些是目标口径（`requirements.md` R9，`ui-spec.md` §5），尚未接入。
+- 每游戏包装层（gamescope / gamemoderun / 自定义 argv 前缀）配置在 `<data>/game-wrappers.json`，`WrapperCommandBuilder` 将其包在 Proton 命令外层；找不到包装可执行文件时不启动。附加程序配置在 `<data>/extra-programs.json`，`AfterGameStart` 程序在观测到游戏进程后派生，`Manual` 由游戏设置「Linux 选项」同 prefix 环境手动启动；`ExtraProgramLauncher` 使用精确可执行路径白名单。`gamescope`/`gamemoderun` 仅验证 argv 构造，自定义包装已真机验证（F112）。
 
 ## 5. 进程观测、prefix 与元数据
 
@@ -94,7 +95,7 @@
 | 兜底 runner | 系统 wine、umu-run、自定义 argv 模板，与 Proton 同环境口径 | 未实现（`requirements.md` R6.1、R16.5） |
 | 环境管理 | runner 与 DXVK/VKD3D 组件的探测、下载、安装、版本选择、删除，落在 `<data>/runtimes/`、`<data>/components/` | 未实现（R4.6、R16.5） |
 | 运行环境页 | runner 列表、默认 runtime、组件源、全局默认值、prefix 只读总览与维护操作 | 已接入（F111）：运行时列表、默认 runtime、HUD / Proton 日志全局开关、prefix 只读总览与重建/清理、诊断命令；组件源与组件管理未实现（归 M4），无 protonfixes 开关 |
-| 附加程序与包装层 | 游戏进程出现后派生 / 手动同环境启动；gamescope 等 argv 外层 | 只有 `ExtraProgramStore`；未接入界面或启动链（R9） |
+| 附加程序与包装层 | 游戏进程出现后派生 / 手动同环境启动；gamescope 等 argv 外层 | 已接入（F112）：游戏设置「Linux 选项」、每游戏 `game-wrappers.json` / `extra-programs.json`、`GameLaunchService` 应用包装与派生 AfterGameStart 程序、手动同环境启动；自定义包装与 AfterGameStart/手动已真机验证，gamescope/gamemoderun 仅 argv 单测 |
 | 调试 shell | 用同一 runner/env/prefix 打开终端（`$TERMINAL` 或 xterm） | 只有 `DebugShell.BuildArguments`；没有按钮/调用方（R9.3） |
 | 版本漂移提示 | 启动前比较 `runnerVersion`，提供“重建 / 继续” | 只有 `IsRuntimeDrift`；未接入启动流程 |
 | HUD / protonfixes / 日志开关的 UI | 每游戏/全局配置 | 运行环境页提供全局 MangoHud 与 Proton 日志开关，启动时经 `MangoHudProbe` 门控并传入 `ProtonSession`（F111，未做实际启动观测）；protonfixes 与每游戏覆盖未实现 |
