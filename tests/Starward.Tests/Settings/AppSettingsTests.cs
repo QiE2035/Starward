@@ -29,6 +29,9 @@ public sealed class AppSettingsTests : IDisposable
         Assert.Equal(4, settings.PlayTimeDayStartHour);
         Assert.Equal(CloseWindowOption.Exit, settings.CloseWindow);
         Assert.Null(settings.ScreenshotFolder);
+        Assert.Null(settings.DefaultRuntimeId);
+        Assert.False(settings.EnableMangoHud);
+        Assert.False(settings.EnableProtonLog);
     }
 
     [Fact]
@@ -39,6 +42,9 @@ public sealed class AppSettingsTests : IDisposable
             PlayTimeDayStartHour = 5,
             CloseWindow = CloseWindowOption.MinimizeToTray,
             ScreenshotFolder = "  /home/player/图片/Starward  ",
+            DefaultRuntimeId = "  dwproton  ",
+            EnableMangoHud = true,
+            EnableProtonLog = true,
         };
 
         var reread = new AppSettings();
@@ -46,6 +52,9 @@ public sealed class AppSettingsTests : IDisposable
         Assert.Equal(5, reread.PlayTimeDayStartHour);
         Assert.Equal(CloseWindowOption.MinimizeToTray, reread.CloseWindow);
         Assert.Equal("/home/player/图片/Starward", reread.ScreenshotFolder);
+        Assert.Equal("dwproton", reread.DefaultRuntimeId);
+        Assert.True(reread.EnableMangoHud);
+        Assert.True(reread.EnableProtonLog);
     }
 
     [Theory]

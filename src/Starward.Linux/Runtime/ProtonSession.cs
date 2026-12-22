@@ -11,7 +11,8 @@ public sealed record ProtonLaunchRequest(
     string? SteamAppId = null,
     bool EnableMangoHud = false,
     string? MangoHudConfig = null,
-    string? ProtonFixesAppId = null);
+    string? ProtonFixesAppId = null,
+    bool EnableProtonLog = false);
 
 /// <summary>
 /// A ready-to-execute plan: the argv for <c>proton</c>, the environment to add, and the
@@ -49,6 +50,8 @@ public sealed class ProtonSession
         "STEAM_COMPAT_APP_ID",
         "MANGOHUD",
         "MANGOHUD_CONFIG",
+        "PROTON_LOG",
+        "PROTON_LOG_DIR",
         "WINEPREFIX",
         "WINEDLLOVERRIDES",
     ];
@@ -101,6 +104,14 @@ public sealed class ProtonSession
                 environment["MANGOHUD_CONFIG"] = request.MangoHudConfig;
                 unset.Remove("MANGOHUD_CONFIG");
             }
+        }
+
+        if (request.EnableProtonLog)
+        {
+            environment["PROTON_LOG"] = "1";
+            environment["PROTON_LOG_DIR"] = Path.Combine(request.PrefixRoot, "logs");
+            unset.Remove("PROTON_LOG");
+            unset.Remove("PROTON_LOG_DIR");
         }
 
         var arguments = new List<string> { "waitforexitandrun", request.ExecutablePath };

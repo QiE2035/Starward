@@ -85,6 +85,33 @@ public sealed class PrefixMetadataStore
     }
 
     /// <summary>
+    /// Builds the metadata for a launch while keeping facts from the previous record
+    /// (creation time, profile, components). A prefix that has never been recorded gets
+    /// <c>launchedAt</c> as its creation time as well.
+    /// </summary>
+    public static PrefixMetadata ForLaunch(
+        string gameId,
+        ProtonRuntime runtime,
+        PrefixMetadata? previous,
+        DateTimeOffset launchedAt)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(gameId);
+        ArgumentNullException.ThrowIfNull(runtime);
+
+        return new PrefixMetadata
+        {
+            SchemaVersion = PrefixMetadata.CurrentSchemaVersion,
+            GameId = string.IsNullOrWhiteSpace(previous?.GameId) ? gameId : previous.GameId,
+            Profile = previous?.Profile,
+            RunnerId = runtime.Id,
+            RuntimeVersion = runtime.Version,
+            CreatedAt = previous?.CreatedAt ?? launchedAt,
+            LastLaunchedAt = launchedAt,
+            Components = previous?.Components ?? [],
+        };
+    }
+
+    /// <summary>
     /// True when the recorded runtime differs from the one about to be used. Proton handles the
     /// prefix upgrade itself; this flag only drives the "runtime changed" notice in the UI.
     /// </summary>

@@ -3196,4 +3196,67 @@
   <data name="PreMergeWindow_Completed" xml:space="preserve">
     <value>合并完成</value>
   </data>
+  <data name="RuntimeEnvironmentPage_Title" xml:space="preserve">
+    <value>运行环境</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_Description" xml:space="preserve">
+    <value>本机的 Proton 运行时、前缀与启动诊断；改动在下次启动游戏时生效。</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_Runtimes" xml:space="preserve">
+    <value>运行时</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_DefaultRuntime" xml:space="preserve">
+    <value>默认运行时</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_SetDefault" xml:space="preserve">
+    <value>设为默认</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_DefaultBadge" xml:space="preserve">
+    <value>默认</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_RecommendedBadge" xml:space="preserve">
+    <value>推荐</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_Options" xml:space="preserve">
+    <value>启动选项</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_EnableMangoHud" xml:space="preserve">
+    <value>在游戏中显示 MangoHud</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_EnableProtonLog" xml:space="preserve">
+    <value>写入 Proton 日志</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_Prefixes" xml:space="preserve">
+    <value>前缀</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_PrefixesNote" xml:space="preserve">
+    <value>重建会删除 pfx 与元数据；清理会删除整个前缀目录。请先退出游戏。</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_Rebuild" xml:space="preserve">
+    <value>重建</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_Clean" xml:space="preserve">
+    <value>清理</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_Diagnostics" xml:space="preserve">
+    <value>诊断</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_CopyCommand" xml:space="preserve">
+    <value>复制诊断命令</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_Copied" xml:space="preserve">
+    <value>已复制诊断命令。</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_RebuildConfirmTitle" xml:space="preserve">
+    <value>重建前缀？</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_RebuildConfirmContent" xml:space="preserve">
+    <value>将删除“{0}”中的 pfx 和 starward-prefix.json，下次启动时由 Proton 重新创建。</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_CleanConfirmTitle" xml:space="preserve">
+    <value>清理前缀？</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_CleanConfirmContent" xml:space="preserve">
+    <value>目录“{0}”及其中的全部内容将被永久删除。</value>
+  </data>
 </root>

@@ -65,4 +65,37 @@ public sealed class PrefixMetadataStoreTests : IDisposable
         Assert.True(PrefixMetadataStore.IsRuntimeDrift(other, runtime));
         Assert.False(PrefixMetadataStore.IsRuntimeDrift(null, runtime));
     }
+
+
+    [Fact]
+    public void ForLaunch_keeps_creation_fields_and_updates_runtime_and_use_time()
+    {
+        var runtime = new ProtonRuntime("dwproton", "dwproton", "dwproton-11.0-19", "/r", "/r/proton", "/r/files");
+        var created = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero);
+        var launched = new DateTimeOffset(2026, 12, 22, 10, 0, 0, TimeSpan.Zero);
+        var previous = new PrefixMetadata
+        {
+            GameId = "hk4e_cn",
+            Profile = "hud",
+            RunnerId = "dwproton",
+            RuntimeVersion = "dwproton-11.0-18",
+            CreatedAt = created,
+            LastLaunchedAt = created,
+            Components = ["dxvk"],
+        };
+
+        var next = PrefixMetadataStore.ForLaunch("nap_cn", runtime, previous, launched);
+
+        Assert.Equal("hk4e_cn", next.GameId);
+        Assert.Equal("hud", next.Profile);
+        Assert.Equal("dwproton-11.0-19", next.RuntimeVersion);
+        Assert.Equal(created, next.CreatedAt);
+        Assert.Equal(launched, next.LastLaunchedAt);
+        Assert.Equal(["dxvk"], next.Components);
+        Assert.Equal(PrefixMetadata.CurrentSchemaVersion, next.SchemaVersion);
+
+        var first = PrefixMetadataStore.ForLaunch("nap_cn", runtime, null, launched);
+        Assert.Equal("nap_cn", first.GameId);
+        Assert.Equal(launched, first.CreatedAt);
+    }
 }

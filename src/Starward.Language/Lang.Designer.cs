@@ -9200,5 +9200,194 @@ namespace Starward.Language {
                 return ResourceManager.GetString("ZZZGachaService_ImportSignalSearchRecordsSuccessfully", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   查找类似 Runtime Environment 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_Title {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_Title", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Proton runtimes, prefixes, and launch diagnostics on this machine. Changes apply on the next launch. 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_Description {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_Description", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Runtimes 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_Runtimes {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_Runtimes", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Default runtime 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_DefaultRuntime {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_DefaultRuntime", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Set as default 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_SetDefault {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_SetDefault", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Default 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_DefaultBadge {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_DefaultBadge", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Recommended 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_RecommendedBadge {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_RecommendedBadge", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Launch options 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_Options {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_Options", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Show MangoHud in games 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_EnableMangoHud {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_EnableMangoHud", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Write Proton log 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_EnableProtonLog {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_EnableProtonLog", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Prefixes 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_Prefixes {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_Prefixes", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Rebuilding deletes pfx and its metadata; cleaning deletes the whole prefix folder. Close the game first. 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_PrefixesNote {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_PrefixesNote", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Rebuild 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_Rebuild {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_Rebuild", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Clean 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_Clean {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_Clean", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Diagnostics 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_Diagnostics {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_Diagnostics", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Copy diagnostic command 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_CopyCommand {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_CopyCommand", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Diagnostic command copied. 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_Copied {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_Copied", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Rebuild prefix? 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_RebuildConfirmTitle {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_RebuildConfirmTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 pfx and starward-prefix.json in '{0}' will be deleted. Proton recreates them on the next launch. 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_RebuildConfirmContent {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_RebuildConfirmContent", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Clean prefix? 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_CleanConfirmTitle {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_CleanConfirmTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 The folder '{0}' and everything inside will be permanently deleted. 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_CleanConfirmContent {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_CleanConfirmContent", resourceCulture);
+            }
+        }
     }
 }

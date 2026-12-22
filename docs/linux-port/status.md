@@ -14,12 +14,12 @@
 
 | 项 | 值 |
 |---|---|
-| 当前任务 | **Linux 移植待办：缺口收尾与真机回归（进行中）**；`pd-regress` 安装/修复/更新/卸载回归已完成（F110），下一步落地 Linux 新增界面与接线（运行环境页） |
+| 当前任务 | **Linux 移植待办：缺口收尾与真机回归（进行中）**；运行环境页已接入并完成隔离真机验证（F111），下一步接入附加程序/包装层、调试 shell 与运行期区服切换（N2–N4） |
 | 分支 / HEAD | `feat/linux-uno`（远端 `my-fork`）；Uno fork `linux-fixes` 顶部 `b8883d31`；CommunityToolkit fork `linux-fixes` 顶部 `ca03b890`（tooling `03dd4494`）；均以 `forks.lock.json` 为唯一事实来源 |
-| 时间线 | `tree-a6164c9df2ceca1e`「Linux 移植待办：缺口收尾与真机回归」进行中（2026-12-22 起：F99–F101 已复验，URL Scheme 生产注册与端到端激活完成，过场动画更新/热更新已回归，XHR 桥与 HYP 登录窗口已完成，P8 `LaunchFolderAsync` 已完成，三种本地 PKGBUILD 完成本地实包，安装/修复/更新/卸载回归完成）；`tree-30ee84e569c61c46`「切换页面后运行状态回退修复」已完成；`tree-0697f643a86a0203`「原神启动失败与前缀目录命名修复」已完成 |
-| 上一项 | 安装/修复/更新/卸载回归（2026-12-22，F110，本轮文档改动）；再上一项三种本地 PKGBUILD（2026-12-22，F109，提交 `2cda25c`）；再上一项 P8 `LaunchFolderAsync` 实现（2026-12-22，F108，提交 `4379d4d`）；再上一项 XHR 桥与 HYP 登录窗口修复（2026-12-22，F107，提交 `7679f2a`） |
-| 未收口 | 过场动画资源窗口在设置对话框仍打开时关闭，主进程报 `X11Accessibility.BuildTree` 的 `AccessViolationException`（2026-12-22 两次复现，B12）；Linux 新增界面与接线未落地（`acceptance-table.md` 的「Linux 新增界面与接线」）：运行环境页、附加程序/包装层、调试 shell、运行期区服切换 |
-| 下一步 | 1) 运行环境页等 Linux 新增界面与接线；2) B12（资源窗口关闭崩溃）；3) 其它阻塞（§3） |
+| 时间线 | `tree-a6164c9df2ceca1e`「Linux 移植待办：缺口收尾与真机回归」进行中（2026-12-22 起：F99–F101 已复验，URL Scheme 生产注册与端到端激活完成，过场动画更新/热更新已回归，XHR 桥与 HYP 登录窗口已完成，P8 `LaunchFolderAsync` 已完成，三种本地 PKGBUILD 完成本地实包，安装/修复/更新/卸载回归完成，运行环境页完成）；`tree-30ee84e569c61c46`「切换页面后运行状态回退修复」已完成；`tree-0697f643a86a0203`「原神启动失败与前缀目录命名修复」已完成 |
+| 上一项 | 运行环境页（2026-12-22，F111，本轮改动）；再上一项安装/修复/更新/卸载回归（2026-12-22，F110，提交 `4d96848`）；再上一项三种本地 PKGBUILD（2026-12-22，F109，提交 `2cda25c`）；再上一项 P8 `LaunchFolderAsync` 实现（2026-12-22，F108，提交 `4379d4d`）；再上一项 XHR 桥与 HYP 登录窗口修复（2026-12-22，F107，提交 `7679f2a`） |
+| 未收口 | 过场动画资源窗口在设置对话框仍打开时关闭，主进程报 `X11Accessibility.BuildTree` 的 `AccessViolationException`（2026-12-22 两次复现，B12）；Linux 新增界面与接线尚未全部落地（`acceptance-table.md` 的「Linux 新增界面与接线」）：附加程序/包装层、调试 shell、运行期区服切换；运行环境页的组件源与组件管理归 M4，尚未实现 |
+| 下一步 | 1) 附加程序/包装层、调试 shell、运行期区服切换；2) B12（资源窗口关闭崩溃）；3) M4 环境管理（§3） |
 
 ### 复现与取证配方（新会话直接照抄）
 
@@ -78,7 +78,7 @@
 
 ## 4. 下一步（按顺序）
 
-1. 落地 `requirements.md` R9/R10 与 R7 的 Linux 新增界面和接线：运行环境页、附加程序/包装层、调试 shell、运行期区服切换。
+1. 落地 `requirements.md` R9/R7 的 Linux 新增界面和接线：附加程序/包装层、调试 shell、运行期区服切换（运行环境页 R10 已落地 F111，组件管理见下一项）。
 2. 推进 `requirements.md` R16.5 / M4：兜底 runner（wine / umu-run / 自定义）与环境管理（runner、DXVK/VKD3D 组件的探测、下载、安装、版本选择、删除）。
 3. 按 `R16.6` 完成全量验收、缺口清账与文档定稿。
 
@@ -130,6 +130,7 @@
 | F108 | P8：Uno fork `b8883d31` 在 `Launcher.skia.cs` 实现 `LaunchFolderAsync` 两重载（通过 `xdg-open` 打开 `StorageFolder.Path`，不存在/启动失败返回 false；`FolderLauncherOptions.ItemsToSelect` 无 xdg-open 等价，按所在文件夹打开）；14 处上游调用共享该入口。2026-12-22 临时探针调用两重载均返回 true（`LaunchFolderProbeTests`，已删除）；`dotnet build` 0 errors；Uno 包发布到 `linux-fixes-7.0.65`，lock 同步至 `b8883d31` |
 | F109 | 2026-12-22 三种本地 PKGBUILD：`packaging/aur/starward`（`pkgrel=3`，固定 commit `4379d4d` 源码归档，12 个 fork 包哈希与 `forks.lock.json` 同步）、`starward-git`（`pkgver()` 供分支）、`starward-bin`（`source` 指向 `v0.1.0` 预编译归档，sha256 `a390abd7…`）；共用 `../starward.desktop` 与 `../starward-launcher.sh`。三个包本地 `makepkg` 均通过（219M / 218M / 219M，文件清单一致、依赖含 `mpv`）；未发布 AUR，`.SRCINFO` 仍不入库。`packaging/aur/README.md` 记录发布时需复制共享文件、上传 bin 资产 |
 | F110 | 安装/修复/更新/卸载回归（2026-12-22，隔离 `HOME`/XDG 数据，完成后已清理）：`hyg_cn` 从「安装游戏」开始完整安装 2258 个 chunk（网络 12.84 GB、落盘 14.00 GB，30 MB/s 左右），暂停后目录停止增长、继续恢复，HTTP/2 EOF 重试后成功；`config.ini` 写入 `channel=1`、`game_version=1.0.0`，DB `InstallPath` 指向隔离目录。删除 manifest 内 `.../blocks/00/00000050.blk` 后点「修复游戏」，日志 `1 of 2258 files need repair`，7.8 s 完成且 SHA-256 恢复。`hk4e_cn` 用 reflink 副本把 `game_version` 改为 7.2.0（`channel=1`），重启后按钮显示「更新游戏」；更新日志 `Start patching 1262 files, network: 6673394827 bytes`、`Delete 28 outdated files`、`Start verifying 2800 chunk files`、`0 of 2800 files need repair`，结束写回 `game_version=7.3.0`、`channel=1`，按钮回「开始游戏」。卸载确认后删除 2260 个文件，DB `InstallPath` 置空，按钮回「安装游戏」。**遗留缺口**：更新时副本目标文件已是 7.3.0，1262 个 patch 项没有实际下载/应用 hdiff；`hk4e_cn` 完整安装未重新跑 |
+| F111 | 运行环境页（2026-12-22）：`Runtime/RuntimeEnvironmentService.cs` 汇总 `RuntimeCatalog`/prefix 元数据并提供默认运行时、维护与诊断命令；`Runtime/MangoHudProbe.cs` 探测宿主 MangoHud 层；`Features/Setting/RuntimeEnvironmentPage.xaml(.cs)` 接入 `MainView` 左侧导航（设置上方）。默认运行时持久化到 `Settings.DefaultRuntimeId`，MangoHud / Proton 日志开关写入 `Settings.EnableMangoHud` / `Settings.EnableProtonLog`；启动路径按默认运行时解析 runner（显式值失效回退自动），把 `MANGOHUD` 与 `PROTON_LOG`/`PROTON_LOG_DIR` 传入 `ProtonSession`，并在启动后写 prefix 元数据记录 runner/版本。页面支持刷新、设为默认、复制诊断命令、prefix 重建/清理（二次确认，拒绝运行中/路径穿越）。测试 402/402 通过；2026-12-22 隔离数据真机：页面正常渲染（截图 `screenshots/runtime-environment-page.png`），两个开关与默认运行时均写入数据库并刷新徽标，复制命令可从剪贴板读出，重建只删 pfx 与 `starward-prefix.json` 并保留 `logs/proton.log`，清理删除整个前缀目录。**未验**：用 MangoHud/PROTON_LOG 实际启动游戏；组件源与组件管理（M4） |
 
 ## 6. 文档维护
 

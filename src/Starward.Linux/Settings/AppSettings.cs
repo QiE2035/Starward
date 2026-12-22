@@ -33,6 +33,9 @@ public sealed class AppSettings
     private const string CloseWindowKey = "Settings.CloseWindowOption";
     private const string DayStartHourKey = "Settings.PlayTimeDayStartHour";
     private const string ScreenshotFolderKey = "Settings.ScreenshotFolder";
+    private const string DefaultRuntimeIdKey = "Settings.DefaultRuntimeId";
+    private const string EnableMangoHudKey = "Settings.EnableMangoHud";
+    private const string EnableProtonLogKey = "Settings.EnableProtonLog";
 
     /// <summary>miHoYo resets daily counters at 04:00 local time.</summary>
     private const int DefaultDayStartHour = 4;
@@ -83,5 +86,44 @@ public sealed class AppSettings
             return string.IsNullOrWhiteSpace(value) ? null : value;
         }
         set => StarwardDatabase.SetValue(ScreenshotFolderKey, value?.Trim());
+    }
+
+    /// <summary>
+    /// Preferred Proton runtime id; null or empty means "use the first usable runtime".
+    /// A stale id is ignored by the launch path and reported on the runtime page instead of
+    /// being silently rewritten.
+    /// </summary>
+    public string? DefaultRuntimeId
+    {
+        get
+        {
+            string? value = StarwardDatabase.GetValue<string>(DefaultRuntimeIdKey);
+            return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        }
+        set
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                StarwardDatabase.DeleteValue(DefaultRuntimeIdKey);
+            }
+            else
+            {
+                StarwardDatabase.SetValue(DefaultRuntimeIdKey, value.Trim());
+            }
+        }
+    }
+
+    /// <summary>Forward MANGOHUD to the game when the host MangoHud Vulkan layer exists.</summary>
+    public bool EnableMangoHud
+    {
+        get => StarwardDatabase.GetValue(EnableMangoHudKey, false);
+        set => StarwardDatabase.SetValue(EnableMangoHudKey, value);
+    }
+
+    /// <summary>Ask Proton to write its <c>PROTON_LOG</c> into the prefix log directory.</summary>
+    public bool EnableProtonLog
+    {
+        get => StarwardDatabase.GetValue(EnableProtonLogKey, false);
+        set => StarwardDatabase.SetValue(EnableProtonLogKey, value);
     }
 }

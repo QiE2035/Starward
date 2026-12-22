@@ -3196,4 +3196,67 @@ After retrieving the data, you can save it to the database in any language or ex
   <data name="PreMergeWindow_Completed" xml:space="preserve">
     <value>Merge completed</value>
   </data>
+  <data name="RuntimeEnvironmentPage_Title" xml:space="preserve">
+    <value>Runtime Environment</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_Description" xml:space="preserve">
+    <value>Proton runtimes, prefixes, and launch diagnostics on this machine. Changes apply on the next launch.</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_Runtimes" xml:space="preserve">
+    <value>Runtimes</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_DefaultRuntime" xml:space="preserve">
+    <value>Default runtime</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_SetDefault" xml:space="preserve">
+    <value>Set as default</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_DefaultBadge" xml:space="preserve">
+    <value>Default</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_RecommendedBadge" xml:space="preserve">
+    <value>Recommended</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_Options" xml:space="preserve">
+    <value>Launch options</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_EnableMangoHud" xml:space="preserve">
+    <value>Show MangoHud in games</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_EnableProtonLog" xml:space="preserve">
+    <value>Write Proton log</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_Prefixes" xml:space="preserve">
+    <value>Prefixes</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_PrefixesNote" xml:space="preserve">
+    <value>Rebuilding deletes pfx and its metadata; cleaning deletes the whole prefix folder. Close the game first.</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_Rebuild" xml:space="preserve">
+    <value>Rebuild</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_Clean" xml:space="preserve">
+    <value>Clean</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_Diagnostics" xml:space="preserve">
+    <value>Diagnostics</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_CopyCommand" xml:space="preserve">
+    <value>Copy diagnostic command</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_Copied" xml:space="preserve">
+    <value>Diagnostic command copied.</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_RebuildConfirmTitle" xml:space="preserve">
+    <value>Rebuild prefix?</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_RebuildConfirmContent" xml:space="preserve">
+    <value>pfx and starward-prefix.json in '{0}' will be deleted. Proton recreates them on the next launch.</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_CleanConfirmTitle" xml:space="preserve">
+    <value>Clean prefix?</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_CleanConfirmContent" xml:space="preserve">
+    <value>The folder '{0}' and everything inside will be permanently deleted.</value>
+  </data>
 </root>

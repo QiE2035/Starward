@@ -1,6 +1,7 @@
 using Starward.Core;
 using Starward.Linux.Process;
 using Starward.Linux.Runtime;
+using Starward.Linux.Settings;
 
 namespace Starward.Linux.Games;
 
@@ -16,19 +17,30 @@ public sealed class GameLaunchService
     private readonly LinuxPathService _paths;
     private readonly ProtonLocator _locator;
     private readonly PrefixMetadataStore _store;
+    private readonly AppSettings _settings;
 
-    public GameLaunchService(LinuxPathService? paths = null, ProtonLocator? locator = null)
+    public GameLaunchService(LinuxPathService? paths = null, ProtonLocator? locator = null, AppSettings? settings = null)
     {
         _paths = paths ?? new LinuxPathService();
         _locator = locator ?? new ProtonLocator();
         _store = new PrefixMetadataStore();
+        _settings = settings ?? new AppSettings();
     }
 
-    /// <summary>第一个可用的运行时；没有时返回 null（调用方负责提示用户去「运行环境」页）。</summary>
+    /// <summary>
+    /// 用户显式指定的运行时优先；未指定或已失效时回退到第一个可用运行时。
+    /// 没有可用运行时返回 null（调用方负责提示用户去「运行环境」页）。
+    /// </summary>
     public ProtonRuntime? ResolveRuntime()
     {
-        var catalog = new RuntimeCatalog(_locator, _store, _paths.PrefixesDirectory);
-        return catalog.Runtimes().FirstOrDefault(x => x.Runtime.IsUsable)?.Runtime;
+        var runtimes = _locator.Locate();
+        string? wanted = _settings.DefaultRuntimeId;
+        if (!string.IsNullOrWhiteSpace(wanted)
+            && runtimes.FirstOrDefault(x => x.Id == wanted && x.IsUsable) is { } preferred)
+        {
+            return preferred;
+        }
+        return runtimes.FirstOrDefault(x => x.IsUsable);
     }
 
     /// <summary>
@@ -62,7 +74,9 @@ public sealed class GameLaunchService
             clientRoot,
             installDirectory,
             fullExecutable,
-            SplitArguments(arguments)));
+            SplitArguments(arguments),
+            EnableMangoHud: _settings.EnableMangoHud && MangoHudProbe.IsAvailable(),
+            EnableProtonLog: _settings.EnableProtonLog));
 
         // 启动前预检：同 prefix 已有进程组时不能静默并发启动（反作弊不放行第二次，见 AGENTS.md「prefix 模型」）。
         // 抛给调用方显示，不做「等一等再启动」的静默重试。
@@ -81,6 +95,21 @@ public sealed class GameLaunchService
             EnvironmentToRemove: plan.EnvironmentToUnset);
 
         var proton = runner.Start(request, Path.Combine(prefixRoot, "logs"));
+
+        try
+        {
+            var previous = _store.Load(prefixRoot);
+            var metadata = PrefixMetadataStore.ForLaunch(prefixKey, runtime, previous, DateTimeOffset.Now);
+            _store.Save(prefixRoot, metadata);
+        }
+        catch (IOException)
+        {
+            // Metadata only drives the runtime page; never block a game launch for it.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Metadata only drives the runtime page; never block a game launch for it.
+        }
 
         // proton 启动即返回、退出码恒 0，所以「游戏起来了没有」只能看进程。
         var watcher = new ProcessWatcher(pollInterval: TimeSpan.FromMilliseconds(500));

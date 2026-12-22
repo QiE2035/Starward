@@ -235,9 +235,12 @@ public sealed partial class MainView : UserControl
 
         if (CurrentGameId is null)
         {
-            NavigateTo(typeof(BlankPage));
+            if (MainView_Frame.SourcePageType?.Name is not nameof(RuntimeEnvironmentPage))
+            {
+                NavigateTo(typeof(BlankPage));
+            }
         }
-        else if (MainView_Frame.SourcePageType?.Name is not nameof(SettingPage))
+        else if (MainView_Frame.SourcePageType?.Name is not (nameof(SettingPage) or nameof(RuntimeEnvironmentPage)))
         {
             NavigateTo(MainView_Frame.SourcePageType);
         }
@@ -269,13 +272,17 @@ public sealed partial class MainView : UserControl
                         nameof(GameRecordPage) => typeof(GameRecordPage),
                         nameof(SelfQueryPage) => typeof(SelfQueryPage),
                         nameof(GenshinBeyondGachaPage) => typeof(GenshinBeyondGachaPage),
+                        nameof(RuntimeEnvironmentPage) => typeof(RuntimeEnvironmentPage),
                         _ => null,
                     };
                     NavigateTo(type);
                 }
             }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Navigate from navigation item");
+        }
     }
 
 
@@ -287,13 +294,17 @@ public sealed partial class MainView : UserControl
         {
 
         }
-        else if (page.Name is not nameof(SettingPage) && !CurrentGameFeatureConfig.SupportedPages.Contains(page.Name))
+        else if (page.Name is not (nameof(SettingPage) or nameof(RuntimeEnvironmentPage)) && !CurrentGameFeatureConfig.SupportedPages.Contains(page.Name))
         {
             page = typeof(GameLauncherPage);
         }
         if (page.Name is nameof(GameLauncherPage))
         {
             MainView_NavigationView.SelectedItem = NavigationViewItem_Launcher;
+        }
+        if (page.Name is nameof(RuntimeEnvironmentPage))
+        {
+            MainView_NavigationView.SelectedItem = NavigationViewItem_RuntimeEnvironment;
         }
         MainView_Frame.Navigate(page, param ?? CurrentGameId, infoOverride);
         if (page.Name is nameof(BlankPage) or nameof(GameLauncherPage))

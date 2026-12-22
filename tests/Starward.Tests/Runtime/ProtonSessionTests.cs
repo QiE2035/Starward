@@ -75,6 +75,22 @@ public sealed class ProtonSessionTests : IDisposable
         Assert.DoesNotContain("MANGOHUD", plan.EnvironmentToUnset);
     }
 
+
+    [Fact]
+    public void Proton_log_is_forwarded_only_when_requested()
+    {
+        var off = new ProtonSession().Build(CreateRequest());
+        Assert.DoesNotContain("PROTON_LOG", off.Environment.Keys);
+        Assert.Contains("PROTON_LOG", off.EnvironmentToUnset);
+
+        var on = new ProtonSession().Build(CreateRequest() with { EnableProtonLog = true });
+
+        Assert.Equal("1", on.Environment["PROTON_LOG"]);
+        Assert.Equal(Path.Combine(_root, "prefix", "logs"), on.Environment["PROTON_LOG_DIR"]);
+        Assert.DoesNotContain("PROTON_LOG", on.EnvironmentToUnset);
+        Assert.DoesNotContain("PROTON_LOG_DIR", on.EnvironmentToUnset);
+    }
+
     [Fact]
     public void Protonfixes_requires_explicit_opt_in_and_keeps_steam_exe()
     {

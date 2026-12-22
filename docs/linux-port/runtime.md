@@ -4,9 +4,9 @@
 > **不负责**：功能验收（见 [`acceptance-table.md`](acceptance-table.md)）、界面结构（见 [`ui-spec.md`](ui-spec.md)）、依赖补丁（见 [`patches.md`](patches.md)）、当前阻塞与进度（见 [`status.md`](status.md)）。
 > 更新时机：运行时行为、env/argv、进程观测或 prefix 布局变化时。
 
-最后更新：2026-12-21。
+最后更新：2026-12-22。
 
-> **状态说明**：本文区分「当前实现」与「目标口径」。截至 2026-12-21，**只实现了 Proton 直连路径**；系统 wine / umu-run / 自定义 runner、组件管理、图形化的运行环境页、附加程序、包装层、调试 shell 接线和运行期切服 UI 都**尚未实现**（能力口径见 `requirements.md`，实现缺口见 `acceptance-table.md` 的「Linux 新增界面与接线」）。
+> **状态说明**：本文区分「当前实现」与「目标口径」。截至 2026-12-22，**只实现了 Proton 直连路径**；系统 wine / umu-run / 自定义 runner、组件管理尚未实现；运行环境页已接入（F111，组件管理仍归 M4），全局 HUD / `PROTON_LOG` 开关与默认运行时已接入启动链；附加程序、包装层、调试 shell 接线和运行期切服 UI 仍**尚未实现**（能力口径见 `requirements.md`，实现缺口见 `acceptance-table.md` 的「Linux 新增界面与接线」）。
 
 ---
 
@@ -93,11 +93,11 @@
 |---|---|---|
 | 兜底 runner | 系统 wine、umu-run、自定义 argv 模板，与 Proton 同环境口径 | 未实现（`requirements.md` R6.1、R16.5） |
 | 环境管理 | runner 与 DXVK/VKD3D 组件的探测、下载、安装、版本选择、删除，落在 `<data>/runtimes/`、`<data>/components/` | 未实现（R4.6、R16.5） |
-| 运行环境页 | runner 列表、默认 runtime、组件源、全局默认值、prefix 只读总览与维护操作 | 未实现；只有 `RuntimeCatalog` 只读数据层（R10） |
+| 运行环境页 | runner 列表、默认 runtime、组件源、全局默认值、prefix 只读总览与维护操作 | 已接入（F111）：运行时列表、默认 runtime、HUD / Proton 日志全局开关、prefix 只读总览与重建/清理、诊断命令；组件源与组件管理未实现（归 M4），无 protonfixes 开关 |
 | 附加程序与包装层 | 游戏进程出现后派生 / 手动同环境启动；gamescope 等 argv 外层 | 只有 `ExtraProgramStore`；未接入界面或启动链（R9） |
 | 调试 shell | 用同一 runner/env/prefix 打开终端（`$TERMINAL` 或 xterm） | 只有 `DebugShell.BuildArguments`；没有按钮/调用方（R9.3） |
 | 版本漂移提示 | 启动前比较 `runnerVersion`，提供“重建 / 继续” | 只有 `IsRuntimeDrift`；未接入启动流程 |
-| HUD / protonfixes / 日志开关的 UI | 每游戏/全局配置 | `ProtonSession` 已支持对应字段；当前启动调用与界面未传 |
+| HUD / protonfixes / 日志开关的 UI | 每游戏/全局配置 | 运行环境页提供全局 MangoHud 与 Proton 日志开关，启动时经 `MangoHudProbe` 门控并传入 `ProtonSession`（F111，未做实际启动观测）；protonfixes 与每游戏覆盖未实现 |
 | 游戏启动以外的自更新 | — | 按 `R4.10` 不做；只查 AUR 并提示 |
 
 ## 8. 运行时相关实测事实
