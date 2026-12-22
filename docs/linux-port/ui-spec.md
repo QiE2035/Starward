@@ -6,7 +6,7 @@
 
 配套：`requirements.md` R10（界面分层）、`runtime.md`（运行时能提供什么）。其余沿用 Starward 原有页面结构。
 
-> **当前状态（2026-12-22）**：本文是**目标界面规格**，不是实现清单。§2 运行环境页已接入（F111，N1 🟡）并有隔离真机验证，已落地运行时列表/默认运行时、HUD 与 Proton 日志全局开关、prefix 只读总览与重建清理、诊断命令复制；组件源与组件管理、protonfixes 默认值、游戏页覆盖仍未实现（组件管理归 M4）。§5 的包装层与附加程序已接入上游 `GameLauncherSettingDialog` 的「Linux 选项」页（F112，N2 🟡，gamescope/gamemoderun 真实启动未验）；§6 调试 shell 已接入游戏页并完成隔离真机验证（F113，N3 ✅）；§3、§4 的运行期切服与每游戏 HUD 尚未接入。实际接入状态以 [`status.md`](status.md) 与 [`acceptance-table.md`](acceptance-table.md) 的「Linux 新增界面与接线」为准。
+> **当前状态（2026-12-22）**：本文是**目标界面规格**，不是实现清单。§2 运行环境页已接入（F111，N1 🟡）并有隔离真机验证，已落地运行时列表/默认运行时、HUD 与 Proton 日志全局开关、prefix 只读总览与重建清理、诊断命令复制；组件源与组件管理、protonfixes 默认值、游戏页覆盖仍未实现（组件管理归 M4）。§5 的包装层与附加程序已接入上游 `GameLauncherSettingDialog` 的「Linux 选项」页（F112，N2 🟡，gamescope/gamemoderun 真实启动未验）；§6 调试 shell 已接入游戏页并完成隔离真机验证（F113，N3 ✅）；§4 运行期区服切换已接入游戏页右侧栏并完成隔离真机验证（F114，N4 ✅）；§3 的每游戏 HUD 尚未接入（当前为运行环境页全局默认值）。实际接入状态以 [`status.md`](status.md) 与 [`acceptance-table.md`](acceptance-table.md) 的「Linux 新增界面与接线」为准。
 
 ---
 
@@ -62,7 +62,7 @@ NavigationView
 - 官服 → B 服时若检测到缺渠道 SDK：提示走「安装 B 服客户端」补；
 - B 服 → 官服：不提示任何清理动作。
 
-实现约束：定点替换，不经过 `Configuration.Ini` 的整文件往返重写（会丢空值键、会重排键序）；平台层 `GameConfigIni.SetChannel` 已按定点替换实现并有单测，**尚未接入界面**。
+实现状态（2026-12-22，F114）：已在 `GameLauncherPage` 右侧栏接入带「官服/B 服」字样的按钮；点击后弹出 `ContentDialog`，展示当前 channel、目标区服下拉、只改 channel 一行的说明、官服 → B 服缺 `sdk_version` 的黄色提示与错误文本。运行中或安装/更新中先提示退出；平台层 `RuntimeChannelSwitch` 校验目标仅 1/14、同 prefix 仍有进程时拒绝，再调 `GameConfigIni.SetChannel` 定点替换并备份（不经过 `Configuration.Ini` 整文件往返重写）。切换成功后 toast 并刷新按钮标签。当前支持 `hk4e`、`hkrpg`、`nap` 的国服/B 服客户端；官服 → B 服缺 SDK 只提示，不阻断，也不自动清理 B → 官服配置。隔离真机验证见 `status.md` F114。
 
 ## 5. 附加程序
 

@@ -14,12 +14,12 @@
 
 | 项 | 值 |
 |---|---|
-| 当前任务 | **Linux 移植待办：缺口收尾与真机回归（进行中）**；调试 shell 已接入并完成隔离真机验证（F113），下一步运行期区服切换（N4）、B12 与 M4 环境管理 |
+| 当前任务 | **Linux 移植待办：缺口收尾与真机回归（进行中）**；运行期区服切换已接入并完成隔离真机验证（F114），下一步 M4 环境管理、验收表剩余 🟡 清账（含 B12） |
 | 分支 / HEAD | `feat/linux-uno`（远端 `my-fork`）；Uno fork `linux-fixes` 顶部 `b8883d31`；CommunityToolkit fork `linux-fixes` 顶部 `ca03b890`（tooling `03dd4494`）；均以 `forks.lock.json` 为唯一事实来源 |
-| 时间线 | `tree-a6164c9df2ceca1e`「Linux 移植待办：缺口收尾与真机回归」进行中（2026-12-22 起：F99–F101 已复验，URL Scheme 生产注册与端到端激活完成，过场动画更新/热更新已回归，XHR 桥与 HYP 登录窗口已完成，P8 `LaunchFolderAsync` 已完成，三种本地 PKGBUILD 完成本地实包，安装/修复/更新/卸载回归完成，运行环境页完成，附加程序/包装层完成，调试 shell 完成）；`tree-30ee84e569c61c46`「切换页面后运行状态回退修复」已完成；`tree-0697f643a86a0203`「原神启动失败与前缀目录命名修复」已完成 |
-| 上一项 | 调试 shell（2026-12-22，F113，提交 `279108f`）；再上一项附加程序/包装层（2026-12-22，F112，提交 `508dc76`）；再上一项运行环境页（2026-12-22，F111，提交 `376b027`）；再上一项安装/修复/更新/卸载回归（2026-12-22，F110，提交 `4d96848`）；再上一项三种本地 PKGBUILD（2026-12-22，F109，提交 `2cda25c`）；再上一项 P8 `LaunchFolderAsync` 实现（2026-12-22，F108，提交 `4379d4d`）；再上一项 XHR 桥与 HYP 登录窗口修复（2026-12-22，F107，提交 `7679f2a`） |
-| 未收口 | 过场动画资源窗口在设置对话框仍打开时关闭，主进程报 `X11Accessibility.BuildTree` 的 `AccessViolationException`（2026-12-22 两次复现，B12）；Linux 新增界面与接线尚未全部落地（`acceptance-table.md` 的「Linux 新增界面与接线」）：运行期区服切换；运行环境页的组件源与组件管理归 M4，尚未实现 |
-| 下一步 | 1) 运行期区服切换（N4）；2) B12（资源窗口关闭崩溃）；3) M4 环境管理（§3）；4) 验收表剩余 🟡 清账 |
+| 时间线 | `tree-a6164c9df2ceca1e`「Linux 移植待办：缺口收尾与真机回归」进行中（2026-12-22 起：F99–F101 已复验，URL Scheme 生产注册与端到端激活完成，过场动画更新/热更新已回归，XHR 桥与 HYP 登录窗口已完成，P8 `LaunchFolderAsync` 已完成，三种本地 PKGBUILD 完成本地实包，安装/修复/更新/卸载回归完成，运行环境页完成，附加程序/包装层完成，调试 shell 完成，运行期区服切换完成）；`tree-30ee84e569c61c46`「切换页面后运行状态回退修复」已完成；`tree-0697f643a86a0203`「原神启动失败与前缀目录命名修复」已完成 |
+| 上一项 | 运行期区服切换（2026-12-22，F114，提交 `aaa7272`）；再上一项调试 shell（2026-12-22，F113，提交 `279108f`）；再上一项附加程序/包装层（2026-12-22，F112，提交 `508dc76`）；再上一项运行环境页（2026-12-22，F111，提交 `376b027`）；再上一项安装/修复/更新/卸载回归（2026-12-22，F110，提交 `4d96848`）；再上一项三种本地 PKGBUILD（2026-12-22，F109，提交 `2cda25c`）；再上一项 P8 `LaunchFolderAsync` 实现（2026-12-22，F108，提交 `4379d4d`）；再上一项 XHR 桥与 HYP 登录窗口修复（2026-12-22，F107，提交 `7679f2a`） |
+| 未收口 | 过场动画资源窗口在设置对话框仍打开时关闭，主进程报 `X11Accessibility.BuildTree` 的 `AccessViolationException`（2026-12-22 两次复现，B12）；Linux 新增界面与接线已全部接入（`acceptance-table.md` 的「Linux 新增界面与接线」）：N1 组件源与组件管理归 M4、N2 `gamescope`/`gamemoderun` 真实启动未验；N4 仅用伪造 prefix 进程验证运行中拦截 |
+| 下一步 | 1) M4 环境管理（§3，含 N1 组件源/组件管理）；2) 验收表剩余 🟡 清账（含 B12 资源窗口关闭崩溃）；3) N2 的 `gamescope`/`gamemoderun` 真实启动补验 |
 
 ### 复现与取证配方（新会话直接照抄）
 
@@ -78,9 +78,9 @@
 
 ## 4. 下一步（按顺序）
 
-1. 落地 `requirements.md` R7 的 Linux 新增界面和接线：运行期区服切换（运行环境页 R10 已落地 F111、附加程序/包装层与调试 shell 已落地 F112/F113，组件管理见下一项）。
-2. 推进 `requirements.md` R16.5 / M4：兜底 runner（wine / umu-run / 自定义）与环境管理（runner、DXVK/VKD3D 组件的探测、下载、安装、版本选择、删除）。
-3. 按 `R16.6` 完成全量验收、缺口清账与文档定稿。
+1. 推进 `requirements.md` R16.5 / M4：兜底 runner（wine / umu-run / 自定义）与环境管理（runner、DXVK/VKD3D 组件的探测、下载、安装、版本选择、删除），并补齐 N1 的组件源/组件管理。
+2. 按 `R16.6` 清理验收表剩余 🟡 项，含 B12 资源窗口关闭崩溃与 N2 的 `gamescope`/`gamemoderun` 真实启动补验。
+3. 完成全量验收与文档定稿。
 
 已冻结、不进序列：登录类（`R8.1`/`R8.5`）、应用内自更新（`R4.10`）、Windows 目标（`R4.11`）。
 
@@ -133,6 +133,7 @@
 | F111 | 运行环境页（2026-12-22）：`Runtime/RuntimeEnvironmentService.cs` 汇总 `RuntimeCatalog`/prefix 元数据并提供默认运行时、维护与诊断命令；`Runtime/MangoHudProbe.cs` 探测宿主 MangoHud 层；`Features/Setting/RuntimeEnvironmentPage.xaml(.cs)` 接入 `MainView` 左侧导航（设置上方）。默认运行时持久化到 `Settings.DefaultRuntimeId`，MangoHud / Proton 日志开关写入 `Settings.EnableMangoHud` / `Settings.EnableProtonLog`；启动路径按默认运行时解析 runner（显式值失效回退自动），把 `MANGOHUD` 与 `PROTON_LOG`/`PROTON_LOG_DIR` 传入 `ProtonSession`，并在启动后写 prefix 元数据记录 runner/版本。页面支持刷新、设为默认、复制诊断命令、prefix 重建/清理（二次确认，拒绝运行中/路径穿越）。测试 402/402 通过；2026-12-22 隔离数据真机：页面正常渲染（截图 `screenshots/runtime-environment-page.png`），两个开关与默认运行时均写入数据库并刷新徽标，复制命令可从剪贴板读出，重建只删 pfx 与 `starward-prefix.json` 并保留 `logs/proton.log`，清理删除整个前缀目录。**未验**：用 MangoHud/PROTON_LOG 实际启动游戏；组件源与组件管理（M4） |
 | F112 | 附加程序/包装层（2026-12-22）：`Games/GameWrapper.cs` 提供每游戏包装层配置（无/gamescope/gamemoderun/自定义 argv 前缀，`game-wrappers.json`）与 `WrapperCommandBuilder`；`Games/ExtraProgram.cs` 扩展 GameBiz、工作目录、继承游戏 env，`ExtraProgramStore` 按游戏读写；新增 `Games/ExtraProgramLauncher.cs`（精确可执行路径白名单 + 同 prefix 环境）、`Games/CommandLine.cs`；`GameLaunchService` 将 Proton 命令包入包装层，观测到游戏进程后派生 `AfterGameStart` 程序，并提供手动同环境启动。`GameLauncherSettingDialog` 新增「Linux 选项」页：包装层下拉、额外参数/自定义命令、附加程序列表（启用、时机、手动启动、删除）与添加表单。`Lang` 增加 22 个键；`RuntimeExecutablePolicy` 支持精确路径白名单。测试 416/416；2026-12-22 隔离数据真机（`/tmp/sw-extra-ui-2035`，完成后清理）：手动添加程序并点「手动启动」出现成功提示；`game-wrappers.json` 落盘；自定义包装脚本收到 `proton waitforexitandrun /home/qie2035/Games/hyg_cn/PetitPlanet.exe` 后成功拉起游戏（前缀 `hyg_cn` 创建、`PetitPlanet.exe` 进程出现），`AfterGameStart` 附加程序在游戏进程出现约 10 s 后派生（日志 `Started extra program '测试程序' ... after game start.`）。**测试注意**：隔离路径需含数字，dwproton protonfixes 会对 `STEAM_COMPAT_DATA_PATH` 取最后一串数字；`/tmp/sw-extra-ui` 无数字会触发 `IndexError`，属路径问题。**未验**：gamescope/gamemoderun 仅验证 argv 构造，未真实拉起游戏 |
 | F113 | 调试 shell（2026-12-22）：`GameLauncherPage` 在 `StartGame/GameIsRunning/UpdateGame/UpdatePlugin` 状态显示右侧栏按钮，未运行点击给「游戏未运行」提示；`OpenDebugShellAsync` 调 `GameLaunchService.StartDebugShell`，经 `DebugShell.Resolve`（补全 `ResolvedPath`）和 `BuildArguments`，以同一 runner/env/prefix、cwd 为游戏目录拉起终端。根因修复：GNU env 不接受 `NAME=VALUE` 之后的 `-u`（报 `env: "-u": 没有那个文件或目录`，shell 退出导致 Konsole 立即关窗），`BuildArguments` 改为先全部 `-u NAME` 再赋值。测试 416/416；2026-12-22 隔离数据真机启动 `hyg_cn` 后点击按钮，Konsole（PID 26420）与 bash 持续运行，`/proc/<bash>/cwd=/home/qie2035/Games/hyg_cn`，environ 含隔离 `STEAM_COMPAT_CLIENT_INSTALL_PATH`/`STEAM_COMPAT_DATA_PATH`/`STEAM_COMPAT_INSTALL_PATH` 且无 `MANGOHUD`/`UMU_ID`/`WINEPREFIX`，截图 `screenshots/debug-shell.png`。**未验**：其它终端模拟器仅按 argv 构造单测 |
+| F114 | 运行期区服切换（2026-12-22）：`Games/RuntimeChannelSwitch.cs` 只对 `hk4e/hkrpg/nap` 的国服/B 服客户端开放，调用 `GameConfigIni.SetChannel` 定点改写 `channel`（1/14）、自动备份，同 prefix 有进程时拒绝，官服 → B 服且缺 `sdk_version` 时返回 SDK 提示（不阻断）；`GameLauncherPage` 右侧栏新增带「官服/B 服」字样的按钮，`ContentDialog` 显示当前值、当前→目标下拉、说明、SDK 提示与错误，运行中/安装更新中先提示退出，成功后 toast 并刷新标签。`Lang` 增加 13 个键。测试 422/422。2026-12-22 隔离数据真机（临时副本 `hk4e_cn`，真实游戏目录未改，完成后清理）：`channel=14 → 1` 成功并生成 `config.ini.starward-20261222141057.bak`，标签变「官服」并弹成功提示；删除 `sdk_version` 后目标 B 服显示黄色「安装 B 服客户端」提示；用 `STEAM_COMPAT_DATA_PATH=<prefix>/hk4e_cn` 的 `sleep` 伪造运行进程，确认时错误文本显示「该游戏正在运行（34085 (sleep)），请先退出游戏再切换区服。」且配置未改；进程结束后 `channel=1 → 14` 成功并生成第二个备份，标签回「B 服」。截图 `screenshots/runtime-channel-switch.png`。**未验**：`hkrpg`/`nap` 未逐游戏真机切换；运行中拦截未用真实游戏进程验证 |
 
 ## 6. 文档维护
 
