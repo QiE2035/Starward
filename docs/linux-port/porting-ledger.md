@@ -35,14 +35,14 @@
 | GameSelector | 能运行 | 上游 `GameSwitcher`/`MainView` 已渲染；查找已安装游戏对话框路径未验 |
 | GameSetting | 能运行 | 上游 `GameLauncherSettingDialog`；过场动画资源管理已打通（F103/F104） |
 | Overlay | 已纳入编译 | **平台缺失**：游戏内网页覆盖层无等价实现（gamescope/MangoHud 不是等价物）；验收表标 🚫 |
-| Passport | 已纳入编译 | **登录冻结**（R8.1/R8.5）；平台层保留回调解析 `Passport/HypLoginCallback.cs`；页面本身编译 |
+| Passport | 能运行 | 登录窗口与 XHR 桥修好后可渲染登录页（F107）；真实登录冻结未验（R8.1/R8.5）；平台层保留回调解析 `Passport/HypLoginCallback.cs` |
 | PlayTime | 能运行 | 上游服务 + 启动器接入；Linux 以进程生命周期为会话 |
 | RPC | 已验收 | Unix domain socket 替代命名管道；预下载 9.78 GB 已真机跑完（F97） |
 | Screenshot | 能运行 | portal 采集 + Skia 处理；批转/上传未逐一验收；`LaunchFolderAsync` 缺口见 P8/N5 |
 | SelfQuery | 能运行 | 上游页面已渲染；真实账号数据未验 |
 | Setting | 能运行 | 上游九个设置分区已渲染；JSON 配置导入导出未迁 |
 | Update | 能运行 | AUR RPC 版本检查 + 提示（R4.10）；不做应用内自更新 |
-| UrlProtocol | 已验收 | 平台 `Interop/UrlSchemeRegistration.cs` 解析/注册+单测；`LinuxEntryPoint` 启动注册 XDG `.desktop`/`mimeapps.list` 并刷新 `mimeinfo.cache`，AUR `.desktop` 补两个 scheme 的 `MimeType`（F106）；`UrlSchemeArguments` + `AppInstance_Activated` 接通单实例/冷启动激活，`starward://` 调 `HandleUrlProtocolAsync`、`starward-hyp-login://` 发消息（验收 ✅；HYP 登录页冻结，真实登录回调未验） |
+| UrlProtocol | 已验收 | 平台 `Interop/UrlSchemeRegistration.cs` 解析/注册+单测；`LinuxEntryPoint` 启动注册 XDG `.desktop`/`mimeapps.list` 并刷新 `mimeinfo.cache`，AUR `.desktop` 补两个 scheme 的 `MimeType`（F106）；`UrlSchemeArguments` + `AppInstance_Activated` 接通单实例/冷启动激活，`starward://` 调 `HandleUrlProtocolAsync`、`starward-hyp-login://` 发消息（验收 ✅；HYP 登录窗口已可打开，真实登录回调未验） |
 | ViewHost | 能运行 | 上游 `MainWindow`/`MainView` + 平台托盘 SNI/DBusMenu、多窗口；自绘标题栏不再用于过场动画窗口（F104） |
 | Widget | 能运行 | 卡片用 Skia 绘制；Windows Widget 宿主/Provider API 属平台缺失，见下方例外表与 `patches.md` |
 
@@ -52,7 +52,7 @@
 
 | 上游位置 / 能力 | 不能原样使用的原因 | 当前实现 | 回退条件 | 状态 |
 |---|---|---|---|---|
-| `Features/Passport/HypLoginWindow.xaml(.cs)` | WebKitGTK 无法在保持 URL/Origin 不变的前提下替换响应，页面同源 API 失效 | 无临时实现；登录入口冻结（上游页面保留） | WebKitGTK 补齐能力，或改用原生 HYP 客户端 | 平台缺失（冻结） |
+| `Features/Passport/HypLoginWindow.xaml(.cs)` | WebKitGTK 无法在保持 URL/Origin 不变的前提下替换响应；Uno 不触发 `DOMContentLoaded`，且 WebView 初始 `Collapsed` 时 `EnsureCoreWebView2Async` 无法完成 | 窗口显示修复（去 Win32 owner/模态；`CenterInScreen` 在 `InitializeWindow`）；XHR 经 P3 脚本消息桥回源，不复刻 WebView2 原生响应替换 | WebKitGTK 补齐能力，或改用原生 HYP 客户端 | 临时（仅登录页；真实登录冻结） |
 | `Features/Overlay/*` | Linux 无游戏内网页覆盖层等价能力 | 无 | 平台出现等价能力 | 平台缺失 |
 | `Features/Widget/WidgetComServer.cs`、`Microsoft.Windows.Widgets.Providers` | Windows 的 COM Widget 宿主/Provider API 不存在 | `src/Starward.Linux/Widget/WidgetComServer.cs`（`Start()` 返回 false）、`WidgetProvidersShim.cs`（空表/丢弃更新） | Linux 出现桌面小组件宿主 | 平台缺失 |
 | `Microsoft.Windows.Storage.Pickers` | WinAppSDK 1.7 文件选择器，Uno 无同命名空间 | `src/Starward.Linux/Storage/Pickers.cs` 转发 Uno `Windows.Storage.Pickers`（GTK/portal；忽略 WindowId） | Uno 提供原生实现 | 临时 |

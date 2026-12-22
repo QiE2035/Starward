@@ -30,7 +30,7 @@
 
 | fork | 仓库 / 分支 | 当前 commit | Release (tag) | 负责内容 |
 |---|---|---|---|---|
-| Uno | `QiE2035/uno` `linux-fixes` | `38200e97` | `linux-fixes-7.0.65` | 下表中所有 P 补丁（Uno 7.0.65 源码修复；旧 P13 的 `Matrix5x4` public 也在 fork `52ae6417`；2026-12-20 新增 P3 消息桥、P37、P38、P39） |
+| Uno | `QiE2035/uno` `linux-fixes` | `9042168a` | `linux-fixes-7.0.65` | 下表中所有 P 补丁（Uno 7.0.65 源码修复；旧 P13 的 `Matrix5x4` public 也在 fork `52ae6417`；2026-12-20 新增 P3 消息桥、P37、P38、P39；2026-12-22 P3 增加 XHR 桥） |
 | CommunityToolkit | `QiE2035/Windows` `linux-fixes` | `ca03b890` | `linux-fixes-8.2.251219` | 8.2.251219 六个包按 Uno 7.0.65 / net11.0 重建（取代旧 P14/P22/P28 的做法） |
 | Tooling（Windows fork 的子模块） | `QiE2035/Tooling-Windows-Submodule` `linux-fixes` | `03dd4494` | — | Uno 版本 5.5.87→7.0.65、TFM net9.0→net11.0 |
 
@@ -42,7 +42,7 @@
 |---|---|---|---|---|
 | P1 | Uno.UI 7.0.65 | `CoreWebView2Environment.CreateWebResourceResponse(...)` 无条件 `throw`（反编译 `uno.winui/7.0.65/lib/net11.0/Uno.UI.dll`：`Microsoft/Web/WebView2/Core/CoreWebView2Environment.cs:173-176`） | Uno 源 `src/Uno.UI/Generated/3.0.0.0/Microsoft.Web.WebView2.Core/CoreWebView2Environment.cs`（改真实实现）+ 新增 `src/Uno.UI/UI/Xaml/Controls/WebView/Core/NativeWebResourceResponse.cs` | 已接入（登录页每个 `.js`/`.css` 都由它合成响应，真机渲染完整） |
 | P2 | — | 原判「`ISupportsWebResourceRequested` internal 导致 provider 无法实现」**不成立**：`src/Uno.UI/AssemblyInfo.cs:19` 已有 `[assembly: InternalsVisibleTo("Uno.UI.WebView.X11")]`，provider 直接实现即可 | 无需改动 | 已取消（勘误） |
-| P3 | Uno.UI.WebView.X11 7.0.65 | provider 没有 `WebResourceRequested` / `AddWebResourceRequestedFilter`（反编译只有 `WebMessageReceived`、`ExecuteScriptAsync`；7.2.0-dev.5 同样没有）；且页面 `fetch` 在 WebKitGTK 下无法用 https→http 回环（混合内容被拦） | 新增 `src/AddIns/Uno.UI.WebView.X11/X11NativeWebView.WebResourceRequested.cs`：① 顶层导航走回环端点（**主机名**承载原始站点：`<host>.localhost:port`，`*.localhost` 解析到 `::1`，`http://*:port/` 监听），过滤器 → 事件 → 响应/透传；② 页面 `fetch` 走 document-start 脚本消息桥（`__uno_resource_request`/`__uno_resource_response`，见 `6ac7a695`），宿主用同一个 `WebResourceRequested` 处理器作答并回写 `Response`（并发经 `_webResourceRequestGate` 串行） | 已接入（真机：文档与绝对路径子资源的回环还原正常；脚本消息桥合成响应已闭环；2026-12-20 过场动画页 `fetch` 真机加载 310/310 条资源（`status.md` F103）；XHR 请求未桥接） |
+| P3 | Uno.UI.WebView.X11 7.0.65 | provider 没有 `WebResourceRequested` / `AddWebResourceRequestedFilter`（反编译只有 `WebMessageReceived`、`ExecuteScriptAsync`；7.2.0-dev.5 同样没有）；且页面 `fetch` 在 WebKitGTK 下无法用 https→http 回环（混合内容被拦） | 新增 `src/AddIns/Uno.UI.WebView.X11/X11NativeWebView.WebResourceRequested.cs`：① 顶层导航走回环端点（**主机名**承载原始站点：`<host>.localhost:port`，`*.localhost` 解析到 `::1`，`http://*:port/` 监听），过滤器 → 事件 → 响应/透传；② 页面 `fetch` 走 document-start 脚本消息桥（`__uno_resource_request`/`__uno_resource_response`，见 `6ac7a695`），宿主用同一个 `WebResourceRequested` 处理器作答并回写 `Response`（并发经 `_webResourceRequestGate` 串行） | 已接入（真机：文档与绝对路径子资源的回环还原正常；脚本消息桥合成响应已闭环；2026-12-20 过场动画页 `fetch` 真机加载 310/310 条资源（`status.md` F103）；2026-12-22 补 XHR 桥（`9042168a`，F107），真机 HYP 登录页测试 XHR 返回 200/1574） |
 | P4 | Uno 的 Skia/X11 宿主 | NVIDIA 下 WebKitGTK DMABUF 渲染白屏（`Failed to create GBM buffer of size …`） | **不需要改 Uno**：开关必须在 WebKit 的 GL 初始化之前进入进程环境，而那一刻仍在应用进程内 —— 用 `libc setenv` 直接写 C 环境（`src/Starward.Linux/Interop/WebViewEnvironment.cs` 的 `NativeWriter`），不再自重启 | 已闭环，见下条 |
 | P5 | Uno（AppLifecycle） | `RedirectActivationToAsync` 原本是空实现，`FindOrRegisterForKey` 永远返回当前实例（等价于没有单实例） | 在 Uno 里实现跨进程转发：`src/Uno.WinRT/Microsoft/Windows/AppLifecycle/AppInstance.Redirection.cs` —— 每个 key 一个 Unix 域套接字（`$XDG_RUNTIME_DIR/uno-appinstance/<key>.sock`），先 `Connect` 成功即「已有实例」、失败则 `Bind`+`Listen` 成为属主；属主用后台 accept 循环收 JSON 行（`kind`/`commandLine`/`uri`）并触发 `Activated`；`UnregisterKey()` 关监听并删套接字 | 已闭环，见下条 |
 | P6 | Uno（Windows.Graphics.Capture） | **平台级 API 形状绑定 D3D，不是可填的实现缺口**。证据：`src/Uno.WinRT/Generated/3.0.0.0/Windows.Graphics.Capture/Direct3D11CaptureFrame.cs:27` 的 `Surface` 返回 `Windows.Graphics.DirectX.Direct3D11.IDirect3DSurface`（D3D11 纹理面，Uno 无 D3D 层），`:31` 抛 `ApiInformation.CreateNotImplementedException`；`GraphicsCapturePicker.cs` 25 行全桩；`GraphicsCaptureItem` 的 `TryCreateFromWindowId(WindowId)` 语义即 HWND | 不收编：填它等于发明一个假的 `IDirect3DSurface` | **结案（平台差异）**。应用侧 `src/Starward.Linux/Capture/ScreenshotPortal.cs` 走 `org.freedesktop.portal.Screenshot` 是契约层的正确等价物，功能 17 验收 ✅ |
@@ -120,6 +120,7 @@ CommunityToolkit fork 的 `build/linux-packages.sh` 产出 `CommunityToolkit.Win
 | `src/Starward.Linux/Drawing/ComputeSharpShim.cs`、`ComputeSharpNamespace.cs` | `ComputeSharp` / `ComputeSharp.D2D1` | D2D1 像素着色器在 Linux 无等价后端；仅镜像上游 shader 编译所需的类型面，数学由 `ShaderKernels` 完成 | 出现可用的跨平台 shader 后端 |
 | `src/Starward.Linux/Drawing/Canvas*.cs`、`Effects*.cs` 等 | `Microsoft.Graphics.Win2D` | Win2D 仅 Windows；Uno 7.0.65 的 Win2D 类型是 internal（F60），应用侧不可用 | Uno 公开可用的 Win2D API 面 |
 | `third_party/Starward.Codec` + `src/Starward.Linux/Codec/CodecNativeLibraries.cs` + `tools/codec-shims.sh` | `Starward.Codec` 的 Windows 原生依赖 | 纯托管壳可引用原版 dll；系统原生库 + `DllImportResolver`/裸名软链提供解析（R11.2） | Codec 提供 Linux 原生包 |
+| `src/Starward/Features/Passport/HypLoginWindow.xaml(.cs)` | Win32 owner 窗口/模态 presenter 在 Linux 无对应能力；Uno 不触发 `DOMContentLoaded`，WebView 初始 `Collapsed` 时无法初始化 | 去掉 Win32 owner/模态设置；尺寸与居中在 `InitializeWindow`；WebView 初始即可见；XHR 经 P3 消息桥回源 | 平台提供等价窗口/WebView 能力，或改用原生 HYP 客户端 |
 
 ## 本地 fork 的位置
 
@@ -127,6 +128,6 @@ CommunityToolkit fork 的 `build/linux-packages.sh` 产出 `CommunityToolkit.Win
 |---|---|
 | fork 目录 | `/home/qie2035/projects/github/uno`、`/home/qie2035/projects/github/Windows`（子模块 `tooling`） |
 | 分支 | 均为 `linux-fixes`；Uno 基于 `30034eef`（7.0.65），Windows 基于 `a6b4dc45`（8.2.251219） |
-| 当前 commit | `forks.lock.json` 是唯一事实来源（Uno `38200e97`、Windows `ca03b890`、tooling `03dd4494`） |
+| 当前 commit | `forks.lock.json` 是唯一事实来源（Uno `9042168a`、Windows `ca03b890`、tooling `03dd4494`） |
 | 构建 / 打包 | 各 fork 的 `build/linux-packages.sh`；本仓库 `tools/forks.sh sync` 取回 release 产物 |
 | 真机日志 | `docs/linux-port/logs/webres-2026-12-07.log`（拦截链路）、`logs/install-2026-12-07.log`（安装阶段） |

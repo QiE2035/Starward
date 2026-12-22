@@ -17,7 +17,6 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web;
-using Vanara.PInvoke;
 using Windows.System;
 
 
@@ -63,6 +62,7 @@ public sealed partial class HypLoginWindow : WindowBase
             AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
             AdaptTitleBarButtonColorToActuallTheme();
             UrlProtocolService.RegisterHypLoginProtocol();
+            CenterInScreen(520, 740);
         }
         catch { }
     }
@@ -70,17 +70,7 @@ public sealed partial class HypLoginWindow : WindowBase
 
     public new void Activate()
     {
-        User32.SetWindowLong(WindowHandle, User32.WindowLongFlags.GWL_HWNDPARENT, ParentWindowHandle);
-        if (AppWindow.Presenter is OverlappedPresenter presenter)
-        {
-            presenter.IsModal = true;
-            presenter.IsMaximizable = false;
-            presenter.IsMinimizable = false;
-            presenter.IsResizable = false;
-            presenter.PreferredMaximumWidth = 0;
-            presenter.PreferredMinimumWidth = 0;
-        }
-        CenterInScreen(520, 740);
+        // Linux 上没有 Win32 owner 窗口；尺寸与居中由 InitializeWindow 的 CenterInScreen 设置。
         base.Activate();
     }
 
@@ -138,6 +128,7 @@ public sealed partial class HypLoginWindow : WindowBase
     {
         try
         {
+            LoadingRing.Visibility = Visibility.Collapsed;
             await webview.EnsureCoreWebView2Async();
             webview.CoreWebView2.Settings.IsWebMessageEnabled = true;
             webview.CoreWebView2.WebResourceRequested += CoreWebView2_WebResourceRequested;

@@ -28,7 +28,8 @@
                        Text="{x:Bind lang:Lang.HypLoginWindow_UnofficialAPPPleaseBeMindfulOfYourAccountSecurity, Mode=OneTime}"
                        TextWrapping="Wrap" />
         </InfoBar>
-        <ProgressRing Width="60"
+        <ProgressRing x:Name="LoadingRing"
+                      Width="60"
                       Height="60"
                       HorizontalAlignment="Center"
                       VerticalAlignment="Center"
@@ -36,8 +37,7 @@
                       IsIndeterminate="True" />
         <WebView2 Name="webview"
                   Margin="0,48,0,0"
-                  DefaultBackgroundColor="{ThemeResource SolidBackgroundFillColorBase}"
-                  Visibility="Collapsed" />
+                  DefaultBackgroundColor="{ThemeResource SolidBackgroundFillColorBase}" />
 
     </Grid>
 
