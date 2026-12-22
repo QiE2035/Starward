@@ -33,7 +33,7 @@
 | GamepadControl | 能运行 | `Silk.NET.SDL` + evdev + uinput；虚拟手柄与组合键回放已测，物理键/游戏接受度未全验 |
 | GameRecord | 能运行 | 上游页面已渲染；登录/真实角色数据受 B1/B2 冻结影响 |
 | GameSelector | 能运行 | 上游 `GameSwitcher`/`MainView` 已渲染；查找已安装游戏对话框路径未验 |
-| GameSetting | 能运行 | 上游 `GameLauncherSettingDialog`；过场动画资源管理已打通（F103/F104）；2026-12-22 起「Linux 选项」页承载每游戏包装层与附加程序（F112） |
+| GameSetting | 能运行 | 上游 `GameLauncherSettingDialog`；过场动画资源管理已打通（F103/F104）；2026-12-22 起「兼容启动」「附加程序」两页承载每游戏包装层与附加程序（F112/F118） |
 | Overlay | 已纳入编译 | **平台缺失**：游戏内网页覆盖层无等价实现（gamescope/MangoHud 不是等价物）；验收表标 🚫 |
 | Passport | 能运行 | 登录窗口与 XHR 桥修好后可渲染登录页（F107）；真实登录冻结未验（R8.1/R8.5）；平台层保留回调解析 `Passport/HypLoginCallback.cs` |
 | PlayTime | 能运行 | 上游服务 + 启动器接入；Linux 以进程生命周期为会话 |
@@ -69,6 +69,6 @@
 
 ## 4. 当前未接入 / 未完成（避免把台账当完成清单）
 
-- Linux 新增界面与接线：运行环境页与组件管理已接入并完成隔离真机验证（F111/F115，N1 🟡：组件真实下载受 GitHub 匿名 API 限流未端到端）；附加程序/包装层已接入游戏设置的「Linux 选项」并完成隔离真机验证（F112/F116，N2 ✅，gamescope/gamemoderun/自定义包装均已真机启动）；调试 shell 已接入游戏页并完成隔离真机验证（F113，N3 ✅）；运行期区服切换已接入游戏页右侧栏并完成隔离真机验证（F114，N4 ✅）；URL Scheme 生产注册与端到端激活已完成（F106）；`LaunchFolderAsync` 已由 Uno P8 实现（F108）。
+- Linux 新增界面与接线：运行环境页与组件管理已接入并完成隔离真机验证（F111/F115；F118 完成交互重构，N1 🟡：组件真实下载受 GitHub 匿名 API 限流未端到端）；附加程序/包装层已接入游戏设置的「兼容启动」「附加程序」两页并完成隔离真机验证（F112/F116/F118，N2 ✅，gamescope/gamemoderun/自定义包装均已真机启动）；调试 shell 已接入游戏页（运行中显示 chip）并完成隔离真机验证（F113/F118，N3 ✅）；运行期区服切换已接入游戏页右侧栏 chip 并完成隔离真机验证（F114/F118，N4 ✅）；URL Scheme 生产注册与端到端激活已完成（F106）；`LaunchFolderAsync` 已由 Uno P8 实现（F108）。
 - 兜底 runner（wine / umu-run / 自定义）与组件管理：已实现（F115，`FallbackRunnerLocator`/`RuntimeLocator`/`CustomRunnerStore`/`ComponentManager` 等）；真实下载受 GitHub 匿名 API 限流未端到端，口径见 `requirements.md` R6/R16.5。
 - 全量验收缺口与待复验项（真实补丁下载/应用、图形/HDR 等）见 `status.md` §0/§3；F94、F99–F101、过场动画更新/热更新、`pd-regress` 已完成；B12 资源窗口关闭崩溃已由 F117 修复，本表在 `R16.6` 清账时更新各目录状态。

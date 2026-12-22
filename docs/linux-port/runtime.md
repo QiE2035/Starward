@@ -38,7 +38,7 @@
 | `src/Starward.Linux/Runtime/PrefixMetadata.cs` | `PrefixMetadataStore` 读写 `starward-prefix.json`；`IsRuntimeDrift` 比较记录中的 runner/version | 数据层已实现；`IsRuntimeDrift` 目前没有生产调用方 |
 | `src/Starward.Linux/Runtime/RuntimeCatalog.cs` | 只读汇总 runner 列表（`Runtimes()`）与已装 prefix 信息（`Prefixes()`），来源描述区分托管/兜底/自定义 | 数据层已实现，有单测；由 `RuntimeEnvironmentService` 接入运行环境页 |
 | `src/Starward.Linux/Runtime/DebugShell.cs` | 找可用终端并构造继承同一 plan 环境的 argv | 已实现，有单测；已接入 `GameLaunchService.StartDebugShell` 与游戏页按钮（F113） |
-| `src/Starward.Linux/Games/ExtraProgram.cs` | `ExtraProgramStore` 读写 `extra-programs.json`，记录时机（`AfterGameStart` / `Manual`） | 已实现，有单测；已接入 `GameLaunchService` 与游戏设置「Linux 选项」（F112） |
+| `src/Starward.Linux/Games/ExtraProgram.cs` | `ExtraProgramStore` 读写 `extra-programs.json`，记录时机（`AfterGameStart` / `Manual`） | 已实现，有单测；已接入 `GameLaunchService` 与游戏设置「附加程序」页（F112/F118） |
 | `src/Starward.Linux/Games/GameConfigIni.cs` | 读 `config.ini`，`SetChannel` 定点替换 `channel` 一行并先备份原文件 | 已实现，有单测；由 `RuntimeChannelSwitch` 接入游戏页（F114） |
 
 ## 3. 探测与选择
@@ -71,7 +71,7 @@
 - `proton waitforexitandrun` 在游戏结束前常驻；`proton run` 会提前返回，当前不用。
 - 上游给的是 Windows 口径的参数字符串，`SplitArguments` 只处理「双引号包住空格」，不处理 shell 展开或转义。
 - 一律使用 `ProcessStartInfo.ArgumentList` / `ProcessRunner` 传 argv，不拼 shell 字符串，不经过 shell。
-- 每游戏包装层（gamescope / gamemoderun / 自定义 argv 前缀）配置在 `<data>/game-wrappers.json`，`WrapperCommandBuilder` 将其包在 Proton 命令外层；找不到包装可执行文件时不启动。附加程序配置在 `<data>/extra-programs.json`，`AfterGameStart` 程序在观测到游戏进程后派生，`Manual` 由游戏设置「Linux 选项」同 prefix 环境手动启动；`ExtraProgramLauncher` 使用精确可执行路径白名单。`gamescope`（嵌套窗口「星布谷地」）与 `gamemoderun`（游戏进程含 `LD_PRELOAD=libgamemodeauto.so.0`）及自定义包装均已真机验证（F112/F116）。
+- 每游戏包装层（gamescope / gamemoderun / 自定义 argv 前缀）配置在 `<data>/game-wrappers.json`，`WrapperCommandBuilder` 将其包在 Proton 命令外层；找不到包装可执行文件时不启动。附加程序配置在 `<data>/extra-programs.json`，`AfterGameStart` 程序在观测到游戏进程后派生，`Manual` 由游戏设置「附加程序」页同 prefix 环境手动启动；`ExtraProgramLauncher` 使用精确可执行路径白名单。`gamescope`（嵌套窗口「星布谷地」）与 `gamemoderun`（游戏进程含 `LD_PRELOAD=libgamemodeauto.so.0`）及自定义包装均已真机验证（F112/F116）。
 
 ## 5. 进程观测、prefix 与元数据
 
@@ -100,7 +100,7 @@
 | 兜底 runner | 系统 wine、umu-run、自定义 argv 模板，与 Proton 同环境口径 | 已实现（F115）：探测、默认运行时、`ProtonSession` 分支；自定义 runner 经隔离真机增删验证；wine/umu-run 真实拉起未单独验证 |
 | 环境管理 | runner 与 DXVK/VKD3D 组件的探测、下载、安装、版本选择、删除，落在 `<data>/runtimes/`、`<data>/components/` | 已实现（F115）：GitHub Release 下载、tar 解压、版本启用/删除、fallback 前缀 DLL 注入；真实下载因匿名 API 限流未端到端 |
 | 运行环境页 | runner 列表、默认 runtime、组件源、全局默认值、prefix 只读总览与维护操作 | 已接入（F111/F115）：运行时列表（含兜底/自定义）、默认 runtime、组件源与安装/版本管理、自定义 runner、托管运行时删除、HUD / Proton 日志全局开关、prefix 只读总览与重建/清理、诊断命令；无 protonfixes 开关 |
-| 附加程序与包装层 | 游戏进程出现后派生 / 手动同环境启动；gamescope 等 argv 外层 | 已接入（F112）：游戏设置「Linux 选项」、每游戏 `game-wrappers.json` / `extra-programs.json`、`GameLaunchService` 应用包装与派生 AfterGameStart 程序、手动同环境启动；自定义包装与 AfterGameStart/手动已真机验证，gamescope/gamemoderun 仅 argv 单测 |
+| 附加程序与包装层 | 游戏进程出现后派生 / 手动同环境启动；gamescope 等 argv 外层 | 已接入（F112/F118）：游戏设置「兼容启动」与「附加程序」两页、每游戏 `game-wrappers.json` / `extra-programs.json`、`GameLaunchService` 应用包装与派生 AfterGameStart 程序、手动同环境启动；自定义包装与 AfterGameStart/手动已真机验证，gamescope/gamemoderun 真机验证见 F116 |
 | 调试 shell | 用同一 runner/env/prefix 打开终端（`$TERMINAL` 或 xterm） | 已接入（F113）：游戏页按钮 → `GameLaunchService.StartDebugShell` → 同一 runner/env/prefix 终端，cwd 为游戏目录；隔离真机验证 konsole，其它终端按 argv 构造单测 |
 | 版本漂移提示 | 启动前比较 `runnerVersion`，提供“重建 / 继续” | 只有 `IsRuntimeDrift`；未接入启动流程 |
 | HUD / protonfixes / 日志开关的 UI | 每游戏/全局配置 | 运行环境页提供全局 MangoHud 与 Proton 日志开关，启动时经 `MangoHudProbe` 门控并传入 `ProtonSession`（F111，未做实际启动观测）；protonfixes 与每游戏覆盖未实现 |
