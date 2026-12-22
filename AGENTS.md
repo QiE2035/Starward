@@ -103,7 +103,7 @@
 
 ## 界面分层
 
-- 以下为设计口径；运行环境页与附加程序/包装层已接入 UI，调试 shell、运行期区服切换尚未接入（平台代码与单测已存在），实际接入状态以 [`docs/linux-port/status.md`](docs/linux-port/status.md) 与 [`docs/linux-port/acceptance-table.md`](docs/linux-port/acceptance-table.md) 为准。
+- 以下为设计口径；运行环境页、附加程序/包装层与调试 shell 已接入 UI，运行期区服切换尚未接入（平台代码与单测已存在），实际接入状态以 [`docs/linux-port/status.md`](docs/linux-port/status.md) 与 [`docs/linux-port/acceptance-table.md`](docs/linux-port/acceptance-table.md) 为准。
 - **全局资源**（Runner 探测与列表、组件源、全局默认值、诊断）→ "运行环境"页，位于左侧导航、设置之上。
 - **每游戏配置**（用哪个 prefix、区服渠道、HUD 开关、附加程序、启动参数、调试 shell）→ 各游戏自己的设置页，与 Starward 原有设计一致。
 - 运行环境页只保留"已安装 prefix 的只读总览 + 维护操作（重建/清理）"，不承载单游戏配置。

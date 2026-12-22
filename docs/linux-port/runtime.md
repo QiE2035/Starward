@@ -6,7 +6,7 @@
 
 最后更新：2026-12-22。
 
-> **状态说明**：本文区分「当前实现」与「目标口径」。截至 2026-12-22，**只实现了 Proton 直连路径**；系统 wine / umu-run / 自定义 runner、组件管理尚未实现；运行环境页已接入（F111，组件管理仍归 M4），全局 HUD / `PROTON_LOG` 开关与默认运行时已接入启动链；附加程序/包装层已接入（F112），自定义包装与 `AfterGameStart`/手动附加程序已隔离真机验证，调试 shell 接线和运行期切服 UI 仍**尚未实现**（能力口径见 `requirements.md`，实现缺口见 `acceptance-table.md` 的「Linux 新增界面与接线」）。
+> **状态说明**：本文区分「当前实现」与「目标口径」。截至 2026-12-22，**只实现了 Proton 直连路径**；系统 wine / umu-run / 自定义 runner、组件管理尚未实现；运行环境页已接入（F111，组件管理仍归 M4），全局 HUD / `PROTON_LOG` 开关与默认运行时已接入启动链；附加程序/包装层已接入（F112），自定义包装与 `AfterGameStart`/手动附加程序已隔离真机验证；调试 shell 已接入游戏页（F113），隔离真机验证同环境终端；运行期切服 UI 仍**尚未实现**（能力口径见 `requirements.md`，实现缺口见 `acceptance-table.md` 的「Linux 新增界面与接线」）。
 
 ---
 
@@ -32,8 +32,8 @@
 | `src/Starward.Linux/Games/PrefixProcesses.cs` | 启动前扫描 `/proc/<pid>/environ`，识别同一 prefix 已有的进程 | 已接入 `GameLaunchService` |
 | `src/Starward.Linux/Runtime/PrefixMetadata.cs` | `PrefixMetadataStore` 读写 `starward-prefix.json`；`IsRuntimeDrift` 比较记录中的 runner/version | 数据层已实现；`IsRuntimeDrift` 目前没有生产调用方 |
 | `src/Starward.Linux/Runtime/RuntimeCatalog.cs` | 只读汇总 runner 列表（`Runtimes()`）与已装 prefix 信息（`Prefixes()`） | 数据层已实现，有单测；没有页面/导航接线 |
-| `src/Starward.Linux/Runtime/DebugShell.cs` | 找可用终端并构造继承同一 plan 环境的 argv | 已实现，有单测；没有 UI/启动调用方 |
-| `src/Starward.Linux/Games/ExtraProgram.cs` | `ExtraProgramStore` 读写 `extra-programs.json`，记录时机（`AfterGameStart` / `Manual`） | 已实现，有单测；没有 UI/启动调用方 |
+| `src/Starward.Linux/Runtime/DebugShell.cs` | 找可用终端并构造继承同一 plan 环境的 argv | 已实现，有单测；已接入 `GameLaunchService.StartDebugShell` 与游戏页按钮（F113） |
+| `src/Starward.Linux/Games/ExtraProgram.cs` | `ExtraProgramStore` 读写 `extra-programs.json`，记录时机（`AfterGameStart` / `Manual`） | 已实现，有单测；已接入 `GameLaunchService` 与游戏设置「Linux 选项」（F112） |
 | `src/Starward.Linux/Games/GameConfigIni.cs` | 读 `config.ini`，`SetChannel` 定点替换 `channel` 一行并先备份原文件 | 已实现，有单测；没有 UI 调用方 |
 
 ## 3. 探测与选择
@@ -96,7 +96,7 @@
 | 环境管理 | runner 与 DXVK/VKD3D 组件的探测、下载、安装、版本选择、删除，落在 `<data>/runtimes/`、`<data>/components/` | 未实现（R4.6、R16.5） |
 | 运行环境页 | runner 列表、默认 runtime、组件源、全局默认值、prefix 只读总览与维护操作 | 已接入（F111）：运行时列表、默认 runtime、HUD / Proton 日志全局开关、prefix 只读总览与重建/清理、诊断命令；组件源与组件管理未实现（归 M4），无 protonfixes 开关 |
 | 附加程序与包装层 | 游戏进程出现后派生 / 手动同环境启动；gamescope 等 argv 外层 | 已接入（F112）：游戏设置「Linux 选项」、每游戏 `game-wrappers.json` / `extra-programs.json`、`GameLaunchService` 应用包装与派生 AfterGameStart 程序、手动同环境启动；自定义包装与 AfterGameStart/手动已真机验证，gamescope/gamemoderun 仅 argv 单测 |
-| 调试 shell | 用同一 runner/env/prefix 打开终端（`$TERMINAL` 或 xterm） | 只有 `DebugShell.BuildArguments`；没有按钮/调用方（R9.3） |
+| 调试 shell | 用同一 runner/env/prefix 打开终端（`$TERMINAL` 或 xterm） | 已接入（F113）：游戏页按钮 → `GameLaunchService.StartDebugShell` → 同一 runner/env/prefix 终端，cwd 为游戏目录；隔离真机验证 konsole，其它终端按 argv 构造单测 |
 | 版本漂移提示 | 启动前比较 `runnerVersion`，提供“重建 / 继续” | 只有 `IsRuntimeDrift`；未接入启动流程 |
 | HUD / protonfixes / 日志开关的 UI | 每游戏/全局配置 | 运行环境页提供全局 MangoHud 与 Proton 日志开关，启动时经 `MangoHudProbe` 门控并传入 `ProtonSession`（F111，未做实际启动观测）；protonfixes 与每游戏覆盖未实现 |
 | 游戏启动以外的自更新 | — | 按 `R4.10` 不做；只查 AUR 并提示 |

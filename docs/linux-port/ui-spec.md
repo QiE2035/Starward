@@ -6,7 +6,7 @@
 
 配套：`requirements.md` R10（界面分层）、`runtime.md`（运行时能提供什么）。其余沿用 Starward 原有页面结构。
 
-> **当前状态（2026-12-22）**：本文是**目标界面规格**，不是实现清单。§2 运行环境页已接入（F111，N1 🟡）并有隔离真机验证，已落地运行时列表/默认运行时、HUD 与 Proton 日志全局开关、prefix 只读总览与重建清理、诊断命令复制；组件源与组件管理、protonfixes 默认值、游戏页覆盖仍未实现（组件管理归 M4）。§5 的包装层与附加程序已接入上游 `GameLauncherSettingDialog` 的「Linux 选项」页（F112，N2 🟡，gamescope/gamemoderun 真实启动未验）；§3、§4、§6 的运行期切服、每游戏 HUD 与调试 shell 尚未接入。实际接入状态以 [`status.md`](status.md) 与 [`acceptance-table.md`](acceptance-table.md) 的「Linux 新增界面与接线」为准。
+> **当前状态（2026-12-22）**：本文是**目标界面规格**，不是实现清单。§2 运行环境页已接入（F111，N1 🟡）并有隔离真机验证，已落地运行时列表/默认运行时、HUD 与 Proton 日志全局开关、prefix 只读总览与重建清理、诊断命令复制；组件源与组件管理、protonfixes 默认值、游戏页覆盖仍未实现（组件管理归 M4）。§5 的包装层与附加程序已接入上游 `GameLauncherSettingDialog` 的「Linux 选项」页（F112，N2 🟡，gamescope/gamemoderun 真实启动未验）；§6 调试 shell 已接入游戏页并完成隔离真机验证（F113，N3 ✅）；§3、§4 的运行期切服与每游戏 HUD 尚未接入。实际接入状态以 [`status.md`](status.md) 与 [`acceptance-table.md`](acceptance-table.md) 的「Linux 新增界面与接线」为准。
 
 ---
 
@@ -78,6 +78,7 @@ NavigationView
 - 按钮位置：游戏页，游戏运行中才可用（否则给"游戏未运行"提示）。
 - 行为：以**同一 runner + 同一 env + 同一 prefix**拉起终端（当前 `DebugShell` 按可用终端查找：konsole、gnome-terminal、kgx、alacritty、kitty、foot、xterm），cwd 为游戏目录。
 - 不写入任何配置，纯诊断通道。
+- **当前落地（F113）**：游戏页右侧栏按钮在游戏已安装/运行等状态显示，未运行时点击提示「游戏未运行」；`GameLaunchService.StartDebugShell` 复用 `DebugShell.Resolve`（补全可执行文件路径）与 `BuildArguments`，并经游戏页确认。`BuildArguments` 先写 `-u NAME` 再写 `KEY=VALUE`（GNU env 不接受选项位于赋值之后）。隔离真机以 `hyg_cn` 验证：Konsole 与 bash 持续运行，cwd 为游戏目录、`STEAM_COMPAT_*` 指向同一 prefix；截图 `screenshots/debug-shell.png`。
 
 ## 7. 空状态与错误文案
 
