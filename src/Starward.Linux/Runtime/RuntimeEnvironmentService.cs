@@ -23,6 +23,8 @@ public sealed record RuntimeRow(
 
     public bool CanSetDefault => IsUsable && !IsExplicitDefault;
 
+    public bool IsUnavailable => !IsUsable;
+
     public string Kind { get; init; } = "Proton";
 
     public bool CanRemove { get; init; }
@@ -34,6 +36,8 @@ public sealed record ComponentVersionRow(string Version, bool IsActive, string A
     public string Label => IsActive ? $"{Version} · 使用中" : Version;
 
     public bool CanActivate => !IsActive;
+
+    public bool CanDeactivate => IsActive;
 }
 
 /// <summary>「运行环境」页展示的已安装 prefix 行。</summary>
@@ -51,6 +55,10 @@ public sealed record PrefixRow(
     public string StatusText => IsRunning ? "使用中" : IsInitialized ? "空闲" : "未初始化";
 
     public bool CanModify => !IsRunning;
+
+    public string GameName { get; init; } = string.Empty;
+
+    public string DetailsText => $"{RunnerText} · {SizeText} · 上次使用 {LastUsedText} · 创建 {CreatedText}";
 }
 
 /// <summary>一次页面刷新得到的只读快照。</summary>
@@ -64,6 +72,8 @@ public sealed record RuntimeEnvironmentSnapshot(
     bool EnableMangoHud,
     bool EnableProtonLog)
 {
+    public bool HasDiagnosticsProblems { get; init; } = true;
+
     public bool ShowComponentSources { get; init; }
 
     public string ProtonSource { get; init; } = string.Empty;
@@ -220,7 +230,10 @@ public sealed class RuntimeEnvironmentService
                 FormatTime(summary.CreatedAt),
                 FormatTime(summary.LastLaunchedAt),
                 running,
-                initialized));
+                initialized)
+            {
+                GameName = GameDisplayName(summary.GameId),
+            });
 
             if (!initialized)
             {
@@ -256,6 +269,7 @@ public sealed class RuntimeEnvironmentService
             _settings.EnableMangoHud,
             _settings.EnableProtonLog)
         {
+            HasDiagnosticsProblems = diagnostics.Count > 0 && diagnostics[0] != "未发现异常。",
             ShowComponentSources = effective is not null && effective.Runtime.Kind != RunnerKind.Proton,
             ProtonSource = _settings.ProtonSource,
             DxvkSource = _settings.DxvkSource,
@@ -572,6 +586,23 @@ public sealed class RuntimeEnvironmentService
         return unit == 0
             ? $"{bytes} B"
             : value.ToString("0.##", CultureInfo.InvariantCulture) + " " + units[unit];
+    }
+
+    private static string GameDisplayName(string gameId)
+    {
+        return gameId switch
+        {
+            "hk4e_cn" => "原神",
+            "hk4e_bilibili" => "原神（B 服）",
+            "hk4e_global" => "原神（国际服）",
+            "hkrpg_cn" => "崩坏：星穹铁道",
+            "hkrpg_bilibili" => "崩坏：星穹铁道（B 服）",
+            "nap_cn" => "绝区零",
+            "nap_bilibili" => "绝区零（B 服）",
+            "hyg_cn" => "星布谷地",
+            "bh3_cn" or "bh3_glb" => "崩坏3",
+            _ => gameId,
+        };
     }
 
 

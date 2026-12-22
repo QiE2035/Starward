@@ -3230,7 +3230,7 @@
     <value>前缀</value>
   </data>
   <data name="RuntimeEnvironmentPage_PrefixesNote" xml:space="preserve">
-    <value>重建会删除 pfx 与元数据；清理会删除整个前缀目录。请先退出游戏。</value>
+    <value>重置会删除 pfx 与元数据；删除会永久移除整个前缀目录。请先退出游戏。</value>
   </data>
   <data name="RuntimeEnvironmentPage_Rebuild" xml:space="preserve">
     <value>重建</value>
@@ -3438,5 +3438,179 @@
   </data>
   <data name="RuntimeEnvironmentPage_RemoveComponentConfirm" xml:space="preserve">
     <value>将删除组件版本“{0}”。</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_SummaryTitle" xml:space="preserve">
+    <value>当前方案</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_SummaryAutoFormat" xml:space="preserve">
+    <value>自动（{0}）</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_SummaryProtonDetailsFormat" xml:space="preserve">
+    <value>Proton {0} · 来源：{1}</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_SummaryFallbackDetailsFormat" xml:space="preserve">
+    <value>兜底 runner {0} · 来源：{1}</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_SummaryNoRuntime" xml:space="preserve">
+    <value>未找到可用的运行时</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_ViewDiagnostics" xml:space="preserve">
+    <value>查看诊断</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_DiagnosticsProblemsFormat" xml:space="preserve">
+    <value>{0} 条诊断提示</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_NoProblems" xml:space="preserve">
+    <value>未发现异常</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_InstallProtonEllipsis" xml:space="preserve">
+    <value>安装 Proton…</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_AddCustomRunnerEllipsis" xml:space="preserve">
+    <value>添加自定义 runner…</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_InUseBadge" xml:space="preserve">
+    <value>使用中</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_UnavailableBadge" xml:space="preserve">
+    <value>不可用</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_CurrentLabel" xml:space="preserve">
+    <value>当前</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_ComponentsProtonNote" xml:space="preserve">
+    <value>当前默认运行时是 Proton；它会自行处理 DXVK/VKD3D，下面的组件仅在切换到 Wine/umu-run 后生效。</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_ComponentsWineNote" xml:space="preserve">
+    <value>组件仅对 Wine / umu-run 等兜底 runner 生效；Proton 自带 DXVK/VKD3D。</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_NoComponentVersions" xml:space="preserve">
+    <value>尚未安装此组件的版本。</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_InstallDxvkEllipsis" xml:space="preserve">
+    <value>安装 DXVK…</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_InstallVkd3dEllipsis" xml:space="preserve">
+    <value>安装 VKD3D…</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_Deactivate" xml:space="preserve">
+    <value>停用</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_InstallPanelHint" xml:space="preserve">
+    <value>安装期间可以继续使用页面；取消会中止当前下载。</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_CancelInstall" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_Canceling" xml:space="preserve">
+    <value>正在取消…</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_InstallTitleFormat" xml:space="preserve">
+    <value>安装 {0}</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_InstallConfirmFormat" xml:space="preserve">
+    <value>从当前来源下载并安装最新版本的 {0}？</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_InstallStatusFormat" xml:space="preserve">
+    <value>正在安装 {0}…</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_Install" xml:space="preserve">
+    <value>安装</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_InstallCancelled" xml:space="preserve">
+    <value>已取消安装。</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_InstallFailedFormat" xml:space="preserve">
+    <value>安装失败：{0}</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_Sources" xml:space="preserve">
+    <value>下载源</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_SourcesNote" xml:space="preserve">
+    <value>来源格式为 owner/repo，指向 GitHub 仓库的最新 Release。</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_SourceInvalidFormat" xml:space="preserve">
+    <value>以下来源无效（需要 owner/repo）：{0}</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_SourcesSaved" xml:space="preserve">
+    <value>已保存下载源。</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_SourcesInvalid" xml:space="preserve">
+    <value>部分来源无效，未保存。</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_DiagnosticsCopied" xml:space="preserve">
+    <value>已复制诊断信息。</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_CopyAllDiagnostics" xml:space="preserve">
+    <value>复制全部诊断</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_OpenLogDirectory" xml:space="preserve">
+    <value>打开日志目录</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_OpenLogFailedFormat" xml:space="preserve">
+    <value>打开日志目录失败：{0}</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_Advanced" xml:space="preserve">
+    <value>高级与诊断</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_AdvancedHint" xml:space="preserve">
+    <value>下载源与诊断</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_AddCustomRunnerTitle" xml:space="preserve">
+    <value>添加自定义 runner</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_CustomRunnerBrowse" xml:space="preserve">
+    <value>浏览…</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_CustomRunnerInvalid" xml:space="preserve">
+    <value>请填写名称和绝对可执行文件路径。</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_DefaultRuntimeChanged" xml:space="preserve">
+    <value>已更新默认运行时。</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_DefaultRuntimeFailed" xml:space="preserve">
+    <value>无法将该运行时设为默认，它可能不可用。</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_MangoHudAvailableHint" xml:space="preserve">
+    <value>MangoHud 已安装；开启后，下次启动游戏时会透传 MANGOHUD。</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_MangoHudUnavailableHint" xml:space="preserve">
+    <value>未在系统库目录找到 MangoHud；安装后方可开启。</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_ProtonLogHint" xml:space="preserve">
+    <value>下次启动游戏时在游戏前缀的 logs 目录写入 Proton 日志。</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_PrefixesEmpty" xml:space="preserve">
+    <value>还没有创建任何游戏前缀。启动一次游戏后会显示在这里。</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_PrefixMenuTip" xml:space="preserve">
+    <value>维护操作</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_ResetPrefix" xml:space="preserve">
+    <value>重置前缀</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_DeletePrefix" xml:space="preserve">
+    <value>删除前缀</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_ResetPrefixTitle" xml:space="preserve">
+    <value>重置前缀？</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_ResetPrefixConfirmFormat" xml:space="preserve">
+    <value>将删除“{0}”的 pfx 与星标元数据，下次启动时由运行时重新创建。</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_DeletePrefixTitle" xml:space="preserve">
+    <value>删除前缀？</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_DeletePrefixConfirmFormat" xml:space="preserve">
+    <value>将永久删除“{0}”的整个前缀目录。</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_RemoveComponentActiveConfirm" xml:space="preserve">
+    <value>组件版本“{0}”正在使用。删除后会先停用该组件，确定继续吗？</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_RuntimeMenuTip" xml:space="preserve">
+    <value>更多操作</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_NoRuntimes" xml:space="preserve">
+    <value>未找到可用的运行时。</value>
   </data>
 </root>

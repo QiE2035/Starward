@@ -3230,7 +3230,7 @@ After retrieving the data, you can save it to the database in any language or ex
     <value>Prefixes</value>
   </data>
   <data name="RuntimeEnvironmentPage_PrefixesNote" xml:space="preserve">
-    <value>Rebuilding deletes pfx and its metadata; cleaning deletes the whole prefix folder. Close the game first.</value>
+    <value>Resetting deletes pfx and its metadata; deleting permanently removes the whole prefix folder. Close the game first.</value>
   </data>
   <data name="RuntimeEnvironmentPage_Rebuild" xml:space="preserve">
     <value>Rebuild</value>
@@ -3438,5 +3438,179 @@ After retrieving the data, you can save it to the database in any language or ex
   </data>
   <data name="RuntimeEnvironmentPage_RemoveComponentConfirm" xml:space="preserve">
     <value>Remove component version '{0}'?</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_SummaryTitle" xml:space="preserve">
+    <value>Current setup</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_SummaryAutoFormat" xml:space="preserve">
+    <value>Auto ({0})</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_SummaryProtonDetailsFormat" xml:space="preserve">
+    <value>Proton {0} · Source: {1}</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_SummaryFallbackDetailsFormat" xml:space="preserve">
+    <value>Fallback runner {0} · Source: {1}</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_SummaryNoRuntime" xml:space="preserve">
+    <value>No usable runtime found</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_ViewDiagnostics" xml:space="preserve">
+    <value>View diagnostics</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_DiagnosticsProblemsFormat" xml:space="preserve">
+    <value>{0} diagnostic notice(s)</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_NoProblems" xml:space="preserve">
+    <value>No problems found</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_InstallProtonEllipsis" xml:space="preserve">
+    <value>Install Proton…</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_AddCustomRunnerEllipsis" xml:space="preserve">
+    <value>Add custom runner…</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_InUseBadge" xml:space="preserve">
+    <value>In use</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_UnavailableBadge" xml:space="preserve">
+    <value>Unavailable</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_CurrentLabel" xml:space="preserve">
+    <value>Current</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_ComponentsProtonNote" xml:space="preserve">
+    <value>The default runtime is Proton, which supplies its own DXVK/VKD3D. The components below take effect only after switching to Wine or umu-run.</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_ComponentsWineNote" xml:space="preserve">
+    <value>Components apply only to Wine / umu-run fallback runners. Proton supplies its own DXVK/VKD3D.</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_NoComponentVersions" xml:space="preserve">
+    <value>No versions of this component are installed yet.</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_InstallDxvkEllipsis" xml:space="preserve">
+    <value>Install DXVK…</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_InstallVkd3dEllipsis" xml:space="preserve">
+    <value>Install VKD3D…</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_Deactivate" xml:space="preserve">
+    <value>Disable</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_InstallPanelHint" xml:space="preserve">
+    <value>You can keep using this page while it installs. Cancel aborts the current download.</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_CancelInstall" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_Canceling" xml:space="preserve">
+    <value>Cancelling…</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_InstallTitleFormat" xml:space="preserve">
+    <value>Install {0}</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_InstallConfirmFormat" xml:space="preserve">
+    <value>Download and install the latest {0} from the configured source?</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_InstallStatusFormat" xml:space="preserve">
+    <value>Installing {0}…</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_Install" xml:space="preserve">
+    <value>Install</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_InstallCancelled" xml:space="preserve">
+    <value>Installation cancelled.</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_InstallFailedFormat" xml:space="preserve">
+    <value>Installation failed: {0}</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_Sources" xml:space="preserve">
+    <value>Download sources</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_SourcesNote" xml:space="preserve">
+    <value>Use owner/repo; the latest GitHub release of that repository is used.</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_SourceInvalidFormat" xml:space="preserve">
+    <value>These sources are invalid (expected owner/repo): {0}</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_SourcesSaved" xml:space="preserve">
+    <value>Download sources saved.</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_SourcesInvalid" xml:space="preserve">
+    <value>Some sources were invalid and were not saved.</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_DiagnosticsCopied" xml:space="preserve">
+    <value>Diagnostics copied.</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_CopyAllDiagnostics" xml:space="preserve">
+    <value>Copy all diagnostics</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_OpenLogDirectory" xml:space="preserve">
+    <value>Open log folder</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_OpenLogFailedFormat" xml:space="preserve">
+    <value>Could not open the log folder: {0}</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_Advanced" xml:space="preserve">
+    <value>Advanced &amp; diagnostics</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_AdvancedHint" xml:space="preserve">
+    <value>Download sources and diagnostics</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_AddCustomRunnerTitle" xml:space="preserve">
+    <value>Add custom runner</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_CustomRunnerBrowse" xml:space="preserve">
+    <value>Browse…</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_CustomRunnerInvalid" xml:space="preserve">
+    <value>Enter a name and an absolute executable path.</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_DefaultRuntimeChanged" xml:space="preserve">
+    <value>Default runtime updated.</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_DefaultRuntimeFailed" xml:space="preserve">
+    <value>Could not set that runtime as default; it may be unavailable.</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_MangoHudAvailableHint" xml:space="preserve">
+    <value>MangoHud is installed; when enabled, MANGOHUD is passed to games on the next launch.</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_MangoHudUnavailableHint" xml:space="preserve">
+    <value>MangoHud was not found in the system library path. Install it before enabling this option.</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_ProtonLogHint" xml:space="preserve">
+    <value>Writes a Proton log into the game prefix's logs folder on the next launch.</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_PrefixesEmpty" xml:space="preserve">
+    <value>No game prefixes yet. They appear here after the first launch.</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_PrefixMenuTip" xml:space="preserve">
+    <value>Maintenance</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_ResetPrefix" xml:space="preserve">
+    <value>Reset prefix</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_DeletePrefix" xml:space="preserve">
+    <value>Delete prefix</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_ResetPrefixTitle" xml:space="preserve">
+    <value>Reset prefix?</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_ResetPrefixConfirmFormat" xml:space="preserve">
+    <value>The pfx and Starward metadata for '{0}' will be deleted and recreated by the runtime on the next launch.</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_DeletePrefixTitle" xml:space="preserve">
+    <value>Delete prefix?</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_DeletePrefixConfirmFormat" xml:space="preserve">
+    <value>The whole prefix folder for '{0}' will be permanently deleted.</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_RemoveComponentActiveConfirm" xml:space="preserve">
+    <value>Component version '{0}' is in use. Deleting it disables the component first. Continue?</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_RuntimeMenuTip" xml:space="preserve">
+    <value>More actions</value>
+  </data>
+  <data name="RuntimeEnvironmentPage_NoRuntimes" xml:space="preserve">
+    <value>No usable runtime found.</value>
   </data>
 </root>

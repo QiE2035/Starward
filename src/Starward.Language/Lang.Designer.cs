@@ -9929,5 +9929,527 @@ namespace Starward.Language {
                 return ResourceManager.GetString("RuntimeEnvironmentPage_RemoveComponentConfirm", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   查找类似 Current setup 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_SummaryTitle {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_SummaryTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Auto ({0}) 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_SummaryAutoFormat {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_SummaryAutoFormat", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Proton {0} · Source: {1} 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_SummaryProtonDetailsFormat {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_SummaryProtonDetailsFormat", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Fallback runner {0} · Source: {1} 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_SummaryFallbackDetailsFormat {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_SummaryFallbackDetailsFormat", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 No usable runtime found 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_SummaryNoRuntime {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_SummaryNoRuntime", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 View diagnostics 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_ViewDiagnostics {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_ViewDiagnostics", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 {0} diagnostic notice(s) 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_DiagnosticsProblemsFormat {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_DiagnosticsProblemsFormat", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 No problems found 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_NoProblems {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_NoProblems", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Install Proton… 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_InstallProtonEllipsis {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_InstallProtonEllipsis", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Add custom runner… 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_AddCustomRunnerEllipsis {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_AddCustomRunnerEllipsis", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 In use 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_InUseBadge {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_InUseBadge", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Unavailable 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_UnavailableBadge {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_UnavailableBadge", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Current 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_CurrentLabel {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_CurrentLabel", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 The default runtime is Proton, which supplies its own DXVK/VKD3D. The components below take effect only after switching to Wine or umu-run. 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_ComponentsProtonNote {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_ComponentsProtonNote", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Components apply only to Wine / umu-run fallback runners. Proton supplies its own DXVK/VKD3D. 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_ComponentsWineNote {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_ComponentsWineNote", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 No versions of this component are installed yet. 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_NoComponentVersions {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_NoComponentVersions", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Install DXVK… 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_InstallDxvkEllipsis {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_InstallDxvkEllipsis", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Install VKD3D… 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_InstallVkd3dEllipsis {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_InstallVkd3dEllipsis", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Disable 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_Deactivate {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_Deactivate", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 You can keep using this page while it installs. Cancel aborts the current download. 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_InstallPanelHint {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_InstallPanelHint", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Cancel 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_CancelInstall {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_CancelInstall", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Cancelling… 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_Canceling {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_Canceling", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Install {0} 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_InstallTitleFormat {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_InstallTitleFormat", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Download and install the latest {0} from the configured source? 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_InstallConfirmFormat {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_InstallConfirmFormat", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Installing {0}… 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_InstallStatusFormat {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_InstallStatusFormat", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Install 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_Install {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_Install", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Installation cancelled. 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_InstallCancelled {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_InstallCancelled", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Installation failed: {0} 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_InstallFailedFormat {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_InstallFailedFormat", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Download sources 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_Sources {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_Sources", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Use owner/repo; the latest GitHub release of that repository is used. 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_SourcesNote {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_SourcesNote", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 These sources are invalid (expected owner/repo): {0} 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_SourceInvalidFormat {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_SourceInvalidFormat", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Download sources saved. 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_SourcesSaved {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_SourcesSaved", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Some sources were invalid and were not saved. 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_SourcesInvalid {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_SourcesInvalid", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Diagnostics copied. 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_DiagnosticsCopied {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_DiagnosticsCopied", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Copy all diagnostics 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_CopyAllDiagnostics {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_CopyAllDiagnostics", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Open log folder 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_OpenLogDirectory {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_OpenLogDirectory", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Could not open the log folder: {0} 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_OpenLogFailedFormat {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_OpenLogFailedFormat", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Advanced &amp; diagnostics 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_Advanced {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_Advanced", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Download sources and diagnostics 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_AdvancedHint {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_AdvancedHint", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Add custom runner 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_AddCustomRunnerTitle {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_AddCustomRunnerTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Browse… 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_CustomRunnerBrowse {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_CustomRunnerBrowse", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Enter a name and an absolute executable path. 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_CustomRunnerInvalid {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_CustomRunnerInvalid", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Default runtime updated. 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_DefaultRuntimeChanged {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_DefaultRuntimeChanged", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Could not set that runtime as default; it may be unavailable. 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_DefaultRuntimeFailed {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_DefaultRuntimeFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 MangoHud is installed; MANGOHUD is passed to games on the next launch. 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_MangoHudAvailableHint {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_MangoHudAvailableHint", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 MangoHud was not found in the system library path. Install it before enabling this option. 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_MangoHudUnavailableHint {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_MangoHudUnavailableHint", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Writes a Proton log into the game prefix's logs folder on the next launch. 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_ProtonLogHint {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_ProtonLogHint", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 No game prefixes yet. They appear here after the first launch. 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_PrefixesEmpty {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_PrefixesEmpty", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Maintenance 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_PrefixMenuTip {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_PrefixMenuTip", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Reset prefix 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_ResetPrefix {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_ResetPrefix", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Delete prefix 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_DeletePrefix {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_DeletePrefix", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Reset prefix? 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_ResetPrefixTitle {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_ResetPrefixTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 The pfx and Starward metadata for '{0}' will be deleted and recreated by the runtime on the next launch. 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_ResetPrefixConfirmFormat {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_ResetPrefixConfirmFormat", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Delete prefix? 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_DeletePrefixTitle {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_DeletePrefixTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 The whole prefix folder for '{0}' will be permanently deleted. 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_DeletePrefixConfirmFormat {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_DeletePrefixConfirmFormat", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Component version '{0}' is in use. Deleting it disables the component first. Continue? 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_RemoveComponentActiveConfirm {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_RemoveComponentActiveConfirm", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 More actions 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_RuntimeMenuTip {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_RuntimeMenuTip", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 No usable runtime found. 的本地化字符串。
+        /// </summary>
+        public static string RuntimeEnvironmentPage_NoRuntimes {
+            get {
+                return ResourceManager.GetString("RuntimeEnvironmentPage_NoRuntimes", resourceCulture);
+            }
+        }
     }
 }
