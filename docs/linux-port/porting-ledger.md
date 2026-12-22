@@ -29,7 +29,7 @@
 | Gacha | 能运行 | 上游 `GachaLogPage` 等页面已渲染；WebView 类功能见 `acceptance-table.md`；未用新 authkey 端到端 |
 | GameAccount | 能运行 | Wine 注册表账号快照；`user.reg` 捕获/切换/恢复字节一致 |
 | GameInstall | 能运行 | 上游 `Starward.GameInstall` 栈可编译并跑通下载阶段；2026-12-22 隔离数据完成完整安装、暂停恢复、修复、更新、卸载回归（F110）；真实补丁下载/应用与 hk4e 完整安装未验 |
-| GameLauncher | 能运行 | 上游页面；启动走 `GameLaunchService`（dwproton，F17/F23）；2026-12-22 起新前缀使用可读业务名，首启未初始化前缀时跳过 HDR 写入（F105）；安装/更新回归见 F110；运行环境页已接入（F111），附加程序/包装层已接入（F112） |
+| GameLauncher | 能运行 | 上游页面；启动走 `GameLaunchService`（dwproton，F17/F23）；2026-12-22 起新前缀使用可读业务名，首启未初始化前缀时跳过 HDR 写入（F105）；安装/更新回归见 F110；运行环境页与组件管理已接入（F111/F115），附加程序/包装层已接入（F112），调试 shell 已接入（F113），运行期区服切换已接入（F114） |
 | GamepadControl | 能运行 | `Silk.NET.SDL` + evdev + uinput；虚拟手柄与组合键回放已测，物理键/游戏接受度未全验 |
 | GameRecord | 能运行 | 上游页面已渲染；登录/真实角色数据受 B1/B2 冻结影响 |
 | GameSelector | 能运行 | 上游 `GameSwitcher`/`MainView` 已渲染；查找已安装游戏对话框路径未验 |
@@ -69,6 +69,6 @@
 
 ## 4. 当前未接入 / 未完成（避免把台账当完成清单）
 
-- Linux 新增界面与接线：运行环境页已接入并完成隔离真机验证（F111，N1 🟡，组件管理归 M4）；附加程序/包装层已接入游戏设置的「Linux 选项」并完成隔离真机验证（F112，N2 🟡）；调试 shell 已接入游戏页并完成隔离真机验证（F113，N3 ✅）；运行期区服切换已接入游戏页右侧栏并完成隔离真机验证（F114，N4 ✅）；URL Scheme 生产注册与端到端激活已完成（F106）；`LaunchFolderAsync` 已由 Uno P8 实现（F108）。
-- 兜底 runner（wine / umu-run / 自定义）与组件管理：目标口径见 `requirements.md` R6/R16.5，代码尚未实现。
+- Linux 新增界面与接线：运行环境页与组件管理已接入并完成隔离真机验证（F111/F115，N1 🟡：组件真实下载受 GitHub 匿名 API 限流未端到端）；附加程序/包装层已接入游戏设置的「Linux 选项」并完成隔离真机验证（F112，N2 🟡）；调试 shell 已接入游戏页并完成隔离真机验证（F113，N3 ✅）；运行期区服切换已接入游戏页右侧栏并完成隔离真机验证（F114，N4 ✅）；URL Scheme 生产注册与端到端激活已完成（F106）；`LaunchFolderAsync` 已由 Uno P8 实现（F108）。
+- 兜底 runner（wine / umu-run / 自定义）与组件管理：已实现（F115，`FallbackRunnerLocator`/`RuntimeLocator`/`CustomRunnerStore`/`ComponentManager` 等）；真实下载受 GitHub 匿名 API 限流未端到端，口径见 `requirements.md` R6/R16.5。
 - 全量验收缺口与待复验项（真实补丁下载/应用、图形/HDR、B12 资源窗口关闭崩溃等）见 `status.md` §0/§3；F94、F99–F101、过场动画更新/热更新、`pd-regress` 已完成，本表在 `R16.6` 清账时更新各目录状态。

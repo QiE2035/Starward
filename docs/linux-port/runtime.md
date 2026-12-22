@@ -6,13 +6,13 @@
 
 最后更新：2026-12-22。
 
-> **状态说明**：本文区分「当前实现」与「目标口径」。截至 2026-12-22，**只实现了 Proton 直连路径**；系统 wine / umu-run / 自定义 runner、组件管理尚未实现；运行环境页已接入（F111，组件管理仍归 M4），全局 HUD / `PROTON_LOG` 开关与默认运行时已接入启动链；附加程序/包装层已接入（F112），自定义包装与 `AfterGameStart`/手动附加程序已隔离真机验证；调试 shell 已接入游戏页（F113），隔离真机验证同环境终端；运行期切服 UI 仍**尚未实现**（能力口径见 `requirements.md`，实现缺口见 `acceptance-table.md` 的「Linux 新增界面与接线」）。
+> **状态说明**：本文区分「当前实现」与「目标口径」。截至 2026-12-22，Proton 直连、系统 wine / umu-run / 自定义 runner 与组件管理均已实现（F115）；运行环境页已接入（F111/F115），全局 HUD / `PROTON_LOG` 开关与默认运行时已接入启动链；附加程序/包装层已接入（F112），自定义包装与 `AfterGameStart`/手动附加程序已隔离真机验证；调试 shell 已接入游戏页（F113），隔离真机验证同环境终端；运行期切服已接入游戏页（F114）。组件真实下载因 GitHub 匿名 API 限流未端到端验证，缺口见 `acceptance-table.md` 的「Linux 新增界面与接线」。
 
 ---
 
 ## 1. 口径
 
-- **dwproton 第一优先，且是唯一必须保证跑通的运行时**；系统 wine / umu-run / 自定义 runner 按 `requirements.md` R6.1 保留为兜底，但当前代码尚未接入（R16.5）。
+- **dwproton 第一优先，且是唯一必须保证跑通的运行时**；系统 wine / umu-run / 自定义 runner 按 `requirements.md` R6.1 保留为兜底，已接入探测、默认运行时解析与 `ProtonSession` 启动链（F115，R16.5）。
 - **Proton 负责**：前缀创建、DXVK/VKD3D 落盘、盘符（`c:` / `z:`）、`steam.exe` 作为启动者（反作弊第二关）。
 - **我们负责**：构造 env、拉起进程、进程观测、注册表/账号读写、HUD 透传、界面。
 - **HUD 不是 Proton 能力**：`MANGOHUD` / `MANGOHUD_CONFIG` 只是传给宿主 MangoHud 的 Vulkan 隐式层，默认关闭；`GameLaunchService` 在 `Settings.EnableMangoHud` 开启且 `MangoHudProbe.IsAvailable()` 为真时透传 `MANGOHUD=1`。
@@ -23,18 +23,23 @@
 
 | 文件 | 职责 | 当前状态 |
 |---|---|---|
-| `src/Starward.Linux/Runtime/ProtonRuntime.cs` | 运行时记录 `ProtonRuntime(Id, DisplayName, Version, RootDirectory, ProtonScriptPath, FilesDirectory)`；`IsUsable` 要求 `proton` 脚本与 `files/` 都存在；`WineBinaryPath` 指向 `files/bin/wine` | 已实现，有单测 |
-| `src/Starward.Linux/Runtime/ProtonLocator.cs` | 扫描 `compatibilitytools.d` 与常见 `steamapps/common`，构造 `ProtonRuntime`，按真实路径去重并按兼容层/名称排序；`Find(id)` 用于按 id 查找 | 已实现，有单测 |
-| `src/Starward.Linux/Runtime/ProtonSession.cs` | `ProtonLaunchRequest` → `ProtonLaunchPlan`（argv、环境变量、要剔除的变量、工作目录、`WinePrefix`） | 已实现，有单测 |
-| `src/Starward.Linux/Games/GameLaunch.cs` | `GameLaunchService.ResolveRuntime()` 取第一个可用 runtime；`StartAsync` 构造 prefix、env、argv，做前缀占用预检后拉起并等待游戏进程 | 已接入上游启动调用链 |
+| `src/Starward.Linux/Runtime/ProtonRuntime.cs` | 运行时记录 `ProtonRuntime(Id, DisplayName, Version, RootDirectory, ProtonScriptPath, FilesDirectory, Kind, CustomArguments, IsManaged)`；`IsUsable` 按 runner 类型检查可执行文件/目录；`RunnerKind` 区分 Proton/Wine/Umu/Custom | 已实现，有单测 |
+| `src/Starward.Linux/Runtime/ProtonLocator.cs` | 扫描 `compatibilitytools.d`、常见 `steamapps/common` 与托管 `<data>/runtimes`，构造 `ProtonRuntime`，按真实路径去重并按兼容层/名称排序；`Find(id)` 用于按 id 查找 | 已实现，有单测 |
+| `src/Starward.Linux/Runtime/FallbackRunnerLocator.cs` | 探测系统 `wine`/`umu-run`，合并 `CustomRunnerStore` 的自定义 runner | 已实现，有单测 |
+| `src/Starward.Linux/Runtime/RuntimeLocator.cs` | 合并 Proton 与兜底探测结果，Proton 优先 | 已实现，有单测 |
+| `src/Starward.Linux/Runtime/CustomRunnerStore.cs` | 读写 `<data>/runtimes/custom-runners.json`，管理自定义 runner 名称/可执行文件/参数 | 已实现，有单测；已接入运行环境页 |
+| `src/Starward.Linux/Runtime/ComponentManager.cs` | DXVK/VKD3D 组件清单、安装、版本启用/删除、前缀 DLL 注入与 `WINEDLLOVERRIDES` | 已实现，有单测；已接入运行环境页 |
+| `src/Starward.Linux/Runtime/RunnerInstaller.cs`、`ReleaseDownloader.cs`、`ArchiveExtractor.cs` | GitHub Release 查询/下载、tar 解压与托管 Proton 运行时安装 | 已实现；真实网络下载未端到端（F115，匿名 API 限流） |
+| `src/Starward.Linux/Runtime/ProtonSession.cs` | `ProtonLaunchRequest` → `ProtonLaunchPlan`（argv、环境变量、要剔除的变量、工作目录、`WinePrefix`）；按 RunnerKind 构造不同 env | 已实现，有单测 |
+| `src/Starward.Linux/Games/GameLaunch.cs` | `GameLaunchService.ResolveRuntime()` 先取显式默认运行时再回退首个可用；`StartAsync` 构造 prefix、env、argv，fallback 时注入组件，做前缀占用预检后拉起并等待游戏进程 | 已接入上游启动调用链 |
 | `src/Starward.Linux/Games/GamePrefixName.cs` | 把 `GameBiz` 映射为新 prefix 的可读目录名，与 `GameRegistryKeys` 的 folder 对齐（B 服/国际别名共用对应客户端目录） | 已接入 `GameLauncherService`；不负责旧目录迁移 |
 | `src/Starward.Linux/Runtime/ProcessWatcher.cs` | 读 `/proc` 的 `WINEPREFIX` 做进程归属判断；等待游戏 exe 出现、等待进程安静、按前缀枚举进程 | 已实现，有单测与真机验证 |
 | `src/Starward.Linux/Games/PrefixProcesses.cs` | 启动前扫描 `/proc/<pid>/environ`，识别同一 prefix 已有的进程 | 已接入 `GameLaunchService` |
 | `src/Starward.Linux/Runtime/PrefixMetadata.cs` | `PrefixMetadataStore` 读写 `starward-prefix.json`；`IsRuntimeDrift` 比较记录中的 runner/version | 数据层已实现；`IsRuntimeDrift` 目前没有生产调用方 |
-| `src/Starward.Linux/Runtime/RuntimeCatalog.cs` | 只读汇总 runner 列表（`Runtimes()`）与已装 prefix 信息（`Prefixes()`） | 数据层已实现，有单测；没有页面/导航接线 |
+| `src/Starward.Linux/Runtime/RuntimeCatalog.cs` | 只读汇总 runner 列表（`Runtimes()`）与已装 prefix 信息（`Prefixes()`），来源描述区分托管/兜底/自定义 | 数据层已实现，有单测；由 `RuntimeEnvironmentService` 接入运行环境页 |
 | `src/Starward.Linux/Runtime/DebugShell.cs` | 找可用终端并构造继承同一 plan 环境的 argv | 已实现，有单测；已接入 `GameLaunchService.StartDebugShell` 与游戏页按钮（F113） |
 | `src/Starward.Linux/Games/ExtraProgram.cs` | `ExtraProgramStore` 读写 `extra-programs.json`，记录时机（`AfterGameStart` / `Manual`） | 已实现，有单测；已接入 `GameLaunchService` 与游戏设置「Linux 选项」（F112） |
-| `src/Starward.Linux/Games/GameConfigIni.cs` | 读 `config.ini`，`SetChannel` 定点替换 `channel` 一行并先备份原文件 | 已实现，有单测；没有 UI 调用方 |
+| `src/Starward.Linux/Games/GameConfigIni.cs` | 读 `config.ini`，`SetChannel` 定点替换 `channel` 一行并先备份原文件 | 已实现，有单测；由 `RuntimeChannelSwitch` 接入游戏页（F114） |
 
 ## 3. 探测与选择
 
@@ -43,9 +48,9 @@
 - `compatibilitytools.d`：`/usr/share/steam`、`/usr/local/share/steam`、`/usr/share/Steam`、`~/.local/share/Steam`、`~/.steam/steam`、`~/.steam/root` 下的 `compatibilitytools.d`；
 - `steamapps/common`：`/usr/share/steam`、`~/.local/share/Steam`、`~/.steam/steam` 下的 `steamapps/common`，以及 `~/Games`（后者只扫描目录名以 `Proton` 开头的子目录）。
 
-排除 `SteamLinuxRuntime*`、含 `_v2-entry-point` 的目录；路径按真实路径去重。版本读 `version` 文件最后一个空白字段，并去掉 `<name>-` 前缀。`RuntimeCatalog.Runtimes()` 把兼容层目录排在 Steam 库/自定义路径之前、按名称降序，并把第一个可用项标为推荐项。`GameLaunchService` 只取**第一个可用 runtime**，没有用户可配置的默认 runner 持久化。
+排除 `SteamLinuxRuntime*`、含 `_v2-entry-point` 的目录；路径按真实路径去重。版本读 `version` 文件最后一个空白字段，并去掉 `<name>-` 前缀。`RuntimeCatalog.Runtimes()` 把兼容层目录排在 Steam 库/自定义路径之前、按名称降序，并把第一个可用项标为推荐项。`GameLaunchService` 先读取 `AppSettings.DefaultRuntimeId`（显式默认失效时回退），否则取第一个可用 runtime；默认运行时可在运行环境页设置。
 
-**没有 `IRunner` 抽象，也没有 `WineRunner` / `CustomRunner` / `runtimes.json`。** 旧文档中的 `IRunner` 层级与 `ProtonRuntime{Path, Source, IsRecommended}` 是未实现的设计稿；当前以本节列出的类型为准。
+**没有独立的 `IRunner` 抽象或 `WineRunner` / `CustomRunner` 类**：三类 runner 统一用 `ProtonRuntime` + `RunnerKind` 表示；兜底由 `FallbackRunnerLocator` 探测，自定义 runner 存 `<data>/runtimes/custom-runners.json`（`CustomRunnerStore`），托管 Proton 存 `<data>/runtimes/<id>`。
 
 ## 4. Proton 会话环境与启动
 
@@ -86,15 +91,15 @@
 - 核心动作只有一个：把 `<installDir>/config.ini` 的 `[General]` 下 `channel` 改成目标值（官服 `1` / B 服 `14`）。
 - `GameConfigIni.SetChannel` 逐行定位 `channel`，只替换该行并先复制 `<path>.starward-<timestamp>.bak` 备份；保留原编码/BOM、其它行与所有无关字节，不经过 `Configuration.Ini` 往返重写。
 - 官服 → B 服缺渠道 SDK 时走 Starward 已有的 B 服客户端安装能力；B 服 → 官服无需清理；切服不动 prefix。
-- **目前只有平台实现与单测，没有接入上游界面与确认对话框**（`requirements.md` R7.2–R7.4；缺口见 `acceptance-table.md` N4）。
+- 已接入游戏页右侧栏的运行期切服按钮（F114）：`RuntimeChannelSwitch` 做前置校验与 `GameConfigIni.SetChannel`，游戏页 `ContentDialog` 二次确认后刷新版本状态；运行中/前缀被占用时拒绝，官服→B 服缺渠道 SDK 时只提示不自动补。2026-12-22 隔离真机验证 7.3.0 官服→B 服，`config.ini` 的 `channel=14`、备份文件与无关键保持，`cps`/`sdk_version` 保留原值。缺口：B 服→官服无 SDK 确认场景未端到端，未自动补渠道 SDK。
 
-## 7. 尚属目标口径、尚未实现的能力
+## 7. 目标口径与实现状态
 
 | 能力 | 目标 | 当前状态 |
 |---|---|---|
-| 兜底 runner | 系统 wine、umu-run、自定义 argv 模板，与 Proton 同环境口径 | 未实现（`requirements.md` R6.1、R16.5） |
-| 环境管理 | runner 与 DXVK/VKD3D 组件的探测、下载、安装、版本选择、删除，落在 `<data>/runtimes/`、`<data>/components/` | 未实现（R4.6、R16.5） |
-| 运行环境页 | runner 列表、默认 runtime、组件源、全局默认值、prefix 只读总览与维护操作 | 已接入（F111）：运行时列表、默认 runtime、HUD / Proton 日志全局开关、prefix 只读总览与重建/清理、诊断命令；组件源与组件管理未实现（归 M4），无 protonfixes 开关 |
+| 兜底 runner | 系统 wine、umu-run、自定义 argv 模板，与 Proton 同环境口径 | 已实现（F115）：探测、默认运行时、`ProtonSession` 分支；自定义 runner 经隔离真机增删验证；wine/umu-run 真实拉起未单独验证 |
+| 环境管理 | runner 与 DXVK/VKD3D 组件的探测、下载、安装、版本选择、删除，落在 `<data>/runtimes/`、`<data>/components/` | 已实现（F115）：GitHub Release 下载、tar 解压、版本启用/删除、fallback 前缀 DLL 注入；真实下载因匿名 API 限流未端到端 |
+| 运行环境页 | runner 列表、默认 runtime、组件源、全局默认值、prefix 只读总览与维护操作 | 已接入（F111/F115）：运行时列表（含兜底/自定义）、默认 runtime、组件源与安装/版本管理、自定义 runner、托管运行时删除、HUD / Proton 日志全局开关、prefix 只读总览与重建/清理、诊断命令；无 protonfixes 开关 |
 | 附加程序与包装层 | 游戏进程出现后派生 / 手动同环境启动；gamescope 等 argv 外层 | 已接入（F112）：游戏设置「Linux 选项」、每游戏 `game-wrappers.json` / `extra-programs.json`、`GameLaunchService` 应用包装与派生 AfterGameStart 程序、手动同环境启动；自定义包装与 AfterGameStart/手动已真机验证，gamescope/gamemoderun 仅 argv 单测 |
 | 调试 shell | 用同一 runner/env/prefix 打开终端（`$TERMINAL` 或 xterm） | 已接入（F113）：游戏页按钮 → `GameLaunchService.StartDebugShell` → 同一 runner/env/prefix 终端，cwd 为游戏目录；隔离真机验证 konsole，其它终端按 argv 构造单测 |
 | 版本漂移提示 | 启动前比较 `runnerVersion`，提供“重建 / 继续” | 只有 `IsRuntimeDrift`；未接入启动流程 |
