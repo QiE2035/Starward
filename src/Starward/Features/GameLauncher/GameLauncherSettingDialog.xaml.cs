@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
 using Microsoft.Graphics.Display;
@@ -16,11 +16,14 @@ using Starward.GameInstall.HotUpdate;
 using Starward.Helpers;
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
+using Starward.Linux.Games;
+using Starward.Linux.Platform;
 using Windows.Storage;
 using Windows.System;
 
@@ -46,6 +49,7 @@ public sealed partial class GameLauncherSettingDialog : ContentDialogBase
     public GameLauncherSettingDialog()
     {
         this.InitializeComponent();
+        ExtraPrograms.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasNoExtraPrograms));
     }
 
 
@@ -121,6 +125,7 @@ public sealed partial class GameLauncherSettingDialog : ContentDialogBase
         InitializeCustomBg();
         await InitializeGraphicsSettingAsync();
         await InitializeResourceManageAsync();
+        InitializeLinuxOptions();
         if (CurrentGameBiz.Game is GameBiz.hyg)
         {
             StackPanel_FreeClipCursor.Visibility = Visibility.Visible;
@@ -130,6 +135,7 @@ public sealed partial class GameLauncherSettingDialog : ContentDialogBase
 
     protected override void OnUnloaded()
     {
+        SaveLinuxOptions();
         FlipView_Settings.Items.Clear();
         UnloadGraphicsSetting();
     }
@@ -1009,4 +1015,219 @@ public sealed partial class GameLauncherSettingDialog : ContentDialogBase
     #endregion
 
 
+    #region Linux 选项
+
+
+    public ObservableCollection<ExtraProgramRow> ExtraPrograms { get; } = [];
+
+    public int WrapperModeIndex
+    {
+        get; set
+        {
+            if (SetProperty(ref field, value))
+            {
+                OnPropertyChanged(nameof(IsBuiltinWrapper));
+                OnPropertyChanged(nameof(IsCustomWrapper));
+            }
+        }
+    }
+
+    public bool IsBuiltinWrapper => WrapperModeIndex is 1 or 2;
+
+    public bool IsCustomWrapper => WrapperModeIndex == 3;
+
+    public string WrapperArguments { get; set => SetProperty(ref field, value); } = "";
+
+    public string WrapperCustomCommand { get; set => SetProperty(ref field, value); } = "";
+
+    public string NewExtraProgramName { get; set => SetProperty(ref field, value); } = "";
+
+    public string NewExtraProgramPath { get; set => SetProperty(ref field, value); } = "";
+
+    public string NewExtraProgramArguments { get; set => SetProperty(ref field, value); } = "";
+
+    public string NewExtraProgramWorkingDirectory { get; set => SetProperty(ref field, value); } = "";
+
+    public int NewExtraProgramTimingIndex { get; set => SetProperty(ref field, value); }
+
+    public bool NewExtraProgramInheritEnvironment { get; set => SetProperty(ref field, value); } = true;
+
+    public string? LinuxSettingsError { get; set => SetProperty(ref field, value); }
+
+    public bool HasNoExtraPrograms => ExtraPrograms.Count == 0;
+
+
+    private void InitializeLinuxOptions()
+    {
+        try
+        {
+            string dataDirectory = LinuxStartup.Paths.DataDirectory;
+            string gameBiz = CurrentGameBiz.Value;
+            var wrapper = new GameWrapperStore(dataDirectory).Load(gameBiz);
+            WrapperModeIndex = Math.Clamp((int)wrapper.Mode, 0, 3);
+            WrapperArguments = wrapper.Arguments;
+            WrapperCustomCommand = wrapper.CustomCommand;
+
+            ExtraPrograms.Clear();
+            foreach (var program in new ExtraProgramStore(dataDirectory).LoadForGame(gameBiz))
+            {
+                ExtraPrograms.Add(new ExtraProgramRow(program));
+            }
+
+            LinuxSettingsError = null;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Initialize Linux options ({biz})", CurrentGameBiz);
+            LinuxSettingsError = ex.Message;
+        }
+    }
+
+
+    private void SaveLinuxOptions()
+    {
+        string gameBiz = CurrentGameBiz.Value;
+        if (string.IsNullOrWhiteSpace(gameBiz))
+        {
+            return;
+        }
+
+        try
+        {
+            string dataDirectory = LinuxStartup.Paths.DataDirectory;
+            new GameWrapperStore(dataDirectory).Save(new GameWrapperConfig
+            {
+                GameBiz = gameBiz,
+                Mode = (WrapperMode)Math.Clamp(WrapperModeIndex, 0, 3),
+                Arguments = WrapperArguments?.Trim() ?? "",
+                CustomCommand = WrapperCustomCommand?.Trim() ?? "",
+            });
+            new ExtraProgramStore(dataDirectory).SaveForGame(gameBiz,
+                ExtraPrograms.Select(x => x.Program with { GameBiz = gameBiz }));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Save Linux options ({biz})", CurrentGameBiz);
+        }
+    }
+
+
+    private void AddExtraProgram_Click(object sender, RoutedEventArgs e)
+    {
+        string name = NewExtraProgramName?.Trim() ?? "";
+        string path = NewExtraProgramPath?.Trim() ?? "";
+        string workingDirectory = NewExtraProgramWorkingDirectory?.Trim() ?? "";
+        if (string.IsNullOrWhiteSpace(name)
+            || string.IsNullOrWhiteSpace(path)
+            || !Path.IsPathFullyQualified(path)
+            || (!string.IsNullOrWhiteSpace(workingDirectory) && !Path.IsPathFullyQualified(workingDirectory)))
+        {
+            LinuxSettingsError = Lang.GameLauncherSettingDialog_ExtraProgramInvalid;
+            return;
+        }
+
+        var program = new ExtraProgram
+        {
+            GameBiz = CurrentGameBiz.Value,
+            Name = name,
+            Path = path,
+            Arguments = CommandLine.Split(NewExtraProgramArguments),
+            Timing = NewExtraProgramTimingIndex == 0
+                ? ExtraProgramTiming.AfterGameStart
+                : ExtraProgramTiming.Manual,
+            WorkingDirectory = workingDirectory,
+            InheritGameEnvironment = NewExtraProgramInheritEnvironment,
+            Enabled = true,
+        };
+        ExtraPrograms.Add(new ExtraProgramRow(program));
+        NewExtraProgramName = "";
+        NewExtraProgramPath = "";
+        NewExtraProgramArguments = "";
+        NewExtraProgramWorkingDirectory = "";
+        NewExtraProgramTimingIndex = 0;
+        NewExtraProgramInheritEnvironment = true;
+        LinuxSettingsError = null;
+        SaveLinuxOptions();
+    }
+
+
+    private void DeleteExtraProgram_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: ExtraProgramRow row })
+        {
+            ExtraPrograms.Remove(row);
+            LinuxSettingsError = null;
+            SaveLinuxOptions();
+        }
+    }
+
+
+    private async void StartExtraProgram_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: ExtraProgramRow row })
+        {
+            return;
+        }
+
+        try
+        {
+            string? installPath = InstallPath ?? GameLauncherService.GetGameInstallPath(CurrentGameId);
+            if (string.IsNullOrWhiteSpace(installPath) || !Directory.Exists(installPath))
+            {
+                LinuxSettingsError = Lang.GameLauncherSettingDialog_ExtraProgramInvalid;
+                return;
+            }
+
+            string exe = Path.Combine(installPath, await _gameLauncherService.GetGameExeNameAsync(CurrentGameId, UnloadCancellationToken));
+            var process = new Starward.Linux.Games.GameLaunchService()
+                .StartExtraProgram(CurrentGameBiz, row.Program, installPath, exe);
+            process.Dispose();
+            LinuxSettingsError = null;
+            InAppToast.MainWindow?.Success(row.Name, Lang.Common_Success);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Start extra program ({biz})", CurrentGameBiz);
+            LinuxSettingsError = ex.Message;
+        }
+    }
+
+
+    #endregion
+
+
+}
+
+
+/// <summary>Display wrapper for one extra program in the settings dialog.</summary>
+public sealed class ExtraProgramRow
+{
+    public ExtraProgramRow(ExtraProgram program)
+    {
+        Program = program;
+    }
+
+    public ExtraProgram Program { get; set; }
+
+    public string Name => Program.Name;
+
+    public bool Enabled
+    {
+        get => Program.Enabled;
+        set => Program = Program with { Enabled = value };
+    }
+
+    public bool CanStartManually => Program.Timing == ExtraProgramTiming.Manual;
+
+    public string Summary
+    {
+        get
+        {
+            string timing = Program.Timing == ExtraProgramTiming.AfterGameStart
+                ? Lang.GameLauncherSettingDialog_ExtraProgramTimingAfterStart
+                : Lang.GameLauncherSettingDialog_ExtraProgramTimingManual;
+            string arguments = Program.Arguments.Count > 0 ? " " + string.Join(' ', Program.Arguments) : "";
+            return $"{timing} · {Program.Path}{arguments}";
+        }
+    }
 }

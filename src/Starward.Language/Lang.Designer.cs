@@ -9389,5 +9389,203 @@ namespace Starward.Language {
                 return ResourceManager.GetString("RuntimeEnvironmentPage_CleanConfirmContent", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   查找类似 Linux options 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherSettingDialog_LinuxOptions {
+            get {
+                return ResourceManager.GetString("GameLauncherSettingDialog_LinuxOptions", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Launch wrapper 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherSettingDialog_LaunchWrapper {
+            get {
+                return ResourceManager.GetString("GameLauncherSettingDialog_LaunchWrapper", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 None 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherSettingDialog_WrapperNone {
+            get {
+                return ResourceManager.GetString("GameLauncherSettingDialog_WrapperNone", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 gamescope 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherSettingDialog_WrapperGamescope {
+            get {
+                return ResourceManager.GetString("GameLauncherSettingDialog_WrapperGamescope", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 gamemoderun 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherSettingDialog_WrapperGamemoderun {
+            get {
+                return ResourceManager.GetString("GameLauncherSettingDialog_WrapperGamemoderun", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Custom command 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherSettingDialog_WrapperCustom {
+            get {
+                return ResourceManager.GetString("GameLauncherSettingDialog_WrapperCustom", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Extra arguments 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherSettingDialog_WrapperArguments {
+            get {
+                return ResourceManager.GetString("GameLauncherSettingDialog_WrapperArguments", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Custom wrapper command 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherSettingDialog_WrapperCustomCommand {
+            get {
+                return ResourceManager.GetString("GameLauncherSettingDialog_WrapperCustomCommand", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 The wrapper runs around the Proton command. gamescope inserts '--'; a custom command is prepended verbatim as an argv prefix. 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherSettingDialog_WrapperHint {
+            get {
+                return ResourceManager.GetString("GameLauncherSettingDialog_WrapperHint", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Extra programs 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherSettingDialog_ExtraPrograms {
+            get {
+                return ResourceManager.GetString("GameLauncherSettingDialog_ExtraPrograms", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Programs set to after-game-start are spawned once the game process is observed. Manual programs start with the same prefix environment. 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherSettingDialog_ExtraProgramsHint {
+            get {
+                return ResourceManager.GetString("GameLauncherSettingDialog_ExtraProgramsHint", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Add extra program 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherSettingDialog_AddExtraProgram {
+            get {
+                return ResourceManager.GetString("GameLauncherSettingDialog_AddExtraProgram", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Name 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherSettingDialog_ExtraProgramName {
+            get {
+                return ResourceManager.GetString("GameLauncherSettingDialog_ExtraProgramName", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Executable (absolute path) 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherSettingDialog_ExtraProgramPath {
+            get {
+                return ResourceManager.GetString("GameLauncherSettingDialog_ExtraProgramPath", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Arguments (space or quotes separated) 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherSettingDialog_ExtraProgramArguments {
+            get {
+                return ResourceManager.GetString("GameLauncherSettingDialog_ExtraProgramArguments", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Working directory (optional, absolute path) 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherSettingDialog_ExtraProgramWorkingDirectory {
+            get {
+                return ResourceManager.GetString("GameLauncherSettingDialog_ExtraProgramWorkingDirectory", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 After game start 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherSettingDialog_ExtraProgramTimingAfterStart {
+            get {
+                return ResourceManager.GetString("GameLauncherSettingDialog_ExtraProgramTimingAfterStart", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Manual 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherSettingDialog_ExtraProgramTimingManual {
+            get {
+                return ResourceManager.GetString("GameLauncherSettingDialog_ExtraProgramTimingManual", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Inherit game environment 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherSettingDialog_ExtraProgramInheritEnvironment {
+            get {
+                return ResourceManager.GetString("GameLauncherSettingDialog_ExtraProgramInheritEnvironment", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Start now 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherSettingDialog_ExtraProgramStartNow {
+            get {
+                return ResourceManager.GetString("GameLauncherSettingDialog_ExtraProgramStartNow", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Enter a name and an absolute executable path. 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherSettingDialog_ExtraProgramInvalid {
+            get {
+                return ResourceManager.GetString("GameLauncherSettingDialog_ExtraProgramInvalid", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 No extra programs for this game. 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherSettingDialog_ExtraProgramsEmpty {
+            get {
+                return ResourceManager.GetString("GameLauncherSettingDialog_ExtraProgramsEmpty", resourceCulture);
+            }
+        }
     }
 }

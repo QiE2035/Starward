@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="utf-8" ?>
 <sf:ContentDialogBase x:Class="Starward.Features.GameLauncher.GameLauncherSettingDialog"
                       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -61,6 +61,10 @@
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                     Tag="4"
                                     Visibility="Collapsed" />
+                <NavigationViewItem x:Name="NavigationViewItem_LinuxOptions"
+                                    Content="{x:Bind lang:Lang.GameLauncherSettingDialog_LinuxOptions, Mode=OneTime}"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Tag="5" />
             </NavigationView.MenuItems>
 
 
@@ -608,6 +612,149 @@
 
 
                     </StackPanel>
+                </FlipViewItem>
+
+                <!--  Linux 选项：包装层与附加程序  -->
+                <FlipViewItem>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Spacing="12" Margin="0,0,8,0">
+
+                            <TextBlock FontWeight="Bold"
+                                       IsTextScaleFactorEnabled="False"
+                                       Text="{x:Bind lang:Lang.GameLauncherSettingDialog_LaunchWrapper, Mode=OneTime}" />
+                            <ComboBox MinWidth="260"
+                                      HorizontalAlignment="Left"
+                                      SelectedIndex="{x:Bind WrapperModeIndex, Mode=TwoWay}">
+                                <ComboBoxItem Content="{x:Bind lang:Lang.GameLauncherSettingDialog_WrapperNone, Mode=OneTime}" />
+                                <ComboBoxItem Content="{x:Bind lang:Lang.GameLauncherSettingDialog_WrapperGamescope, Mode=OneTime}" />
+                                <ComboBoxItem Content="{x:Bind lang:Lang.GameLauncherSettingDialog_WrapperGamemoderun, Mode=OneTime}" />
+                                <ComboBoxItem Content="{x:Bind lang:Lang.GameLauncherSettingDialog_WrapperCustom, Mode=OneTime}" />
+                            </ComboBox>
+                            <TextBox Header="{x:Bind lang:Lang.GameLauncherSettingDialog_WrapperArguments, Mode=OneTime}"
+                                     PlaceholderText="--fullscreen -W 2560 -H 1440"
+                                     Text="{x:Bind WrapperArguments, Mode=TwoWay}"
+                                     Visibility="{x:Bind IsBuiltinWrapper}" />
+                            <TextBox Header="{x:Bind lang:Lang.GameLauncherSettingDialog_WrapperCustomCommand, Mode=OneTime}"
+                                     PlaceholderText="/usr/local/bin/wrapper --flag"
+                                     Text="{x:Bind WrapperCustomCommand, Mode=TwoWay}"
+                                     Visibility="{x:Bind IsCustomWrapper}" />
+                            <TextBlock FontSize="12"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       Text="{x:Bind lang:Lang.GameLauncherSettingDialog_WrapperHint, Mode=OneTime}"
+                                       TextWrapping="Wrap" />
+
+                            <TextBlock Margin="0,8,0,0"
+                                       FontWeight="Bold"
+                                       IsTextScaleFactorEnabled="False"
+                                       Text="{x:Bind lang:Lang.GameLauncherSettingDialog_ExtraPrograms, Mode=OneTime}" />
+                            <TextBlock FontSize="12"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       Text="{x:Bind lang:Lang.GameLauncherSettingDialog_ExtraProgramsHint, Mode=OneTime}"
+                                       TextWrapping="Wrap" />
+
+                            <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       Text="{x:Bind lang:Lang.GameLauncherSettingDialog_ExtraProgramsEmpty, Mode=OneTime}"
+                                       Visibility="{x:Bind HasNoExtraPrograms}" />
+
+                            <ItemsControl ItemsSource="{x:Bind ExtraPrograms}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="local:ExtraProgramRow">
+                                        <Border Margin="0,0,0,8"
+                                                Padding="12"
+                                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="8">
+                                            <Grid ColumnSpacing="12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <CheckBox Grid.Column="0"
+                                                          MinWidth="0"
+                                                          VerticalAlignment="Center"
+                                                          IsChecked="{x:Bind Enabled, Mode=TwoWay}" />
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                    <TextBlock Text="{x:Bind Name}" />
+                                                    <TextBlock FontSize="12"
+                                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                               Text="{x:Bind Summary}"
+                                                               TextWrapping="Wrap" />
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2"
+                                                            Orientation="Horizontal"
+                                                            Spacing="8"
+                                                            VerticalAlignment="Center">
+                                                    <Button Click="StartExtraProgram_Click"
+                                                            Content="{x:Bind lang:Lang.GameLauncherSettingDialog_ExtraProgramStartNow, Mode=OneTime}"
+                                                            Visibility="{x:Bind CanStartManually}" />
+                                                    <Button Click="DeleteExtraProgram_Click"
+                                                            Style="{ThemeResource DateTimePickerFlyoutButtonStyle}">
+                                                        <FontIcon Glyph="&#xE74D;" />
+                                                    </Button>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <Grid ColumnSpacing="12" RowSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBox Grid.Row="0"
+                                         Grid.Column="0"
+                                         Header="{x:Bind lang:Lang.GameLauncherSettingDialog_ExtraProgramName, Mode=OneTime}"
+                                         Text="{x:Bind NewExtraProgramName, Mode=TwoWay}" />
+                                <TextBox Grid.Row="0"
+                                         Grid.Column="1"
+                                         Header="{x:Bind lang:Lang.GameLauncherSettingDialog_ExtraProgramPath, Mode=OneTime}"
+                                         Text="{x:Bind NewExtraProgramPath, Mode=TwoWay}" />
+                                <TextBox Grid.Row="1"
+                                         Grid.Column="0"
+                                         Header="{x:Bind lang:Lang.GameLauncherSettingDialog_ExtraProgramArguments, Mode=OneTime}"
+                                         Text="{x:Bind NewExtraProgramArguments, Mode=TwoWay}" />
+                                <TextBox Grid.Row="1"
+                                         Grid.Column="1"
+                                         Header="{x:Bind lang:Lang.GameLauncherSettingDialog_ExtraProgramWorkingDirectory, Mode=OneTime}"
+                                         Text="{x:Bind NewExtraProgramWorkingDirectory, Mode=TwoWay}" />
+                                <ComboBox Grid.Row="2"
+                                          Grid.Column="0"
+                                          HorizontalAlignment="Left"
+                                          SelectedIndex="{x:Bind NewExtraProgramTimingIndex, Mode=TwoWay}">
+                                    <ComboBoxItem Content="{x:Bind lang:Lang.GameLauncherSettingDialog_ExtraProgramTimingAfterStart, Mode=OneTime}" />
+                                    <ComboBoxItem Content="{x:Bind lang:Lang.GameLauncherSettingDialog_ExtraProgramTimingManual, Mode=OneTime}" />
+                                </ComboBox>
+                                <CheckBox Grid.Row="2"
+                                          Grid.Column="1"
+                                          VerticalAlignment="Center"
+                                          Content="{x:Bind lang:Lang.GameLauncherSettingDialog_ExtraProgramInheritEnvironment, Mode=OneTime}"
+                                          IsChecked="{x:Bind NewExtraProgramInheritEnvironment, Mode=TwoWay}" />
+                                <Button Grid.Row="3"
+                                        Grid.Column="0"
+                                        HorizontalAlignment="Left"
+                                        Click="AddExtraProgram_Click"
+                                        Content="{x:Bind lang:Lang.GameLauncherSettingDialog_AddExtraProgram, Mode=OneTime}"
+                                        Style="{ThemeResource AccentButtonStyle}" />
+                            </Grid>
+
+                            <TextBlock Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                       Text="{x:Bind LinuxSettingsError}"
+                                       TextWrapping="Wrap"
+                                       Visibility="{x:Bind LinuxSettingsError, Converter={StaticResource ObjectToVisibilityConverter}}" />
+
+                        </StackPanel>
+                    </ScrollViewer>
                 </FlipViewItem>
 
 

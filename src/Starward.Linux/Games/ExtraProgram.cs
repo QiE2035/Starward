@@ -16,6 +16,9 @@ public enum ExtraProgramTiming
 /// <summary>One user-configured helper program.</summary>
 public sealed record ExtraProgram
 {
+    /// <summary>Game business id this program belongs to (for example <c>hk4e_cn</c>).</summary>
+    public string GameBiz { get; init; } = "";
+
     public string Name { get; init; } = "";
 
     /// <summary>Absolute path to the executable.</summary>
@@ -24,6 +27,12 @@ public sealed record ExtraProgram
     public IReadOnlyList<string> Arguments { get; init; } = [];
 
     public ExtraProgramTiming Timing { get; init; } = ExtraProgramTiming.Manual;
+
+    /// <summary>Optional absolute working directory; blank means the game's install directory.</summary>
+    public string WorkingDirectory { get; init; } = "";
+
+    /// <summary>When false the helper runs with Starward's ambient environment instead of the game's.</summary>
+    public bool InheritGameEnvironment { get; init; } = true;
 
     public bool Enabled { get; init; } = true;
 }
@@ -73,5 +82,23 @@ public sealed class ExtraProgramStore
     {
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(_path)!);
         File.WriteAllText(_path, JsonSerializer.Serialize(programs.ToList(), Options));
+    }
+
+    /// <summary>Programs configured for one game, in file order.</summary>
+    public IReadOnlyList<ExtraProgram> LoadForGame(string gameBiz)
+    {
+        return Load().Where(x => string.Equals(x.GameBiz, gameBiz, StringComparison.Ordinal)).ToList();
+    }
+
+    /// <summary>
+    /// Replaces one game's program list while leaving every other game's entries untouched.
+    /// </summary>
+    public void SaveForGame(string gameBiz, IEnumerable<ExtraProgram> programs)
+    {
+        var all = Load()
+            .Where(x => !string.Equals(x.GameBiz, gameBiz, StringComparison.Ordinal))
+            .Concat(programs.Select(x => x with { GameBiz = gameBiz }))
+            .ToList();
+        Save(all);
     }
 }

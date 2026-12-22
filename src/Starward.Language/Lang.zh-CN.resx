@@ -3259,4 +3259,70 @@
   <data name="RuntimeEnvironmentPage_CleanConfirmContent" xml:space="preserve">
     <value>目录“{0}”及其中的全部内容将被永久删除。</value>
   </data>
+  <data name="GameLauncherSettingDialog_LinuxOptions" xml:space="preserve">
+    <value>Linux 选项</value>
+  </data>
+  <data name="GameLauncherSettingDialog_LaunchWrapper" xml:space="preserve">
+    <value>包装层</value>
+  </data>
+  <data name="GameLauncherSettingDialog_WrapperNone" xml:space="preserve">
+    <value>无</value>
+  </data>
+  <data name="GameLauncherSettingDialog_WrapperGamescope" xml:space="preserve">
+    <value>gamescope</value>
+  </data>
+  <data name="GameLauncherSettingDialog_WrapperGamemoderun" xml:space="preserve">
+    <value>gamemoderun</value>
+  </data>
+  <data name="GameLauncherSettingDialog_WrapperCustom" xml:space="preserve">
+    <value>自定义命令</value>
+  </data>
+  <data name="GameLauncherSettingDialog_WrapperArguments" xml:space="preserve">
+    <value>额外参数</value>
+  </data>
+  <data name="GameLauncherSettingDialog_WrapperCustomCommand" xml:space="preserve">
+    <value>自定义包装命令</value>
+  </data>
+  <data name="GameLauncherSettingDialog_WrapperHint" xml:space="preserve">
+    <value>包装层包裹 Proton 启动命令。gamescope 自动插入 --；自定义命令按原样作为 argv 前缀。</value>
+  </data>
+  <data name="GameLauncherSettingDialog_ExtraPrograms" xml:space="preserve">
+    <value>附加程序</value>
+  </data>
+  <data name="GameLauncherSettingDialog_ExtraProgramsHint" xml:space="preserve">
+    <value>随游戏启动的程序会在游戏进程出现后派生；手动程序使用同一 prefix 环境启动。</value>
+  </data>
+  <data name="GameLauncherSettingDialog_AddExtraProgram" xml:space="preserve">
+    <value>添加附加程序</value>
+  </data>
+  <data name="GameLauncherSettingDialog_ExtraProgramName" xml:space="preserve">
+    <value>名称</value>
+  </data>
+  <data name="GameLauncherSettingDialog_ExtraProgramPath" xml:space="preserve">
+    <value>可执行文件（绝对路径）</value>
+  </data>
+  <data name="GameLauncherSettingDialog_ExtraProgramArguments" xml:space="preserve">
+    <value>参数（空格或引号分隔）</value>
+  </data>
+  <data name="GameLauncherSettingDialog_ExtraProgramWorkingDirectory" xml:space="preserve">
+    <value>工作目录（可选，绝对路径）</value>
+  </data>
+  <data name="GameLauncherSettingDialog_ExtraProgramTimingAfterStart" xml:space="preserve">
+    <value>随游戏启动</value>
+  </data>
+  <data name="GameLauncherSettingDialog_ExtraProgramTimingManual" xml:space="preserve">
+    <value>手动启动</value>
+  </data>
+  <data name="GameLauncherSettingDialog_ExtraProgramInheritEnvironment" xml:space="preserve">
+    <value>继承游戏环境变量</value>
+  </data>
+  <data name="GameLauncherSettingDialog_ExtraProgramStartNow" xml:space="preserve">
+    <value>手动启动</value>
+  </data>
+  <data name="GameLauncherSettingDialog_ExtraProgramInvalid" xml:space="preserve">
+    <value>请填写名称和可执行文件的绝对路径。</value>
+  </data>
+  <data name="GameLauncherSettingDialog_ExtraProgramsEmpty" xml:space="preserve">
+    <value>此游戏暂无附加程序。</value>
+  </data>
 </root>

@@ -3259,4 +3259,70 @@ After retrieving the data, you can save it to the database in any language or ex
   <data name="RuntimeEnvironmentPage_CleanConfirmContent" xml:space="preserve">
     <value>The folder '{0}' and everything inside will be permanently deleted.</value>
   </data>
+  <data name="GameLauncherSettingDialog_LinuxOptions" xml:space="preserve">
+    <value>Linux options</value>
+  </data>
+  <data name="GameLauncherSettingDialog_LaunchWrapper" xml:space="preserve">
+    <value>Launch wrapper</value>
+  </data>
+  <data name="GameLauncherSettingDialog_WrapperNone" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="GameLauncherSettingDialog_WrapperGamescope" xml:space="preserve">
+    <value>gamescope</value>
+  </data>
+  <data name="GameLauncherSettingDialog_WrapperGamemoderun" xml:space="preserve">
+    <value>gamemoderun</value>
+  </data>
+  <data name="GameLauncherSettingDialog_WrapperCustom" xml:space="preserve">
+    <value>Custom command</value>
+  </data>
+  <data name="GameLauncherSettingDialog_WrapperArguments" xml:space="preserve">
+    <value>Extra arguments</value>
+  </data>
+  <data name="GameLauncherSettingDialog_WrapperCustomCommand" xml:space="preserve">
+    <value>Custom wrapper command</value>
+  </data>
+  <data name="GameLauncherSettingDialog_WrapperHint" xml:space="preserve">
+    <value>The wrapper runs around the Proton command. gamescope inserts '--'; a custom command is prepended verbatim as an argv prefix.</value>
+  </data>
+  <data name="GameLauncherSettingDialog_ExtraPrograms" xml:space="preserve">
+    <value>Extra programs</value>
+  </data>
+  <data name="GameLauncherSettingDialog_ExtraProgramsHint" xml:space="preserve">
+    <value>Programs set to after-game-start are spawned once the game process is observed. Manual programs start with the same prefix environment.</value>
+  </data>
+  <data name="GameLauncherSettingDialog_AddExtraProgram" xml:space="preserve">
+    <value>Add extra program</value>
+  </data>
+  <data name="GameLauncherSettingDialog_ExtraProgramName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="GameLauncherSettingDialog_ExtraProgramPath" xml:space="preserve">
+    <value>Executable (absolute path)</value>
+  </data>
+  <data name="GameLauncherSettingDialog_ExtraProgramArguments" xml:space="preserve">
+    <value>Arguments (space or quotes separated)</value>
+  </data>
+  <data name="GameLauncherSettingDialog_ExtraProgramWorkingDirectory" xml:space="preserve">
+    <value>Working directory (optional, absolute path)</value>
+  </data>
+  <data name="GameLauncherSettingDialog_ExtraProgramTimingAfterStart" xml:space="preserve">
+    <value>After game start</value>
+  </data>
+  <data name="GameLauncherSettingDialog_ExtraProgramTimingManual" xml:space="preserve">
+    <value>Manual</value>
+  </data>
+  <data name="GameLauncherSettingDialog_ExtraProgramInheritEnvironment" xml:space="preserve">
+    <value>Inherit game environment</value>
+  </data>
+  <data name="GameLauncherSettingDialog_ExtraProgramStartNow" xml:space="preserve">
+    <value>Start now</value>
+  </data>
+  <data name="GameLauncherSettingDialog_ExtraProgramInvalid" xml:space="preserve">
+    <value>Enter a name and an absolute executable path.</value>
+  </data>
+  <data name="GameLauncherSettingDialog_ExtraProgramsEmpty" xml:space="preserve">
+    <value>No extra programs for this game.</value>
+  </data>
 </root>

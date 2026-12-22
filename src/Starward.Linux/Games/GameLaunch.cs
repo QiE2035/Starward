@@ -18,6 +18,8 @@ public sealed class GameLaunchService
     private readonly ProtonLocator _locator;
     private readonly PrefixMetadataStore _store;
     private readonly AppSettings _settings;
+    private readonly ExtraProgramStore _extraPrograms;
+    private readonly GameWrapperStore _wrappers;
 
     public GameLaunchService(LinuxPathService? paths = null, ProtonLocator? locator = null, AppSettings? settings = null)
     {
@@ -25,6 +27,8 @@ public sealed class GameLaunchService
         _locator = locator ?? new ProtonLocator();
         _store = new PrefixMetadataStore();
         _settings = settings ?? new AppSettings();
+        _extraPrograms = new ExtraProgramStore(_paths.DataDirectory);
+        _wrappers = new GameWrapperStore(_paths.DataDirectory);
     }
 
     /// <summary>
@@ -65,18 +69,7 @@ public sealed class GameLaunchService
         var runtime = ResolveRuntime()
             ?? throw new InvalidOperationException("没有可用的 Proton 运行时，先在「运行环境」页安装或指定一个。");
 
-        var prefixRoot = Directory.CreateDirectory(_paths.PrefixDirectory(prefixKey)).FullName;
-        var clientRoot = Directory.CreateDirectory(Path.Combine(_paths.DataDirectory, "steamclient")).FullName;
-
-        var plan = new ProtonSession().Build(new ProtonLaunchRequest(
-            runtime,
-            prefixRoot,
-            clientRoot,
-            installDirectory,
-            fullExecutable,
-            SplitArguments(arguments),
-            EnableMangoHud: _settings.EnableMangoHud && MangoHudProbe.IsAvailable(),
-            EnableProtonLog: _settings.EnableProtonLog));
+        var plan = BuildPlan(runtime, prefixKey, installDirectory, fullExecutable, SplitArguments(arguments));
 
         // 启动前预检：同 prefix 已有进程组时不能静默并发启动（反作弊不放行第二次，见 AGENTS.md「prefix 模型」）。
         // 抛给调用方显示，不做「等一等再启动」的静默重试。
@@ -86,21 +79,27 @@ public sealed class GameLaunchService
             throw new PrefixBusyException(plan.WinePrefix, occupying);
         }
 
-        var runner = new ProcessRunner(new RuntimeExecutablePolicy([runtime.RootDirectory]));
+        var wrapper = WrapperCommandBuilder.Build(_wrappers.Load(gameBiz.Value), runtime.ProtonScriptPath, plan.Arguments);
+        var executable = wrapper is null
+            ? new ExecutableSpec(runtime.ProtonScriptPath, "proton")
+            : new ExecutableSpec(wrapper.ExecutablePath, Path.GetFileName(wrapper.ExecutablePath));
+        var runner = new ProcessRunner(wrapper is null
+            ? new RuntimeExecutablePolicy([runtime.RootDirectory])
+            : new RuntimeExecutablePolicy([runtime.RootDirectory], [wrapper.ExecutablePath]));
         var request = new ProcessRequest(
-            new ExecutableSpec(runtime.ProtonScriptPath, "proton"),
-            plan.Arguments,
+            executable,
+            wrapper?.Arguments ?? plan.Arguments,
             plan.WorkingDirectory,
             plan.Environment,
             EnvironmentToRemove: plan.EnvironmentToUnset);
 
-        var proton = runner.Start(request, Path.Combine(prefixRoot, "logs"));
+        var proton = runner.Start(request, Path.Combine(plan.PrefixRoot, "logs"));
 
         try
         {
-            var previous = _store.Load(prefixRoot);
+            var previous = _store.Load(plan.PrefixRoot);
             var metadata = PrefixMetadataStore.ForLaunch(prefixKey, runtime, previous, DateTimeOffset.Now);
-            _store.Save(prefixRoot, metadata);
+            _store.Save(plan.PrefixRoot, metadata);
         }
         catch (IOException)
         {
@@ -133,6 +132,8 @@ public sealed class GameLaunchService
             return proton;
         }
 
+        StartAfterGameStartPrograms(gameBiz, plan, installDirectory);
+
         try
         {
             return System.Diagnostics.Process.GetProcessById(found.Pid);
@@ -140,6 +141,85 @@ public sealed class GameLaunchService
         catch (ArgumentException)
         {
             return proton;
+        }
+    }
+
+    /// <summary>
+    /// Starts an extra program manually with the same Proton environment as the game.
+    /// The helper is independent of the game process; no window or exit status is awaited.
+    /// </summary>
+    public System.Diagnostics.Process StartExtraProgram(
+        GameBiz gameBiz,
+        ExtraProgram program,
+        string installDirectory,
+        string executablePath)
+    {
+        ArgumentNullException.ThrowIfNull(program);
+        ArgumentException.ThrowIfNullOrWhiteSpace(executablePath);
+        ArgumentException.ThrowIfNullOrWhiteSpace(installDirectory);
+
+        var runtime = ResolveRuntime()
+            ?? throw new InvalidOperationException("没有可用的 Proton 运行时，先在「运行环境」页安装或指定一个。");
+        var fullExecutable = Path.GetFullPath(executablePath);
+        var fullInstallDirectory = Path.GetFullPath(installDirectory);
+        if (!File.Exists(fullExecutable))
+        {
+            throw new FileNotFoundException($"游戏可执行文件不存在：{fullExecutable}", fullExecutable);
+        }
+
+        if (!Directory.Exists(fullInstallDirectory))
+        {
+            throw new DirectoryNotFoundException($"游戏安装目录不存在：{fullInstallDirectory}");
+        }
+
+        var prefixKey = GamePrefixName.For(gameBiz);
+        var plan = BuildPlan(runtime, prefixKey, fullInstallDirectory, fullExecutable, []);
+        return ExtraProgramLauncher.Start(program with { GameBiz = gameBiz.Value }, plan, fullInstallDirectory);
+    }
+
+    private ProtonLaunchPlan BuildPlan(
+        ProtonRuntime runtime,
+        string prefixKey,
+        string installDirectory,
+        string fullExecutable,
+        IReadOnlyList<string> arguments)
+    {
+        var prefixRoot = Directory.CreateDirectory(_paths.PrefixDirectory(prefixKey)).FullName;
+        var clientRoot = Directory.CreateDirectory(Path.Combine(_paths.DataDirectory, "steamclient")).FullName;
+        return new ProtonSession().Build(new ProtonLaunchRequest(
+            runtime,
+            prefixRoot,
+            clientRoot,
+            installDirectory,
+            fullExecutable,
+            arguments,
+            EnableMangoHud: _settings.EnableMangoHud && MangoHudProbe.IsAvailable(),
+            EnableProtonLog: _settings.EnableProtonLog));
+    }
+
+    private void StartAfterGameStartPrograms(GameBiz gameBiz, ProtonLaunchPlan plan, string installDirectory)
+    {
+        try
+        {
+            var programs = _extraPrograms.LoadForGame(gameBiz.Value)
+                .Where(x => x.Enabled && x.Timing == ExtraProgramTiming.AfterGameStart);
+            foreach (var program in programs)
+            {
+                try
+                {
+                    var process = ExtraProgramLauncher.Start(program, plan, installDirectory);
+                    Logger.Info($"Started extra program '{program.Name}' (pid={process.Id}) after game start.");
+                    process.Dispose();
+                }
+                catch (Exception ex)
+                {
+                    Logger.Warn($"Failed to start extra program '{program.Name}': {ex.Message}");
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"Failed to load extra programs for '{gameBiz.Value}': {ex.Message}");
         }
     }
 
@@ -155,36 +235,6 @@ public sealed class GameLaunchService
     /// </summary>
     internal static IReadOnlyList<string> SplitArguments(string? arguments)
     {
-        if (string.IsNullOrWhiteSpace(arguments))
-        {
-            return [];
-        }
-
-        var result = new List<string>();
-        var current = new System.Text.StringBuilder();
-        bool quoted = false;
-        foreach (char c in arguments)
-        {
-            if (c == '"')
-            {
-                quoted = !quoted;
-                continue;
-            }
-            if (!quoted && char.IsWhiteSpace(c))
-            {
-                if (current.Length > 0)
-                {
-                    result.Add(current.ToString());
-                    current.Clear();
-                }
-                continue;
-            }
-            current.Append(c);
-        }
-        if (current.Length > 0)
-        {
-            result.Add(current.ToString());
-        }
-        return result;
+        return CommandLine.Split(arguments);
     }
 }

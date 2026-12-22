@@ -45,12 +45,18 @@ public sealed class RuntimeExecutablePolicy : IExecutablePolicy
 
     private readonly IReadOnlyList<string> _allowedRoots;
 
-    public RuntimeExecutablePolicy(IEnumerable<string>? allowedRoots = null)
+    private readonly IReadOnlySet<string> _allowedExecutables;
+
+    public RuntimeExecutablePolicy(IEnumerable<string>? allowedRoots = null, IEnumerable<string>? allowedExecutables = null)
     {
         _allowedRoots = allowedRoots?
             .Where(static x => !string.IsNullOrWhiteSpace(x))
             .Select(static x => System.IO.Path.GetFullPath(x).TrimEnd('/') + "/")
             .ToArray() ?? Array.Empty<string>();
+        _allowedExecutables = allowedExecutables?
+            .Where(static x => !string.IsNullOrWhiteSpace(x) && System.IO.Path.IsPathFullyQualified(x))
+            .Select(System.IO.Path.GetFullPath)
+            .ToHashSet(StringComparer.Ordinal) ?? new HashSet<string>(StringComparer.Ordinal);
     }
 
     public bool IsAllowed(string absolutePath)
@@ -61,6 +67,11 @@ public sealed class RuntimeExecutablePolicy : IExecutablePolicy
         }
 
         if (AllowedNames.Contains(System.IO.Path.GetFileName(absolutePath)))
+        {
+            return true;
+        }
+
+        if (_allowedExecutables.Contains(System.IO.Path.GetFullPath(absolutePath)))
         {
             return true;
         }
