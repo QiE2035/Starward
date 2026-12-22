@@ -209,40 +209,46 @@
             <sfgd:DailyNoteButton Width="40"
                                   Height="40"
                                   CurrentGameId="{x:Bind CurrentGameId}" />
+            <!--  运行期区服切换（Linux 新增入口，只改 config.ini 的 channel）  -->
+            <Button x:Name="Button_SwitchChannel"
+                    Height="36"
+                    Padding="12,0"
+                    HorizontalAlignment="Right"
+                    AutomationProperties.Name="{x:Bind ChannelSwitchToolTip, Mode=OneWay}"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    Command="{x:Bind SwitchChannelCommand}"
+                    CornerRadius="18"
+                    ToolTipService.ToolTip="{x:Bind ChannelSwitchToolTip, Mode=OneWay}"
+                    Visibility="{x:Bind ShowChannelSwitchButton, Mode=OneWay}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon FontSize="14" Glyph="&#xE8AB;" />
+                    <TextBlock VerticalAlignment="Center"
+                               FontSize="12"
+                               Text="{x:Bind ChannelSwitchSummary, Mode=OneWay}" />
+                </StackPanel>
+            </Button>
             <!--  调试 shell（Linux 新增入口，同游戏 Proton 环境）  -->
             <Button x:Name="Button_DebugShell"
-                    Width="40"
-                    Height="40"
-                    Padding="0"
+                    Height="36"
+                    Padding="12,0"
+                    HorizontalAlignment="Right"
                     AutomationProperties.Name="{x:Bind lang:Lang.GameLauncherPage_DebugShell, Mode=OneTime}"
-                    BorderThickness="0"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
                     Command="{x:Bind OpenDebugShellCommand}"
-                    CornerRadius="8"
-                    Style="{ThemeResource DateTimePickerFlyoutButtonStyle}"
+                    CornerRadius="18"
                     ToolTipService.ToolTip="{x:Bind lang:Lang.GameLauncherPage_DebugShell, Mode=OneTime}"
                     Visibility="{x:Bind ShowDebugShellButton}">
-                <FontIcon FontSize="16" Glyph="&#xE756;" />
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon FontSize="14" Glyph="&#xE756;" />
+                    <TextBlock VerticalAlignment="Center"
+                               FontSize="12"
+                               Text="{x:Bind lang:Lang.GameLauncherPage_DebugShell, Mode=OneTime}" />
+                </StackPanel>
             </Button>
-            <!--  运行期区服切换（Linux 新增入口，只改 config.ini 的 channel）  -->
-            <StackPanel Spacing="2"
-                        Visibility="{x:Bind ShowChannelSwitchButton, Mode=OneWay}">
-                <Button x:Name="Button_SwitchChannel"
-                        Width="40"
-                        Height="40"
-                        Padding="0"
-                        AutomationProperties.Name="{x:Bind ChannelSwitchToolTip, Mode=OneWay}"
-                        BorderThickness="0"
-                        Command="{x:Bind SwitchChannelCommand}"
-                        CornerRadius="8"
-                        Style="{ThemeResource DateTimePickerFlyoutButtonStyle}"
-                        ToolTipService.ToolTip="{x:Bind ChannelSwitchToolTip, Mode=OneWay}">
-                    <FontIcon FontSize="16" Glyph="&#xE8AB;" />
-                </Button>
-                <TextBlock HorizontalAlignment="Center"
-                           FontSize="10"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                           Text="{x:Bind ChannelSwitchSummary, Mode=OneWay}" />
-            </StackPanel>
         </StackPanel>
 
     </Grid>

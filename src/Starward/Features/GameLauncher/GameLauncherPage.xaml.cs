@@ -105,7 +105,7 @@ public sealed partial class GameLauncherPage : PageBase
     /// The debug shell shares the game's Proton environment, so it is only meaningful
     /// once the game client is installed.
     /// </summary>
-    public bool ShowDebugShellButton => GameState is GameState.StartGame or GameState.GameIsRunning or GameState.UpdateGame or GameState.UpdatePlugin;
+    public bool ShowDebugShellButton => GameState is GameState.GameIsRunning;
 
 
 
