@@ -71,7 +71,7 @@
 - `proton waitforexitandrun` 在游戏结束前常驻；`proton run` 会提前返回，当前不用。
 - 上游给的是 Windows 口径的参数字符串，`SplitArguments` 只处理「双引号包住空格」，不处理 shell 展开或转义。
 - 一律使用 `ProcessStartInfo.ArgumentList` / `ProcessRunner` 传 argv，不拼 shell 字符串，不经过 shell。
-- 每游戏包装层（gamescope / gamemoderun / 自定义 argv 前缀）配置在 `<data>/game-wrappers.json`，`WrapperCommandBuilder` 将其包在 Proton 命令外层；找不到包装可执行文件时不启动。附加程序配置在 `<data>/extra-programs.json`，`AfterGameStart` 程序在观测到游戏进程后派生，`Manual` 由游戏设置「Linux 选项」同 prefix 环境手动启动；`ExtraProgramLauncher` 使用精确可执行路径白名单。`gamescope`/`gamemoderun` 仅验证 argv 构造，自定义包装已真机验证（F112）。
+- 每游戏包装层（gamescope / gamemoderun / 自定义 argv 前缀）配置在 `<data>/game-wrappers.json`，`WrapperCommandBuilder` 将其包在 Proton 命令外层；找不到包装可执行文件时不启动。附加程序配置在 `<data>/extra-programs.json`，`AfterGameStart` 程序在观测到游戏进程后派生，`Manual` 由游戏设置「Linux 选项」同 prefix 环境手动启动；`ExtraProgramLauncher` 使用精确可执行路径白名单。`gamescope`（嵌套窗口「星布谷地」）与 `gamemoderun`（游戏进程含 `LD_PRELOAD=libgamemodeauto.so.0`）及自定义包装均已真机验证（F112/F116）。
 
 ## 5. 进程观测、prefix 与元数据
 

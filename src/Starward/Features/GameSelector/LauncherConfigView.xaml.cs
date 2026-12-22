@@ -249,7 +249,7 @@ public sealed partial class LauncherConfigView : UserControl
             foreach (var item in entries)
             {
                 cancellation.ThrowIfCancellationRequested();
-                if (Directory.Exists(item.InstallPath))
+                if (HasUsableInstallPath(item.InstallPath) && Directory.Exists(item.InstallPath))
                 {
                     GameId gameId = new(item.GameId, item.GameBiz);
                     LauncherConfigModel? launcher = LauncherConfigs.FirstOrDefault(x => x.Id == item.LauncherId);
@@ -281,6 +281,34 @@ public sealed partial class LauncherConfigView : UserControl
             }
         }, cancellation);
         return models;
+    }
+
+    /// <summary>拒绝空白、相对路径和文件系统根目录，避免把空 InstallPath 当成全盘扫描。</summary>
+    private static bool HasUsableInstallPath(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !System.IO.Path.IsPathFullyQualified(path))
+        {
+            return false;
+        }
+
+        try
+        {
+            string fullPath = System.IO.Path.GetFullPath(path);
+            string? root = System.IO.Path.GetPathRoot(fullPath);
+            if (string.IsNullOrEmpty(root))
+            {
+                return false;
+            }
+
+            return !string.Equals(
+                fullPath.TrimEnd(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar),
+                root.TrimEnd(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar),
+                StringComparison.Ordinal);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return false;
+        }
     }
 
 

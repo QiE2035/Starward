@@ -6,7 +6,7 @@
 
 配套：`requirements.md` R10（界面分层）、`runtime.md`（运行时能提供什么）。其余沿用 Starward 原有页面结构。
 
-> **当前状态（2026-12-22）**：本文是**目标界面规格**，不是实现清单。§2 运行环境页已接入（F111/F115，N1 🟡）并有隔离真机验证：运行时列表/默认运行时（含系统兜底与自定义 runner）、HUD 与 Proton 日志全局开关、prefix 只读总览与重建清理、诊断命令复制，以及组件源/组件安装/版本启用删除、自定义 runner 管理、托管运行时删除；组件真实网络下载因 GitHub 匿名 API 限流未端到端（F115），protonfixes 默认值、每游戏 HUD 覆盖仍未实现。§5 的包装层与附加程序已接入上游 `GameLauncherSettingDialog` 的「Linux 选项」页（F112，N2 🟡，gamescope/gamemoderun 真实启动未验）；§6 调试 shell 已接入游戏页并完成隔离真机验证（F113，N3 ✅）；§4 运行期区服切换已接入游戏页右侧栏并完成隔离真机验证（F114，N4 ✅）。实际接入状态以 [`status.md`](status.md) 与 [`acceptance-table.md`](acceptance-table.md) 的「Linux 新增界面与接线」为准。
+> **当前状态（2026-12-22）**：本文是**目标界面规格**，不是实现清单。§2 运行环境页已接入（F111/F115，N1 🟡）并有隔离真机验证：运行时列表/默认运行时（含系统兜底与自定义 runner）、HUD 与 Proton 日志全局开关、prefix 只读总览与重建清理、诊断命令复制，以及组件源/组件安装/版本启用删除、自定义 runner 管理、托管运行时删除；组件真实网络下载因 GitHub 匿名 API 限流未端到端（F115），protonfixes 默认值、每游戏 HUD 覆盖仍未实现。§5 的包装层与附加程序已接入上游 `GameLauncherSettingDialog` 的「Linux 选项」页（F112，N2 ✅，gamescope/gamemoderun 与自定义包装均已真机启动）；§6 调试 shell 已接入游戏页并完成隔离真机验证（F113，N3 ✅）；§4 运行期区服切换已接入游戏页右侧栏并完成隔离真机验证（F114，N4 ✅）。实际接入状态以 [`status.md`](status.md) 与 [`acceptance-table.md`](acceptance-table.md) 的「Linux 新增界面与接线」为准。
 
 ---
 
