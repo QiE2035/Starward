@@ -38,7 +38,7 @@
 | Passport | 能运行 | 登录窗口与 XHR 桥修好后可渲染登录页（F107）；真实登录冻结未验（R8.1/R8.5）；平台层保留回调解析 `Passport/HypLoginCallback.cs` |
 | PlayTime | 能运行 | 上游服务 + 启动器接入；Linux 以进程生命周期为会话 |
 | RPC | 已验收 | Unix domain socket 替代命名管道；预下载 9.78 GB 已真机跑完（F97） |
-| Screenshot | 能运行 | portal 采集 + Skia 处理；批转/上传未逐一验收；`LaunchFolderAsync` 缺口见 P8/N5 |
+| Screenshot | 能运行 | portal 采集 + Skia 处理；批转/上传未逐一验收；`LaunchFolderAsync` 已由 P8 实现（F108） |
 | SelfQuery | 能运行 | 上游页面已渲染；真实账号数据未验 |
 | Setting | 能运行 | 上游九个设置分区已渲染；JSON 配置导入导出未迁 |
 | Update | 能运行 | AUR RPC 版本检查 + 提示（R4.10）；不做应用内自更新 |
@@ -69,6 +69,6 @@
 
 ## 4. 当前未接入 / 未完成（避免把台账当完成清单）
 
-- Linux 新增界面与接线（运行环境页、附加程序/包装层、调试 shell、运行期区服切换、`LaunchFolderAsync` 适配）：平台数据/命令层部分存在，**未接入上游 UI**，见 `acceptance-table.md` 文末；URL Scheme 生产注册与端到端激活已完成（F106）。
+- Linux 新增界面与接线（运行环境页、附加程序/包装层、调试 shell、运行期区服切换）：平台数据/命令层部分存在，**未接入上游 UI**，见 `acceptance-table.md` 文末；URL Scheme 生产注册与端到端激活已完成（F106）；`LaunchFolderAsync` 已由 Uno P8 实现（F108）。
 - 兜底 runner（wine / umu-run / 自定义）与组件管理：目标口径见 `requirements.md` R6/R16.5，代码尚未实现。
 - 全量验收缺口与待复验项（F94、F99–F101、过场动画更新/热更新、`pd-regress` 等）见 `status.md` §0/§3；本表在 `R16.6` 清账时更新各目录状态。

@@ -14,12 +14,12 @@
 
 | 项 | 值 |
 |---|---|
-| 当前任务 | **Linux 移植待办：缺口收尾与真机回归（进行中）**；过场动画更新/热更新已真机回归，待继续后续任务 |
-| 分支 / HEAD | `feat/linux-uno`（远端 `my-fork`）；Uno fork `linux-fixes` 顶部 `9042168a`；CommunityToolkit fork `linux-fixes` 顶部 `ca03b890`（tooling `03dd4494`）；均以 `forks.lock.json` 为唯一事实来源 |
-| 时间线 | `tree-a6164c9df2ceca1e`「Linux 移植待办：缺口收尾与真机回归」进行中（2026-12-22 起：F99–F101 已复验，URL Scheme 生产注册与端到端激活完成，过场动画更新/热更新已回归，XHR 桥与 HYP 登录窗口已完成，`packaging-mpv-makepkg` 阻塞）；`tree-30ee84e569c61c46`「切换页面后运行状态回退修复」已完成；`tree-0697f643a86a0203`「原神启动失败与前缀目录命名修复」已完成 |
-| 上一项 | 过场动画更新/热更新真机回归（2026-12-22，F103，已提交）；再上一项 URL Scheme 生产注册、桌面 MimeType 与端到端激活（2026-12-22，F106，已提交）；再上一项切换页面后运行状态回退修复（2026-12-22，F101，已提交） |
-| 未收口 | 过场动画资源窗口在设置对话框仍打开时关闭，主进程报 `X11Accessibility.BuildTree` 的 `AccessViolationException`（2026-12-22 两次复现，B12）；安装/更新流程回归（`pd-regress`）未跑；Linux 新增界面与接线未落地（`acceptance-table.md` 的「Linux 新增界面与接线」）：运行环境页、附加程序/包装层、调试 shell、运行期区服切换；`LaunchFolderAsync` 在 Uno 仍为未实现桩（P8，上游 14 处调用）；`makepkg` 实包阻塞（源 tag `v0.1.0` 404，B11） |
-| 下一步 | 1) `pd-regress`（安装/更新回归）；2) 运行环境页等 Linux 新增界面与接线；3) 其它阻塞（§3） |
+| 当前任务 | **Linux 移植待办：缺口收尾与真机回归（进行中）**；P8 `LaunchFolderAsync` 已完成（F108），下一步准备三种 PKGBUILD（不发布 AUR） |
+| 分支 / HEAD | `feat/linux-uno`（远端 `my-fork`）；Uno fork `linux-fixes` 顶部 `b8883d31`；CommunityToolkit fork `linux-fixes` 顶部 `ca03b890`（tooling `03dd4494`）；均以 `forks.lock.json` 为唯一事实来源 |
+| 时间线 | `tree-a6164c9df2ceca1e`「Linux 移植待办：缺口收尾与真机回归」进行中（2026-12-22 起：F99–F101 已复验，URL Scheme 生产注册与端到端激活完成，过场动画更新/热更新已回归，XHR 桥与 HYP 登录窗口已完成，P8 `LaunchFolderAsync` 已完成，`packaging-mpv-makepkg` 待改为三种本地 PKGBUILD）；`tree-30ee84e569c61c46`「切换页面后运行状态回退修复」已完成；`tree-0697f643a86a0203`「原神启动失败与前缀目录命名修复」已完成 |
+| 上一项 | P8 `LaunchFolderAsync` 实现（2026-12-22，F108，Uno `b8883d31`，本次提交）；再上一项 XHR 桥与 HYP 登录窗口修复（2026-12-22，F107，提交 `7679f2a`）；再上一项过场动画更新/热更新真机回归（2026-12-22，F103，已提交） |
+| 未收口 | 过场动画资源窗口在设置对话框仍打开时关闭，主进程报 `X11Accessibility.BuildTree` 的 `AccessViolationException`（2026-12-22 两次复现，B12）；安装/更新流程回归（`pd-regress`）未跑；Linux 新增界面与接线未落地（`acceptance-table.md` 的「Linux 新增界面与接线」）：运行环境页、附加程序/包装层、调试 shell、运行期区服切换；打包改为仓库内 `starward` / `starward-git` / `starward-bin` 三套 PKGBUILD，不发布 AUR（`makepkg` 仍受源 tag 阻塞） |
+| 下一步 | 1) 准备 `starward` / `starward-git` / `starward-bin` 三种 PKGBUILD 并本地 `makepkg` 验证（不发布 AUR）；2) `pd-regress`（安装/更新回归）；3) 运行环境页等 Linux 新增界面与接线；4) 其它阻塞（§3） |
 
 ### 复现与取证配方（新会话直接照抄）
 
@@ -72,14 +72,14 @@
 | B3 | 全量验收缺口未清账 | `acceptance-table.md` 的 11 个 🟡 项（含安装全流程、图形/HDR、手柄回放等）以及「Linux 新增界面与接线」尚未完成 | 按 `R16.6` 推进；不在已完成路径上阻塞 |
 | B5 | `hyg_cn`（官服星布谷地）尚未在 dwproton 下拉起过 | 四款验收底线之一缺启动证据 | 本机有 `~/Games/hyg_cn` 1.0.0；页面渲染已验，启动未验 |
 | B8 | **`App.Exit` 之后进程在原生卸载阶段 abort**（`vkDestroyDevice`，NVIDIA 620.85.02） | 退出码 134；崩溃转储里看不到「正常退出」 | 已定性归档 F84，属 Uno X11/Vulkan 卸载路径或驱动，未修 |
-| B9 | `Windows.System.Launcher.LaunchFolderAsync` 在 Uno 7.0.65 仍是 `NotImplemented` 桩（P8） | 上游 14 处「打开文件夹」入口会抛异常；需应用层薄适配或 fork 修复 | 待补；当前已记录为已知缺口 |
+| B9 | ~~`Windows.System.Launcher.LaunchFolderAsync` 在 Uno 7.0.65 仍是 `NotImplemented` 桩~~（2026-12-22 已解） | 上游 14 处「打开文件夹」入口不再抛 `NotImplementedException` | 已在 Uno fork `b8883d31` 实现两重载（`xdg-open`），F108；真机测试调用返回 true |
 | B11 | AUR `PKGBUILD` 已补 `mpv`（`libmpv.so.2`），但 `makepkg` 实包未通过：`source` 的 `https://github.com/QiE2035/Starward/archive/v0.1.0.tar.gz` 返回 404（fork 无 `v0.1.0` tag/release） | 无法验证包内元数据与完整构建；视频壁纸的 libmpv 路径本身已可在本机 `mpv 1:0.42.0-4.1` 加载 | 确定该 fork 的发布 tag 或改用可固定版本的源归档后，在打包机重跑 `makepkg`；`ThirdParty.md` 已同步 |
 | B12 | 过场动画资源窗口在设置对话框仍打开时关闭（标题栏 X 或 Alt+F4），主进程崩溃：`System.AccessViolationException` 于 `Uno.UI.Runtime.X11.X11Accessibility.BuildTree` | 关闭资源窗口后整个应用退出；2026-12-22 两次复现（Alt+F4 与标题栏 X） | 需在 Uno X11 辅助功能树中定位已释放窗口的访问；临时规避是先关闭设置对话框再关闭资源窗口 |
 
 ## 4. 下一步（按顺序）
 
 1. 跑 `pd-regress`（安装/更新回归）。
-2. 落地 `requirements.md` R9/R10 与 R7 的 Linux 新增界面和接线：运行环境页、附加程序/包装层、调试 shell、运行期区服切换；补 `LaunchFolderAsync` 适配（P8）。
+2. 落地 `requirements.md` R9/R10 与 R7 的 Linux 新增界面和接线：运行环境页、附加程序/包装层、调试 shell、运行期区服切换。
 3. 推进 `requirements.md` R16.5 / M4：兜底 runner（wine / umu-run / 自定义）与环境管理（runner、DXVK/VKD3D 组件的探测、下载、安装、版本选择、删除）。
 4. 按 `R16.6` 完成全量验收、缺口清账与文档定稿。
 
@@ -122,12 +122,13 @@
 | F99 | 游戏选择页图标间距：Uno `ListViewItemPresenter` 忽略 `ContentMargin`；fork `c073cf03`（P36）转发到 `Padding`。2026-12-22 隔离数据真机：游戏选择页图标行与列表行间距正常、图标与文字不重叠。**已复验** |
 | F100 | 视频壁纸下窗口偶发透明：mpv 渲染后 GL 状态未还原，`MpvGlState.TryCapture/Restore` 成对包裹。2026-12-22 隔离数据真机：mpv 加载视频背景后多次切换游戏页与选择页，窗口背景正常渲染、无透明。**已复验** |
 | F101 | 切换游戏或切换页面后「运行中」状态回退、计时器丢失：Linux 游戏进程在 Proton/Wine 下可能位于新的 Unix session，`RunningGameProcess.Find` 按当前 session 过滤会漏掉游戏进程；`CheckGameRunningAsync` 先被 `CheckGameVersion` 置为 `StartGame`，找不到进程便停留「开始游戏」。修复：`Find` 去掉 sessionId 与 `IsStopped` 过滤（`IsProcessPending` 仍保留暂停判定），`CheckGameRunningAsync` 记录异常日志；单测 7 通过（含跨 session 与暂停进程）；2026-12-22 隔离数据真机：原神运行中切到设置页再返回游戏页，以及切到绝区零页再切回原神页，按钮均保持运行中、计时继续，日志出现 `Game is running ("YuanShen.exe", <pid>)`。**已复验** |
-| F102 | 依赖引入收口：Uno fork `QiE2035/uno@38200e97`（`linux-fixes-7.0.65`）、CommunityToolkit fork `QiE2035/Windows@ca03b890`（`linux-fixes-8.2.251219`）、tooling `03dd4494`；`forks.lock.json` + `tools/forks.sh` + 仓库内 `.nuget/packages`；旧 facade/shim/IL 改包工具已删；2026-12-22 XHR 桥升至 Uno `9042168a`（F107） |
+| F102 | 依赖引入收口：Uno fork `QiE2035/uno@38200e97`（`linux-fixes-7.0.65`）、CommunityToolkit fork `QiE2035/Windows@ca03b890`（`linux-fixes-8.2.251219`）、tooling `03dd4494`；`forks.lock.json` + `tools/forks.sh` + 仓库内 `.nuget/packages`；旧 facade/shim/IL 改包工具已删；2026-12-22 XHR 桥升至 Uno `9042168a`（F107），LaunchFolderAsync 升至 `b8883d31`（F108） |
 | F103 | 过场动画资源管理：X11 标题 UTF-8（P37，9454abee）、WebView 原生子窗口置顶（P38，b8103148）、页面 fetch 消息桥（P3，6ac7a695）、反斜杠路径修正、删除崩溃修复（P39，38200e97；JSValue finalizer 二次释放）。真机 310/310、删除 51 个 `.usm` 后 259/310，已从备份恢复。2026-12-22 更新/恢复真机回归：删去 manifest 内 `Video_Reunion_73.usm`（41,645,248 B），隔离数据打开 Genshin 设置→资源管理，勾选「星之归还」后底部显示待下载 64.5 MB（2 项），确认应用后页面显示「更改已完成」、58/310、9.21 GB；恢复文件 SHA-256 与备份一致（`721046cc…`）。热更新判定：把 `Persistent/base_res_version_hash` 改为全 0 后重启，主按钮显示「热更新」；恢复后重启回到「开始游戏」。未执行真实热更新下载 |
 | F104 | 过场动画资源管理窗口关闭入口：移除 `ExtendsContentIntoTitleBar=true`，恢复窗口管理器标题栏；标题栏关闭按钮与 Alt+F4 均能关闭窗口（截图 `screenshots/cutscene-window-close.png`）。2026-12-22 复测发现：当 Genshin 设置对话框仍打开时关闭资源窗口，主进程在 `X11Accessibility.BuildTree` 报 `AccessViolationException` 退出（两次复现，B12），需单独修复 |
 | F105 | 首次启动原神（prefix 尚未由 Proton 初始化）时，`GameLauncherService.SetGenshinEnableHDR` 捕获 `WinePrefixNotInitializedException`，记录 `Wine prefix is not initialized; skipping HDR setting before launch: "<prefix>"` 后继续启动；Proton 随之创建 `prefixes/hk4e_cn/pfx`（system.reg、drive_c 完整）并拉起原神窗口（2026-12-22 隔离数据实测）。新前缀目录名由 `GamePrefixName.For(GameBiz)` 决定（如 `hk4e_cn`、`nap_cn`、`hyg_cn`），不再使用商店 ID；旧目录不迁移。 |
 | F106 | URL Scheme 生产注册：`LinuxEntryPoint.Run` 启动时调用 `LinuxStartup.RegisterUrlSchemes()`（portable 模式跳过），写 `~/.local/share/applications/com.starward.linux.desktop` 与 `~/.config/mimeapps.list`，并调用 `update-desktop-database` 刷新 `mimeinfo.cache`；AUR `starward.desktop` 补 `x-scheme-handler/starward` 与 `starward-hyp-login` 的 `MimeType`。2026-12-22 隔离 XDG 实测：两个 scheme 在 mimeapps/mimeinfo 均指向该 desktop，`xdg-mime query default starward` 与 `gio mime x-scheme-handler/starward` 返回 `com.starward.linux.desktop`。端到端激活：在隔离数据启动主实例（PID 322024）后，第二实例携带 `starward-hyp-login://thirdLogin?...` 在 1.0 s 内以 0 退出，主实例日志写入 `Handling starward-hyp-login URL`；带 URL 冷启动同样记录该日志。`AppInstance_Activated` 改用跨平台 `UrlSchemeArguments.TryGetUrl`，`starward://` 调 `UrlProtocolService.HandleUrlProtocolAsync`，`starward-hyp-login://` 仍走 `HypThirdPartyLoginMessage`。`dotnet build` 0 errors，测试 392/392。HYP 登录窗口初始化问题已修（F107）；真实登录回调未验。 |
 | F107 | HYP 登录窗口与 XHR 桥：`HypLoginWindow.xaml(.cs)` 去掉 `User32.SetWindowLong`（Linux 抛 DllNotFound）、移除 `OverlappedPresenter` 限制（窗口卡 1×740）、`CenterInScreen(520, 740)` 移入 `InitializeWindow`、WebView 初始不再 `Collapsed`（Uno 不触发 `DOMContentLoaded`，页面停在 spinner）；Uno P3 桥在 `9042168a` 补 `XMLHttpRequest`（方法/请求头/body→`__uno_resource_request`，响应按 text/json/arraybuffer/blob/document 回填，同步回退原生）。2026-12-22 隔离 XDG 真机窗口 520×740 渲染出短信/密码登录页，注入测试 XHR `GET https://hyp-api.mihoyo.com/index.html` 返回 200/1574 字节；`forks.lock.json` 升至 `9042168a`。真实登录/回调未验 |
+| F108 | P8：Uno fork `b8883d31` 在 `Launcher.skia.cs` 实现 `LaunchFolderAsync` 两重载（通过 `xdg-open` 打开 `StorageFolder.Path`，不存在/启动失败返回 false；`FolderLauncherOptions.ItemsToSelect` 无 xdg-open 等价，按所在文件夹打开）；14 处上游调用共享该入口。2026-12-22 临时探针调用两重载均返回 true（`LaunchFolderProbeTests`，已删除）；`dotnet build` 0 errors；Uno 包发布到 `linux-fixes-7.0.65`，lock 同步至 `b8883d31` |
 
 ## 6. 文档维护
 

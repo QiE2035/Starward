@@ -4,15 +4,15 @@
     "uno": {
       "repository": "https://github.com/QiE2035/uno.git",
       "branch": "linux-fixes",
-      "commit": "9042168a74a2a169c4c2913e0c44eb4ae7cb5c52",
+      "commit": "b8883d31e14f958b9aacef925dbb2d2ceb7f88af",
       "release": "https://github.com/QiE2035/uno/releases/download/linux-fixes-7.0.65",
       "packages": {
-        "uno.winui.7.0.65.nupkg": "7c42f1b4abb8ef1897394d6ca080d4cc74e7de331de8cb9ef1dcdc0eaa1d8fcd",
-        "uno.winrt.7.0.65.nupkg": "77776037f47332b7833d73ff794512b4e4902f328eae4bd19edb17d7b0ee08d7",
-        "uno.winui.runtime.x11.7.0.65.nupkg": "858c1564b9a51ed8f7de3a29c16cbfeec32c80c5041b376a38b8f4fc28db0324",
-        "uno.winui.webview.x11.7.0.65.nupkg": "8d7996ad598ab302cdbc14c7bbea271f50df4f7f9af550b2cac535e466ed4f2d",
-        "uno.winui.composition.skia.7.0.65.nupkg": "e5ed346fe0e401f02a8ed33125be6ce8414b4bdd3a104ebbbe61aa588b9e9613",
-        "uno.winui.graphics2dsk.7.0.65.nupkg": "b690774675281a751f454de426c48a9a49cc2101ffd3354047d3270d8a91002a"
+        "uno.winui.7.0.65.nupkg": "d69f7e9dc1b4c7c54d4128fcb9b6f1294124ceba275f4415b5d004db3dfa5911",
+        "uno.winrt.7.0.65.nupkg": "5a080604bd7a6fa645039982571ca5cee8d6fa3e3c4418c9dc49c4e576b89923",
+        "uno.winui.runtime.x11.7.0.65.nupkg": "91b3e159c373585adb69aaaf5d373f5b651137b9f04ea74e0ca077d198f7a8f5",
+        "uno.winui.webview.x11.7.0.65.nupkg": "4737b5cab094edbd1ab46048a6f793ab3f0967c3d0f53e747a25a8cb218167c1",
+        "uno.winui.composition.skia.7.0.65.nupkg": "1d1231ee027bba53e96c7f96709dfc774bb6260dc0cbe7f92824a916b426ee41",
+        "uno.winui.graphics2dsk.7.0.65.nupkg": "f60eebcc901df1ba5f883a2ed510cfae8ac8c12c7b9515cb0add55974ae5fe47"
       }
     },
     "communitytoolkit": {
