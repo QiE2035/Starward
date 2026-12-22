@@ -71,4 +71,4 @@
 
 - Linux 新增界面与接线：运行环境页与组件管理已接入并完成隔离真机验证（F111/F115，N1 🟡：组件真实下载受 GitHub 匿名 API 限流未端到端）；附加程序/包装层已接入游戏设置的「Linux 选项」并完成隔离真机验证（F112/F116，N2 ✅，gamescope/gamemoderun/自定义包装均已真机启动）；调试 shell 已接入游戏页并完成隔离真机验证（F113，N3 ✅）；运行期区服切换已接入游戏页右侧栏并完成隔离真机验证（F114，N4 ✅）；URL Scheme 生产注册与端到端激活已完成（F106）；`LaunchFolderAsync` 已由 Uno P8 实现（F108）。
 - 兜底 runner（wine / umu-run / 自定义）与组件管理：已实现（F115，`FallbackRunnerLocator`/`RuntimeLocator`/`CustomRunnerStore`/`ComponentManager` 等）；真实下载受 GitHub 匿名 API 限流未端到端，口径见 `requirements.md` R6/R16.5。
-- 全量验收缺口与待复验项（真实补丁下载/应用、图形/HDR、B12 资源窗口关闭崩溃等）见 `status.md` §0/§3；F94、F99–F101、过场动画更新/热更新、`pd-regress` 已完成，本表在 `R16.6` 清账时更新各目录状态。
+- 全量验收缺口与待复验项（真实补丁下载/应用、图形/HDR 等）见 `status.md` §0/§3；F94、F99–F101、过场动画更新/热更新、`pd-regress` 已完成；B12 资源窗口关闭崩溃已由 F117 修复，本表在 `R16.6` 清账时更新各目录状态。

@@ -30,7 +30,7 @@
 
 | fork | 仓库 / 分支 | 当前 commit | Release (tag) | 负责内容 |
 |---|---|---|---|---|
-| Uno | `QiE2035/uno` `linux-fixes` | `b8883d31` | `linux-fixes-7.0.65` | 下表中所有 P 补丁（Uno 7.0.65 源码修复；旧 P13 的 `Matrix5x4` public 也在 fork `52ae6417`；2026-12-20 新增 P3 消息桥、P37、P38、P39；2026-12-22 P3 增加 XHR 桥、P8 实现 LaunchFolderAsync） |
+| Uno | `QiE2035/uno` `linux-fixes` | `63eee8d7` | `linux-fixes-7.0.65` | 下表中所有 P 补丁（Uno 7.0.65 源码修复；旧 P13 的 `Matrix5x4` public 也在 fork `52ae6417`；2026-12-20 新增 P3 消息桥、P37、P38、P39；2026-12-22 P3 增加 XHR 桥、P8 实现 LaunchFolderAsync、P40 修复关闭窗口后辅助功能树访问） |
 | CommunityToolkit | `QiE2035/Windows` `linux-fixes` | `ca03b890` | `linux-fixes-8.2.251219` | 8.2.251219 六个包按 Uno 7.0.65 / net11.0 重建（取代旧 P14/P22/P28 的做法） |
 | Tooling（Windows fork 的子模块） | `QiE2035/Tooling-Windows-Submodule` `linux-fixes` | `03dd4494` | — | Uno 版本 5.5.87→7.0.65、TFM net9.0→net11.0 |
 
@@ -72,6 +72,7 @@
 | P37 | `Uno.UI.Runtime.X11` `7.0.65`（X11 窗口） | 窗口标题走 `XStoreName`/`XFetchName`（`WM_NAME` STRING），UTF-8 文本在 KWin 里显示为乱码（实测「è¿åºå¨ç»èµæºç®¡ç」），且没有设置 `_NET_WM_NAME` | fork `9454abee`：`src/Uno.UI.Runtime.X11/UI/Xaml/Window/X11WindowWrapper.cs` 标题 setter 用 `XChangeProperty` 写 `_NET_WM_NAME`（`UTF8_STRING`）并同步写 `WM_NAME`，`XFlush`；getter 优先读 `_NET_WM_NAME`，失败回退 `XFetchName` | 已接入（由 Uno fork 打包进 nupkg；2026-12-20 真机新窗标题「Starward · 过场动画资源管理」正确，`status.md` F103） |
 | P38 | `Uno.UI.Runtime.X11` `7.0.65`（原生子窗口叠放） | 上游窗口的 WebKitGTK 视图是独立的 override-redirect X11 子窗口；`AttachNativeElement` 在 `TopX11Window` 被 reparent 之前先 `XRaiseWindow`，reparent/map 顺序把它压回 XAML 内容窗口下面，真机只看到内容窗口的深色背景（KWin 截图空白） | fork `b8103148`：`src/Uno.UI.Runtime.X11/Hosting/X11XamlRootHost.cs` 用 `_attachedSubWindows` 跟踪 `AttachSubWindow`/`DetachSubWindow` 并提供 `RaiseAttachedSubWindows()`；`src/Uno.UI.Runtime.X11/Native/X11NativeElementHostingExtension.cs` 映射原生子窗口后置顶，`X11WindowWrapper.cs` 的 `ShowCore` 在窗口映射后调 `RaiseAttachedSubWindows()` | 已接入（由 Uno fork 打包进 nupkg；2026-12-20 真机过场动画页可见，`status.md` F103） |
 | P39 | `Uno.UI.WebView.X11` `7.0.65`（脚本消息处理） | 过场动画「删除」一集时启动器崩溃：`UserContentManagerOnScriptMessageReceived` 在 `result.Dispose()` 之后，桥接/响应捕获分支提前 return，跳过 `GC.SuppressFinalize(value)`；`result.Dispose()` 已经释放 JSValue，`value` 的 finalizer 再对已释放对象调用 `g_object_remove_toggle_ref` → GLib critical / SIGSEGV，随后 .NET 报 `*** stack smashing detected ***` 并 SIGABRT | fork `38200e97`：`src/AddIns/Uno.UI.WebView.X11/X11NativeWebView.cs` 把 `GC.SuppressFinalize(value)` 移到 `result.Dispose()` 之后、所有早退分支之前（与 `ExecuteScriptAsync` 的 JSValue 生命周期约定一致） | 已接入（由 Uno fork 打包进 nupkg；2026-12-20 真机删除一集 51 个 `.usm`/8.45 GB 后进程存活，页面 259/310、38.75/47.20 GB，blocklist 与删除一致；测试文件已从备份恢复。重建后包内 DLL `90bc1a33…` 复验同一删除流程通过，`dotnet test` 361/361） |
+| P40 | `Uno.UI.Runtime.X11` `7.0.65`（窗口关闭与辅助功能树） | 设置对话框仍打开时关闭过场动画资源窗口（标题栏 X 或 Alt+F4），`X11XamlRootHost` 先把 `Window.Content=null` 再异步 `DisposeAccessibility`，期间已关闭窗口的辅助功能 `BuildTree` 访问已拆 X 窗口，主进程报 `System.AccessViolationException` 并退出（B12） | fork `63eee8d7`：`src/Uno.UI.Runtime.X11/Hosting/X11XamlRootHost.cs` 在 `Close` 的 `_renderThread.Join()` 后、`_closed.SetResult()` 前同步 `DisposeAccessibility()`；`src/Uno.UI.Runtime.X11/Accessibility/X11Accessibility.cs` 的 `QueueTreeBuild` 回调增加 `_host.Closed.IsCompleted` 守卫 | 已接入（Uno 包重新发布并更新 lock；2026-12-22 真机连续 3 次关闭资源窗口均存活，AT-SPI 连接正确释放，`status.md` F117） |
 
 ## 勘误（曾被我当缺口、核实后不是）
 
@@ -128,6 +129,6 @@ CommunityToolkit fork 的 `build/linux-packages.sh` 产出 `CommunityToolkit.Win
 |---|---|
 | fork 目录 | `/home/qie2035/projects/github/uno`、`/home/qie2035/projects/github/Windows`（子模块 `tooling`） |
 | 分支 | 均为 `linux-fixes`；Uno 基于 `30034eef`（7.0.65），Windows 基于 `a6b4dc45`（8.2.251219） |
-| 当前 commit | `forks.lock.json` 是唯一事实来源（Uno `b8883d31`、Windows `ca03b890`、tooling `03dd4494`） |
+| 当前 commit | `forks.lock.json` 是唯一事实来源（Uno `63eee8d7`、Windows `ca03b890`、tooling `03dd4494`） |
 | 构建 / 打包 | 各 fork 的 `build/linux-packages.sh`；本仓库 `tools/forks.sh sync` 取回 release 产物 |
 | 真机日志 | `docs/linux-port/logs/webres-2026-12-07.log`（拦截链路）、`logs/install-2026-12-07.log`（安装阶段） |
