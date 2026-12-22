@@ -30,7 +30,7 @@ This fork ports the upstream application to Linux with **Uno Platform 7 + Skia**
 
 ## Build and run (Linux)
 
-Prerequisites: .NET SDK **11.0.100** (pinned by `global.json`), `git`, and the system libraries listed in [ThirdParty.md](./docs/ThirdParty.md) and [PKGBUILD](./packaging/aur/PKGBUILD) (GTK3, codec libraries, VLC, etc.; known packaging gaps are tracked in [status.md](./docs/linux-port/status.md)). The first build needs the fork dependency feed:
+Prerequisites: .NET SDK **11.0.100** (pinned by `global.json`), `git`, and the system libraries listed in [ThirdParty.md](./docs/ThirdParty.md) and the [packaging files](./packaging/aur/README.md) (GTK3, codec libraries, VLC, etc.; known packaging gaps are tracked in [status.md](./docs/linux-port/status.md)). The first build needs the fork dependency feed:
 
 ```bash
 tools/forks.sh sync      # fetch fork .nupkg files from GitHub Releases into artifacts/forks-feed
@@ -43,7 +43,7 @@ The runtime entry point is [`src/Starward/Program.cs`](./src/Starward/Program.cs
 
 ## Packaging (Arch AUR)
 
-AUR packaging files are in [`packaging/aur/`](./packaging/aur): [`PKGBUILD`](./packaging/aur/PKGBUILD), `starward.desktop`, and `starward-launcher.sh`. The PKGBUILD uses system packages for runtime dependencies and does not bundle Proton, runners, or components. There is intentionally no checked-in `.SRCINFO`; generate it at release time with `makepkg --printsrcinfo` (it is not committed).
+Arch packaging files are in [`packaging/aur/`](./packaging/aur): three local variants — [`starward`](./packaging/aur/starward/PKGBUILD) (fixed-commit source build), [`starward-git`](./packaging/aur/starward-git/PKGBUILD) (branch build), and [`starward-bin`](./packaging/aur/starward-bin/PKGBUILD) (prebuilt release archive) — plus the shared `starward.desktop` and `starward-launcher.sh`. They are prepared and locally verified with `makepkg`, but not submitted to AUR yet. The PKGBUILDs use system packages for runtime dependencies (including `mpv`) and do not bundle Proton, runners, or components. There is intentionally no checked-in `.SRCINFO`; generate it at release time with `makepkg --printsrcinfo` (it is not committed).
 
 ## Dependencies
 

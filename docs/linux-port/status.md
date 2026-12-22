@@ -14,12 +14,12 @@
 
 | 项 | 值 |
 |---|---|
-| 当前任务 | **Linux 移植待办：缺口收尾与真机回归（进行中）**；P8 `LaunchFolderAsync` 已完成（F108），下一步准备三种 PKGBUILD（不发布 AUR） |
+| 当前任务 | **Linux 移植待办：缺口收尾与真机回归（进行中）**；三种 PKGBUILD（`starward` / `starward-git` / `starward-bin`）已准备并本地 `makepkg` 通过（F109），下一步跑 `pd-regress`（安装/更新回归） |
 | 分支 / HEAD | `feat/linux-uno`（远端 `my-fork`）；Uno fork `linux-fixes` 顶部 `b8883d31`；CommunityToolkit fork `linux-fixes` 顶部 `ca03b890`（tooling `03dd4494`）；均以 `forks.lock.json` 为唯一事实来源 |
-| 时间线 | `tree-a6164c9df2ceca1e`「Linux 移植待办：缺口收尾与真机回归」进行中（2026-12-22 起：F99–F101 已复验，URL Scheme 生产注册与端到端激活完成，过场动画更新/热更新已回归，XHR 桥与 HYP 登录窗口已完成，P8 `LaunchFolderAsync` 已完成，`packaging-mpv-makepkg` 待改为三种本地 PKGBUILD）；`tree-30ee84e569c61c46`「切换页面后运行状态回退修复」已完成；`tree-0697f643a86a0203`「原神启动失败与前缀目录命名修复」已完成 |
-| 上一项 | P8 `LaunchFolderAsync` 实现（2026-12-22，F108，Uno `b8883d31`，本次提交）；再上一项 XHR 桥与 HYP 登录窗口修复（2026-12-22，F107，提交 `7679f2a`）；再上一项过场动画更新/热更新真机回归（2026-12-22，F103，已提交） |
-| 未收口 | 过场动画资源窗口在设置对话框仍打开时关闭，主进程报 `X11Accessibility.BuildTree` 的 `AccessViolationException`（2026-12-22 两次复现，B12）；安装/更新流程回归（`pd-regress`）未跑；Linux 新增界面与接线未落地（`acceptance-table.md` 的「Linux 新增界面与接线」）：运行环境页、附加程序/包装层、调试 shell、运行期区服切换；打包改为仓库内 `starward` / `starward-git` / `starward-bin` 三套 PKGBUILD，不发布 AUR（`makepkg` 仍受源 tag 阻塞） |
-| 下一步 | 1) 准备 `starward` / `starward-git` / `starward-bin` 三种 PKGBUILD 并本地 `makepkg` 验证（不发布 AUR）；2) `pd-regress`（安装/更新回归）；3) 运行环境页等 Linux 新增界面与接线；4) 其它阻塞（§3） |
+| 时间线 | `tree-a6164c9df2ceca1e`「Linux 移植待办：缺口收尾与真机回归」进行中（2026-12-22 起：F99–F101 已复验，URL Scheme 生产注册与端到端激活完成，过场动画更新/热更新已回归，XHR 桥与 HYP 登录窗口已完成，P8 `LaunchFolderAsync` 已完成，`packaging-mpv-makepkg` 已改为三种本地 PKGBUILD 并完成本地实包）；`tree-30ee84e569c61c46`「切换页面后运行状态回退修复」已完成；`tree-0697f643a86a0203`「原神启动失败与前缀目录命名修复」已完成 |
+| 上一项 | 三种本地 PKGBUILD（2026-12-22，F109，本次提交）；再上一项 P8 `LaunchFolderAsync` 实现（2026-12-22，F108，提交 `4379d4d`）；再上一项 XHR 桥与 HYP 登录窗口修复（2026-12-22，F107，提交 `7679f2a`）；再上一项过场动画更新/热更新真机回归（2026-12-22，F103，已提交） |
+| 未收口 | 过场动画资源窗口在设置对话框仍打开时关闭，主进程报 `X11Accessibility.BuildTree` 的 `AccessViolationException`（2026-12-22 两次复现，B12）；安装/更新流程回归（`pd-regress`）未跑；Linux 新增界面与接线未落地（`acceptance-table.md` 的「Linux 新增界面与接线」）：运行环境页、附加程序/包装层、调试 shell、运行期区服切换 |
+| 下一步 | 1) `pd-regress`（安装/更新回归）；2) 运行环境页等 Linux 新增界面与接线；3) 其它阻塞（§3） |
 
 ### 复现与取证配方（新会话直接照抄）
 
@@ -73,7 +73,7 @@
 | B5 | `hyg_cn`（官服星布谷地）尚未在 dwproton 下拉起过 | 四款验收底线之一缺启动证据 | 本机有 `~/Games/hyg_cn` 1.0.0；页面渲染已验，启动未验 |
 | B8 | **`App.Exit` 之后进程在原生卸载阶段 abort**（`vkDestroyDevice`，NVIDIA 620.85.02） | 退出码 134；崩溃转储里看不到「正常退出」 | 已定性归档 F84，属 Uno X11/Vulkan 卸载路径或驱动，未修 |
 | B9 | ~~`Windows.System.Launcher.LaunchFolderAsync` 在 Uno 7.0.65 仍是 `NotImplemented` 桩~~（2026-12-22 已解） | 上游 14 处「打开文件夹」入口不再抛 `NotImplementedException` | 已在 Uno fork `b8883d31` 实现两重载（`xdg-open`），F108；真机测试调用返回 true |
-| B11 | AUR `PKGBUILD` 已补 `mpv`（`libmpv.so.2`），但 `makepkg` 实包未通过：`source` 的 `https://github.com/QiE2035/Starward/archive/v0.1.0.tar.gz` 返回 404（fork 无 `v0.1.0` tag/release） | 无法验证包内元数据与完整构建；视频壁纸的 libmpv 路径本身已可在本机 `mpv 1:0.42.0-4.1` 加载 | 确定该 fork 的发布 tag 或改用可固定版本的源归档后，在打包机重跑 `makepkg`；`ThirdParty.md` 已同步 |
+| B11 | ~~AUR `PKGBUILD` 的 `source` 指向不存在的 `v0.1.0` 源归档，`makepkg` 未通过~~（2026-12-22 本地已解） | 三种 PKGBUILD 已在仓库内准备并本地 `makepkg` 通过：`starward`（固定 `4379d4d` 源码归档）、`starward-git`（`feat/linux-uno` 分支）、`starward-bin`（预编译归档）；均含 `mpv`（`libmpv.so.2`） | `starward-bin` 的 `source` 指向尚未发布的 GitHub Release `v0.1.0` 资产；发布时需上传本地 `artifacts/packaging/starward-0.1.0-linux-x86_64.tar.zst`（244M，已忽略，sha256 `a390abd7…`），否则干净环境无法下载。当前不发布 AUR |
 | B12 | 过场动画资源窗口在设置对话框仍打开时关闭（标题栏 X 或 Alt+F4），主进程崩溃：`System.AccessViolationException` 于 `Uno.UI.Runtime.X11.X11Accessibility.BuildTree` | 关闭资源窗口后整个应用退出；2026-12-22 两次复现（Alt+F4 与标题栏 X） | 需在 Uno X11 辅助功能树中定位已释放窗口的访问；临时规避是先关闭设置对话框再关闭资源窗口 |
 
 ## 4. 下一步（按顺序）
@@ -94,7 +94,7 @@
 | F5/F6 | `user.reg` 98 节 / 148,955 字节，读入再序列化字节级一致 |
 | F17/F23–F25 | dwproton 拉起原神并通过反作弊（`proton → steam.exe → YuanShen.exe → BLPlatform64/game_security_protection.exe`，无 1114/643，冷启动 4–8 s）；`proton run` 异步且退出码恒 0，只能按 `/proc` 观测；`WINEPREFIX` 带尾斜杠需 `TrimEnd('/')`；新前缀首个进程是 `wineboot.exe` |
 | F21/F26 | NVIDIA 上 WebView 白屏真因是 WebKit DMABUF 渲染器；`WEBKIT_DISABLE_DMABUF_RENDERER=1` 有效，必须用 libc `setenv` 且在 WebKit 初始化前设置 |
-| F22/F50 | X11 WebView：顶层导航改写为回环 `http://<host>.localhost:<port>/`；页面 `fetch` 走 document-start shim → `unoWebView` 脚本消息桥 → 同一 `WebResourceRequested` 处理器并回写 `Response`（Uno `6ac7a695`，P3）。WebKitGTK 以混合内容拦截 https→http 回环，不能靠 loopback 实现页面 fetch；XHR 尚未桥接；过场动画页真机 310/310（F103） |
+| F22/F50 | X11 WebView：顶层导航改写为回环 `http://<host>.localhost:<port>/`；页面 `fetch` / XHR 走 document-start shim → `unoWebView` 脚本消息桥 → 同一 `WebResourceRequested` 处理器并回写 `Response`（Uno `6ac7a695` + XHR 桥 `9042168a`，P3）。WebKitGTK 以混合内容拦截 https→http 回环，不能靠 loopback 实现页面 fetch；过场动画页真机 310/310（F103），HYP 登录页 XHR 真机 200/1574 字节（F107） |
 | F27/F28 | Tmds `MessageWriter` 是带偏移的 ref struct，传参即丢正文；`av` 节点必须先写 variant 签名。功能 17 的截图 portal 证据在 `acceptance-table.md`，不要误引为 F27 |
 | F34/F35 | 上游三处 `Kernel32.CreateHardLink` 被 NTFS/ReFS 判断挡住，btrfs 上不崩、退化为整份复制（失去硬链接复用） |
 | F38 | wine 的 `user.reg` 写回必须走「解析 → 改内存 → 原子重写」，`dword:` 值重写前要真解析（惰性字段不触发解析会写成 0）；键名比较只用解析后的反转义结果 |
@@ -129,6 +129,7 @@
 | F106 | URL Scheme 生产注册：`LinuxEntryPoint.Run` 启动时调用 `LinuxStartup.RegisterUrlSchemes()`（portable 模式跳过），写 `~/.local/share/applications/com.starward.linux.desktop` 与 `~/.config/mimeapps.list`，并调用 `update-desktop-database` 刷新 `mimeinfo.cache`；AUR `starward.desktop` 补 `x-scheme-handler/starward` 与 `starward-hyp-login` 的 `MimeType`。2026-12-22 隔离 XDG 实测：两个 scheme 在 mimeapps/mimeinfo 均指向该 desktop，`xdg-mime query default starward` 与 `gio mime x-scheme-handler/starward` 返回 `com.starward.linux.desktop`。端到端激活：在隔离数据启动主实例（PID 322024）后，第二实例携带 `starward-hyp-login://thirdLogin?...` 在 1.0 s 内以 0 退出，主实例日志写入 `Handling starward-hyp-login URL`；带 URL 冷启动同样记录该日志。`AppInstance_Activated` 改用跨平台 `UrlSchemeArguments.TryGetUrl`，`starward://` 调 `UrlProtocolService.HandleUrlProtocolAsync`，`starward-hyp-login://` 仍走 `HypThirdPartyLoginMessage`。`dotnet build` 0 errors，测试 392/392。HYP 登录窗口初始化问题已修（F107）；真实登录回调未验。 |
 | F107 | HYP 登录窗口与 XHR 桥：`HypLoginWindow.xaml(.cs)` 去掉 `User32.SetWindowLong`（Linux 抛 DllNotFound）、移除 `OverlappedPresenter` 限制（窗口卡 1×740）、`CenterInScreen(520, 740)` 移入 `InitializeWindow`、WebView 初始不再 `Collapsed`（Uno 不触发 `DOMContentLoaded`，页面停在 spinner）；Uno P3 桥在 `9042168a` 补 `XMLHttpRequest`（方法/请求头/body→`__uno_resource_request`，响应按 text/json/arraybuffer/blob/document 回填，同步回退原生）。2026-12-22 隔离 XDG 真机窗口 520×740 渲染出短信/密码登录页，注入测试 XHR `GET https://hyp-api.mihoyo.com/index.html` 返回 200/1574 字节；`forks.lock.json` 升至 `9042168a`。真实登录/回调未验 |
 | F108 | P8：Uno fork `b8883d31` 在 `Launcher.skia.cs` 实现 `LaunchFolderAsync` 两重载（通过 `xdg-open` 打开 `StorageFolder.Path`，不存在/启动失败返回 false；`FolderLauncherOptions.ItemsToSelect` 无 xdg-open 等价，按所在文件夹打开）；14 处上游调用共享该入口。2026-12-22 临时探针调用两重载均返回 true（`LaunchFolderProbeTests`，已删除）；`dotnet build` 0 errors；Uno 包发布到 `linux-fixes-7.0.65`，lock 同步至 `b8883d31` |
+| F109 | 2026-12-22 三种本地 PKGBUILD：`packaging/aur/starward`（`pkgrel=3`，固定 commit `4379d4d` 源码归档，12 个 fork 包哈希与 `forks.lock.json` 同步）、`starward-git`（`pkgver()` 供分支）、`starward-bin`（`source` 指向 `v0.1.0` 预编译归档，sha256 `a390abd7…`）；共用 `../starward.desktop` 与 `../starward-launcher.sh`。三个包本地 `makepkg` 均通过（219M / 218M / 219M，文件清单一致、依赖含 `mpv`）；未发布 AUR，`.SRCINFO` 仍不入库。`packaging/aur/README.md` 记录发布时需复制共享文件、上传 bin 资产 |
 
 ## 6. 文档维护
 

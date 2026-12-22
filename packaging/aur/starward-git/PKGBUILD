@@ -1,0 +1,108 @@
+# 负责：Starward 的 Arch VCS 打包（starward-git，跟随 feat/linux-uno 最新提交）。
+# 不负责：预编译二进制与运行时依赖；构建工具需系统提供 dotnet-sdk。
+# 何时更新：分支切换或 fork 包升级时同步改 source/sha256sums（与 forks.lock.json 一致）。
+
+pkgname=starward-git
+pkgver=0.1.0.r243.g4379d4d
+pkgrel=1
+pkgdesc="HoYoPlay 游戏启动器（Linux 移植，Uno + Skia）"
+arch=('x86_64')
+url="https://github.com/QiE2035/Starward"
+license=('MIT')
+provides=('starward')
+conflicts=('starward' 'starward-bin')
+depends=(
+  # .NET 运行时（应用工程是 net11.0-desktop，需要桌面运行时）
+  'dotnet-runtime'
+  'aspnet-runtime'
+  # Skia/HarfBuzz/Gtk 一组由 Uno.Skia 间接需要
+  'gtk3'
+  'libjpeg-turbo'
+  'fontconfig'
+  'freetype2'
+  # 编解码：Starward.Codec 的 DllImport 目标
+  'libjxl'
+  'libavif'
+  'lcms2'
+  # 视频背景与缩略图（VideoWallpaperPlayer）；mpv 提供 mpv render API 的 libmpv.so.2
+  'mpv'
+  'vlc'
+)
+makedepends=('dotnet-sdk' 'git')
+optdepends=(
+  'libultrahdr: UltraHDR 图片支持（缺失时该格式自动降级）'
+  'xdg-desktop-portal: 截图与文件选择器'
+)
+backup=()
+options=('!strip')
+source=(
+  "Starward::git+$url.git#branch=feat/linux-uno"
+  # fork 产物：URL 与 sha256 同 forks.lock.json，升级时两边一起改
+  "https://github.com/QiE2035/uno/releases/download/linux-fixes-7.0.65/uno.winui.7.0.65.nupkg"
+  "https://github.com/QiE2035/uno/releases/download/linux-fixes-7.0.65/uno.winrt.7.0.65.nupkg"
+  "https://github.com/QiE2035/uno/releases/download/linux-fixes-7.0.65/uno.winui.runtime.x11.7.0.65.nupkg"
+  "https://github.com/QiE2035/uno/releases/download/linux-fixes-7.0.65/uno.winui.webview.x11.7.0.65.nupkg"
+  "https://github.com/QiE2035/uno/releases/download/linux-fixes-7.0.65/uno.winui.composition.skia.7.0.65.nupkg"
+  "https://github.com/QiE2035/uno/releases/download/linux-fixes-7.0.65/uno.winui.graphics2dsk.7.0.65.nupkg"
+  "https://github.com/QiE2035/Windows/releases/download/linux-fixes-8.2.251219/CommunityToolkit.WinUI.Animations.8.2.251219.nupkg"
+  "https://github.com/QiE2035/Windows/releases/download/linux-fixes-8.2.251219/CommunityToolkit.WinUI.Behaviors.8.2.251219.nupkg"
+  "https://github.com/QiE2035/Windows/releases/download/linux-fixes-8.2.251219/CommunityToolkit.WinUI.Controls.Primitives.8.2.251219.nupkg"
+  "https://github.com/QiE2035/Windows/releases/download/linux-fixes-8.2.251219/CommunityToolkit.WinUI.Controls.Segmented.8.2.251219.nupkg"
+  "https://github.com/QiE2035/Windows/releases/download/linux-fixes-8.2.251219/CommunityToolkit.WinUI.Extensions.8.2.251219.nupkg"
+  "https://github.com/QiE2035/Windows/releases/download/linux-fixes-8.2.251219/CommunityToolkit.WinUI.Helpers.8.2.251219.nupkg"
+)
+sha256sums=(
+  'SKIP'
+  'd69f7e9dc1b4c7c54d4128fcb9b6f1294124ceba275f4415b5d004db3dfa5911'
+  '5a080604bd7a6fa645039982571ca5cee8d6fa3e3c4418c9dc49c4e576b89923'
+  '91b3e159c373585adb69aaaf5d373f5b651137b9f04ea74e0ca077d198f7a8f5'
+  '4737b5cab094edbd1ab46048a6f793ab3f0967c3d0f53e747a25a8cb218167c1'
+  '1d1231ee027bba53e96c7f96709dfc774bb6260dc0cbe7f92824a916b426ee41'
+  'f60eebcc901df1ba5f883a2ed510cfae8ac8c12c7b9515cb0add55974ae5fe47'
+  '60f7e71cc886dd026ad6d2dbdcc173379b59617a5283f3c5a466b5cdffd8557f'
+  '641bf573ba2e6f213f0d07c7f09a8bf58a3d38fea1b743eb71db8522d7ab79f2'
+  '688eb0726c55ed063f9105209513bf55fb22a9342a4b600b3c23cd21df6caf86'
+  'f08a28a7dc63ca222eced49a9b47714608206e0b2ce68423372b537d3e878af0'
+  'e71ee1269509c13b49af4c22b0a79537f59109f31045ded165ed915665e6b1ae'
+  '697da51870bd84351e557b47379e8f5fffe13860717455b5b1283aac4b990993'
+)
+
+pkgver() {
+  cd "$srcdir/Starward"
+  local _base
+  _base=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/Starward/Starward.csproj | head -n1)
+  printf '%s.r%s.g%s' "${_base:-0.1.0}" "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+}
+
+prepare() {
+  cd "$srcdir/Starward"
+  # makepkg 已按 source[] 下载并校验 fork 包；放入仓库内 feed（nuget.config 的 starward-forks 源）
+  install -d artifacts/forks-feed
+  install -m644 "$srcdir"/*.nupkg artifacts/forks-feed/
+  tools/forks.sh verify
+}
+
+build() {
+  cd "$srcdir/Starward"
+  dotnet publish src/Starward/Starward.csproj \
+    -c Release \
+    -f net11.0-desktop \
+    -o "$srcdir/publish" \
+    -p:DebugType=None \
+    -p:DebugSymbols=false
+}
+
+package() {
+  cd "$srcdir/Starward"
+
+  install -d "$pkgdir/usr/lib/starward"
+  cp -a "$srcdir/publish/." "$pkgdir/usr/lib/starward/"
+
+  install -Dm755 "$startdir/../starward-launcher.sh" "$pkgdir/usr/bin/starward"
+
+  install -d "$pkgdir/usr/share/applications"
+  install -m644 "$startdir/../starward.desktop" "$pkgdir/usr/share/applications/starward.desktop"
+
+  install -d "$pkgdir/usr/share/icons/hicolor/scalable/apps"
+  install -m644 src/Starward/logo.ico "$pkgdir/usr/share/icons/hicolor/scalable/apps/starward.ico"
+}

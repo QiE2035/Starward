@@ -173,7 +173,7 @@
 | R12.5 | 构建产物、临时产物不入库 | ✅ |
 | R12.6 | **仓库里不留只服务于开发期取证的东西**：探针迁进 `tests/Starward.Tests` 的门控集成测试（`Category=LinuxSmoke`），不为探针新增工程；临时诊断日志随修随删 | ✅（2026-12-09 用户裁定） |
 | R12.7 | 环境变量只允许三类：① 用户可配置（`STARWARD_CONFIG_DIR`、`STARWARD_LOG_LEVEL`）；② 测试门控（`STARWARD_LIVE`/`STARWARD_E2E`/`STARWARD_GAMEPAD`）；③ 诊断开关统一收在一个文件里。其余一律进配置文件 | ✅（2026-12-09 用户裁定） |
-| R12.8 | 打包脚本放 `packaging/aur/`（`PKGBUILD` 等），替代 Windows 的 `publish.cs` | ✅（2026-12-09） |
+| R12.8 | 打包脚本放 `packaging/aur/`（`starward`、`starward-git`、`starward-bin` 三种 PKGBUILD 等），替代 Windows 的 `publish.cs` | ✅（2026-12-09；2026-12-22 改为三变体） |
 
 ## 13. 质量门槛
 
@@ -219,7 +219,7 @@
 | R16.4 | M3 | Skia 面到位（Win2D 兼容层 + 绘制替换 + 窗口/显示 API 补齐） | 🟡 主要完成：编译面已过，`Matrix5x4Factory` 已于 2026-12-12 迁入 `src/Starward.Linux/Drawing/`（F59）；剩余运行期逐目录验收在 P4 推进 |
 | R16.5 | M4 | **环境管理（runner 与 DXVK 组件的下载/安装/版本/删除）**、兜底 runner、修复、语音包等收尾 | ⬜ 未启动（按 `R4.8` 排队） |
 | R16.6 | M5 | 全量验收、缺口清账、文档定稿 | ⬜ 未开始 |
-| R16.7 | M6 | **结构收口**：单工程化（head/Setup/Launcher 已删，`Setup.Core` 按 `R4.11` 保留）、依赖归位、环境变量收口、AUR 打包 | 🟡 进行中（2026-12-09 启动；head/Windows 专属工程与 fork feed 已完成，`makepkg` 实包与环境变量收口待完成） |
+| R16.7 | M6 | **结构收口**：单工程化（head/Setup/Launcher 已删，`Setup.Core` 按 `R4.11` 保留）、依赖归位、环境变量收口、Arch 三变体打包 | 🟡 进行中（2026-12-09 启动；head/Windows 专属工程与 fork feed 已完成；2026-12-22 `starward` / `starward-git` / `starward-bin` 本地 `makepkg` 均通过；环境变量收口待完成） |
 
 ## 17. 冻结 / 挂起
 
@@ -258,7 +258,7 @@
 
 | # | 条目 | 状态 |
 |---|---|---|
-| R19.1 | 交付物 = AUR 包（`packaging/aur/PKGBUILD`）；`.SRCINFO` 由发布时 `makepkg --printsrcinfo` 生成，不在仓库内维护；从本仓库打 tag 出源，依赖全部走系统包（含 `libjxl`/`libavif`/`libultrahdr`/`liblcms2`） | ✅（2026-12-09；2026-12-21 订正 `.SRCINFO` 维护方式） |
+| R19.1 | 交付物 = Arch 包（`packaging/aur/` 下 `starward` / `starward-git` / `starward-bin` 三种 PKGBUILD）；当前在仓库内准备并做本地 `makepkg` 验证，不发布 AUR；`.SRCINFO` 由发布时 `makepkg --printsrcinfo` 生成，不在仓库内维护；依赖全部走系统包（含 `libjxl`/`libavif`/`libultrahdr`/`liblcms2`），均含 `mpv` | ✅（2026-12-09；2026-12-21 订正 `.SRCINFO` 维护方式；2026-12-22 改为三变体本地准备） |
 | R19.2 | 升级 = `pacman -Syu`。应用内只展示「当前版本 / AUR 最新版本 / 升级命令」，不执行升级 | ✅（2026-12-09） |
 | R19.3 | 应用数据固定在 XDG 目录：配置 `$XDG_CONFIG_HOME/Starward`、数据 `$XDG_DATA_HOME/Starward`、缓存 `$XDG_CACHE_HOME/Starward`；不写 `/opt`，不写工作目录 | ✅（2026-12-09） |
 | R19.4 | 卸载 = `pacman -R`；用户数据不自动删除（与发行版惯例一致），应用内提供「清理数据目录」入口 | ✅（2026-12-09） |

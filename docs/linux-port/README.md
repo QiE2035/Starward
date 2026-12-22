@@ -64,7 +64,7 @@ docs/linux-port/
   archive/               历史归档：不维护、不作依据
 ```
 
-仓库根目录另有：`README.md`（仓库入口与 Linux 构建说明）、`AGENTS.md`（项目技术约定）、`nuget.config` + `forks.lock.json` + `tools/forks.sh`（fork 产物锁定、仓库内 feed 与 `.nuget/packages` 缓存）、`packaging/aur/PKGBUILD`（AUR 打包）。`docs/` 下除 `linux-port/` 外的文档（上游 README 各语言版、`ThirdParty.md`、`UrlProtocol.md`、`Localization*.md`、`Privacy*.md`）是对上游的参考说明；涉及本 fork 的现状以本目录为准。
+仓库根目录另有：`README.md`（仓库入口与 Linux 构建说明）、`AGENTS.md`（项目技术约定）、`nuget.config` + `forks.lock.json` + `tools/forks.sh`（fork 产物锁定、仓库内 feed 与 `.nuget/packages` 缓存）、`packaging/aur/`（三种本地 PKGBUILD：`starward` / `starward-git` / `starward-bin`，当前不发布 AUR）。`docs/` 下除 `linux-port/` 外的文档（上游 README 各语言版、`ThirdParty.md`、`UrlProtocol.md`、`Localization*.md`、`Privacy*.md`）是对上游的参考说明；涉及本 fork 的现状以本目录为准。
 
 ## 术语
 

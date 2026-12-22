@@ -1,0 +1,48 @@
+# 负责：Starward 的 Arch 预编译打包（starward-bin，消费 GitHub Release 归档）。
+# 不负责：构建源码；发布资产必须由同一个固定提交生成，并与本文件 sha256sums 一致。
+# 何时更新：发布新版本时改 pkgver、二进制归档地址与 sha256sums；fork 包升级不直接影响本包。
+
+pkgname=starward-bin
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="HoYoPlay 游戏启动器（Linux 移植，Uno + Skia）"
+arch=('x86_64')
+url="https://github.com/QiE2035/Starward"
+license=('MIT')
+provides=('starward')
+conflicts=('starward' 'starward-git')
+depends=(
+  # .NET 运行时（应用工程是 net11.0-desktop，需要桌面运行时）
+  'dotnet-runtime'
+  'aspnet-runtime'
+  # Skia/HarfBuzz/Gtk 一组由 Uno.Skia 间接需要
+  'gtk3'
+  'libjpeg-turbo'
+  'fontconfig'
+  'freetype2'
+  # 编解码：Starward.Codec 的 DllImport 目标
+  'libjxl'
+  'libavif'
+  'lcms2'
+  # 视频背景与缩略图（VideoWallpaperPlayer）；mpv 提供 mpv render API 的 libmpv.so.2
+  'mpv'
+  'vlc'
+)
+optdepends=(
+  'libultrahdr: UltraHDR 图片支持（缺失时该格式自动降级）'
+  'xdg-desktop-portal: 截图与文件选择器'
+)
+backup=()
+options=('!strip')
+source=(
+  "starward-$pkgver-linux-x86_64.tar.zst::$url/releases/download/v$pkgver/starward-$pkgver-linux-x86_64.tar.zst"
+)
+sha256sums=(
+  'a390abd73a41d6074133e824878e2de4c982ff8ced9769abea33e550994a26b1'
+)
+
+package() {
+  local _root="$srcdir/starward-$pkgver-linux-x86_64"
+  install -d "$pkgdir"
+  cp -a "$_root/usr" "$pkgdir/"
+}

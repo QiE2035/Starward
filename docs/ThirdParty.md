@@ -20,7 +20,7 @@ During the development of this project, we have benefited from several outstandi
 
 ## Linux port: build and runtime dependencies
 
-Versions below are taken from `global.json`, `src/*/*.csproj`, `tests/Starward.Tests/Starward.Tests.csproj`, `forks.lock.json`, and `packaging/aur/PKGBUILD` (as of 2026-12-21). The application targets `net11.0-desktop` with .NET SDK **11.0.100** (pinned by `global.json`).
+Versions below are taken from `global.json`, `src/*/*.csproj`, `tests/Starward.Tests/Starward.Tests.csproj`, `forks.lock.json`, and the `packaging/aur/` PKGBUILDs (as of 2026-12-22). The application targets `net11.0-desktop` with .NET SDK **11.0.100** (pinned by `global.json`).
 
 ### Forked packages (in-repo feed)
 
@@ -78,7 +78,7 @@ Fork dependencies are consumed from the in-repo NuGet feed `artifacts/forks-feed
 
 ### System libraries and tooling (Arch Linux)
 
-`packaging/aur/PKGBUILD` declares the Arch package dependencies; the Linux port also binds these native libraries at runtime:
+The three `packaging/aur/` PKGBUILDs (all variants) declare the same Arch runtime dependencies; the Linux port also binds these native libraries at runtime:
 
 | Component | Source / purpose |
 |---|---|
