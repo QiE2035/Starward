@@ -1192,6 +1192,42 @@ public sealed partial class GameLauncherSettingDialog : ContentDialogBase
         }
     }
 
+    private async void BrowseExtraProgramPath_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            string? path = await FileDialogHelper.PickSingleFileAsync(this.XamlRoot);
+            if (!string.IsNullOrWhiteSpace(path))
+            {
+                NewExtraProgramPath = path;
+                LinuxSettingsError = null;
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Browse extra program ({biz})", CurrentGameBiz);
+            LinuxSettingsError = ex.Message;
+        }
+    }
+
+    private async void BrowseExtraProgramWorkingDirectory_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            string? folder = await FileDialogHelper.PickFolderAsync(this.XamlRoot);
+            if (!string.IsNullOrWhiteSpace(folder))
+            {
+                NewExtraProgramWorkingDirectory = folder;
+                LinuxSettingsError = null;
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Browse extra program working directory ({biz})", CurrentGameBiz);
+            LinuxSettingsError = ex.Message;
+        }
+    }
+
 
     #endregion
 

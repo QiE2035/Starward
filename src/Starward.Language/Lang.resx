@@ -3260,7 +3260,7 @@ After retrieving the data, you can save it to the database in any language or ex
     <value>The folder '{0}' and everything inside will be permanently deleted.</value>
   </data>
   <data name="GameLauncherSettingDialog_LinuxOptions" xml:space="preserve">
-    <value>Linux options</value>
+    <value>Compatibility</value>
   </data>
   <data name="GameLauncherSettingDialog_LaunchWrapper" xml:space="preserve">
     <value>Launch wrapper</value>
@@ -3285,6 +3285,9 @@ After retrieving the data, you can save it to the database in any language or ex
   </data>
   <data name="GameLauncherSettingDialog_WrapperHint" xml:space="preserve">
     <value>The wrapper runs around the Proton command. gamescope inserts '--'; a custom command is prepended verbatim as an argv prefix.</value>
+  </data>
+  <data name="GameLauncherSettingDialog_CompatibilityHint" xml:space="preserve">
+    <value>These settings apply to this game only. The wrapper runs around the Proton command and changes take effect on the next launch.</value>
   </data>
   <data name="GameLauncherSettingDialog_ExtraPrograms" xml:space="preserve">
     <value>Extra programs</value>
@@ -3315,6 +3318,12 @@ After retrieving the data, you can save it to the database in any language or ex
   </data>
   <data name="GameLauncherSettingDialog_ExtraProgramInheritEnvironment" xml:space="preserve">
     <value>Inherit game environment</value>
+  </data>
+  <data name="GameLauncherSettingDialog_ExtraProgramEnabled" xml:space="preserve">
+    <value>Enabled</value>
+  </data>
+  <data name="GameLauncherSettingDialog_ExtraProgramTiming" xml:space="preserve">
+    <value>Start timing</value>
   </data>
   <data name="GameLauncherSettingDialog_ExtraProgramStartNow" xml:space="preserve">
     <value>Start now</value>

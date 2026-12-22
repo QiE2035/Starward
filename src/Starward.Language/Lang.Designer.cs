@@ -10451,5 +10451,32 @@ namespace Starward.Language {
                 return ResourceManager.GetString("RuntimeEnvironmentPage_NoRuntimes", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   查找类似 这些设置只影响当前游戏。包装层会包裹 Proton 启动命令，改动在下次启动时生效。 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherSettingDialog_CompatibilityHint {
+            get {
+                return ResourceManager.GetString("GameLauncherSettingDialog_CompatibilityHint", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 启动时机 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherSettingDialog_ExtraProgramTiming {
+            get {
+                return ResourceManager.GetString("GameLauncherSettingDialog_ExtraProgramTiming", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 启用 的本地化字符串。
+        /// </summary>
+        public static string GameLauncherSettingDialog_ExtraProgramEnabled {
+            get {
+                return ResourceManager.GetString("GameLauncherSettingDialog_ExtraProgramEnabled", resourceCulture);
+            }
+        }
     }
 }
