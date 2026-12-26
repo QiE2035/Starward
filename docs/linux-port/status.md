@@ -4,7 +4,7 @@
 > **不负责**：需求口径（见 [`requirements.md`](requirements.md)）、覆盖率（见 [`porting-ledger.md`](porting-ledger.md)）、功能可用性（见 [`acceptance-table.md`](acceptance-table.md)）、历史（见 `archive/`）。
 > 更新时机：每次实质推进、每次阻塞或解阻之后。只写“现在”，历史进 `archive/changelog.md`。
 
-最后更新：2026-12-23。
+最后更新：2026-12-26。
 
 ---
 
@@ -14,12 +14,12 @@
 
 | 项 | 值 |
 |---|---|
-| 当前任务 | **界面交互重构已完成（F118，`835bf04`/`d1184d8`/`421f10d` + 文档 `85e5c69`/`a256975`）**；旧「Linux 移植待办：缺口收尾与真机回归」验收清账暂停（用户要求先做 UI、暂不测具体功能） |
-| 分支 / HEAD | `feat/linux-uno`（远端 `my-fork`，HEAD `85e5c69`）；Uno fork `linux-fixes` 顶部 `63eee8d7`；CommunityToolkit fork `linux-fixes` 顶部 `ca03b890`（tooling `03dd4494`）；均以 `forks.lock.json` 为唯一事实来源 |
-| 时间线 | `tree-a06755c5ad5fe642`「运行环境与启动配置交互重构」已完成（运行环境页、游戏设置拆页、游戏页工具 chip、文档与测试收尾）；`tree-a6164c9df2ceca1e`「Linux 移植待办：缺口收尾与真机回归」暂停（F99–F118 已完成，验收清账余 8 个 🟡 与 N1，待用户确认后恢复）；`tree-30ee84e569c61c46`、`tree-0697f643a86a0203` 已完成 |
-| 上一项 | 界面交互重构收尾（2026-12-23，F118，文档 `85e5c69`，代码 `835bf04`/`d1184d8`/`421f10d`）；再上一项 B12 过场动画资源窗口关闭崩溃修复（2026-12-22，F117，提交 `d83d5eb`）；再上一项验收表清账与包装层补验（2026-12-22，F116，提交 `d7ad9e5`） |
-| 未收口 | 本次 UI 重构按用户指示只检查界面，未做功能与真实下载/安装测试（`13045`）；旧验收表仍余 8 个 🟡（Codec、Gacha、GameInstall、GameLauncher、GameRecord、GameSetting、GamepadControl、Passport）与 N1（GitHub 匿名 API 限流下未端到端验证真实 runner/组件下载、HUD/PROTON_LOG 未实际启动游戏、protonfixes 全局开关与每游戏 HUD 未实现） |
-| 下一步 | 等待用户查看本次 UI 重构结果与反馈；经用户确认后恢复旧时间线，清账剩余 8 个 🟡（Codec、Gacha、GameInstall、GameLauncher、GameRecord、GameSetting、GamepadControl、Passport）与 N1 |
+| 当前任务 | **视频背景偶发整窗闪烁已修复（2026-12-26，F119，提交 `f0bb245`；Uno fork `eb9b7a7b`）**；旧「界面交互重构」已完成（F118）；旧「Linux 移植待办：缺口收尾与真机回归」验收清账暂停（用户要求先做 UI、暂不测具体功能） |
+| 分支 / HEAD | `feat/linux-uno`（远端 `my-fork`，HEAD `f0bb245`）；Uno fork `linux-fixes` 顶部 `eb9b7a7b`；CommunityToolkit fork `linux-fixes` 顶部 `ca03b890`（tooling `03dd4494`）；均以 `forks.lock.json` 为唯一事实来源 |
+| 时间线 | `tree-53fe69dc6038e9c5`「修复视频背景偶发窗口闪烁」已完成；`tree-a06755c5ad5fe642`「运行环境与启动配置交互重构」已完成（运行环境页、游戏设置拆页、游戏页工具 chip、文档与测试收尾）；`tree-a6164c9df2ceca1e`「Linux 移植待办：缺口收尾与真机回归」暂停（F99–F118 已完成，验收清账余 8 个 🟡 与 N1，待用户确认后恢复）；`tree-30ee84e569c61c46`、`tree-0697f643a86a0203` 已完成 |
+| 上一项 | 视频背景偶发整窗闪烁修复（2026-12-26，F119，提交 `f0bb245`，Uno fork `eb9b7a7b`）；再上一项界面交互重构收尾（2026-12-23，F118，文档 `85e5c69`，代码 `835bf04`/`d1184d8`/`421f10d`）；再上一项 B12 过场动画资源窗口关闭崩溃修复（2026-12-22，F117，提交 `d83d5eb`） |
+| 未收口 | 本次 UI 重构按用户指示只检查界面，未做功能与真实下载/安装测试（`13045`）；旧验收表仍余 8 个 🟡（Codec、Gacha、GameInstall、GameLauncher、GameRecord、GameSetting、GamepadControl、Passport）与 N1（GitHub 匿名 API 限流下未端到端验证真实 runner/组件下载、HUD/PROTON_LOG 未实际启动游戏、protonfixes 全局开关与每游戏 HUD 未实现）；视频闪烁修复只在隔离数据 + 本机 NVIDIA/XWayland 上验证，未在其它 GPU/驱动/Wayland 直接后端复测，也未在 AUR 二进制包上重打包验证 |
+| 下一步 | 等待用户查看视频背景闪烁修复结果与总体反馈；经用户确认后恢复旧时间线，清账剩余 8 个 🟡（Codec、Gacha、GameInstall、GameLauncher、GameRecord、GameSetting、GamepadControl、Passport）与 N1 |
 
 ### 复现与取证配方（新会话直接照抄）
 
@@ -119,7 +119,7 @@
 | F99 | 游戏选择页图标间距：Uno `ListViewItemPresenter` 忽略 `ContentMargin`；fork `c073cf03`（P36）转发到 `Padding`。2026-12-22 隔离数据真机：游戏选择页图标行与列表行间距正常、图标与文字不重叠。**已复验** |
 | F100 | 视频壁纸下窗口偶发透明：mpv 渲染后 GL 状态未还原，`MpvGlState.TryCapture/Restore` 成对包裹。2026-12-22 隔离数据真机：mpv 加载视频背景后多次切换游戏页与选择页，窗口背景正常渲染、无透明。**已复验** |
 | F101 | 切换游戏或切换页面后「运行中」状态回退、计时器丢失：Linux 游戏进程在 Proton/Wine 下可能位于新的 Unix session，`RunningGameProcess.Find` 按当前 session 过滤会漏掉游戏进程；`CheckGameRunningAsync` 先被 `CheckGameVersion` 置为 `StartGame`，找不到进程便停留「开始游戏」。修复：`Find` 去掉 sessionId 与 `IsStopped` 过滤（`IsProcessPending` 仍保留暂停判定），`CheckGameRunningAsync` 记录异常日志；单测 7 通过（含跨 session 与暂停进程）；2026-12-22 隔离数据真机：原神运行中切到设置页再返回游戏页，以及切到绝区零页再切回原神页，按钮均保持运行中、计时继续，日志出现 `Game is running ("YuanShen.exe", <pid>)`。**已复验** |
-| F102 | 依赖引入收口：Uno fork `QiE2035/uno@38200e97`（`linux-fixes-7.0.65`）、CommunityToolkit fork `QiE2035/Windows@ca03b890`（`linux-fixes-8.2.251219`）、tooling `03dd4494`；`forks.lock.json` + `tools/forks.sh` + 仓库内 `.nuget/packages`；旧 facade/shim/IL 改包工具已删；2026-12-22 XHR 桥升至 Uno `9042168a`（F107），LaunchFolderAsync 升至 `b8883d31`（F108），X11 开窗清理升至 `63eee8d7`（F117） |
+| F102 | 依赖引入收口：Uno fork `QiE2035/uno@38200e97`（`linux-fixes-7.0.65`）、CommunityToolkit fork `QiE2035/Windows@ca03b890`（`linux-fixes-8.2.251219`）、tooling `03dd4494`；`forks.lock.json` + `tools/forks.sh` + 仓库内 `.nuget/packages`；旧 facade/shim/IL 改包工具已删；2026-12-22 XHR 桥升至 Uno `9042168a`（F107），LaunchFolderAsync 升至 `b8883d31`（F108），X11 开窗清理升至 `63eee8d7`（F117），视频背景闪烁修复升至 `eb9b7a7b`（F119） |
 | F103 | 过场动画资源管理：X11 标题 UTF-8（P37，9454abee）、WebView 原生子窗口置顶（P38，b8103148）、页面 fetch 消息桥（P3，6ac7a695）、反斜杠路径修正、删除崩溃修复（P39，38200e97；JSValue finalizer 二次释放）。真机 310/310、删除 51 个 `.usm` 后 259/310，已从备份恢复。2026-12-22 更新/恢复真机回归：删去 manifest 内 `Video_Reunion_73.usm`（41,645,248 B），隔离数据打开 Genshin 设置→资源管理，勾选「星之归还」后底部显示待下载 64.5 MB（2 项），确认应用后页面显示「更改已完成」、58/310、9.21 GB；恢复文件 SHA-256 与备份一致（`721046cc…`）。热更新判定：把 `Persistent/base_res_version_hash` 改为全 0 后重启，主按钮显示「热更新」；恢复后重启回到「开始游戏」。未执行真实热更新下载 |
 | F104 | 过场动画资源管理窗口关闭入口：移除 `ExtendsContentIntoTitleBar=true`，恢复窗口管理器标题栏；标题栏关闭按钮与 Alt+F4 均能关闭窗口（截图 `screenshots/cutscene-window-close.png`）。2026-12-22 复测发现：当 Genshin 设置对话框仍打开时关闭资源窗口，主进程在 `X11Accessibility.BuildTree` 报 `AccessViolationException` 退出（两次复现，B12）；B12 已于 2026-12-22 由 F117（Uno fork `63eee8d7`，P40）修复 |
 | F105 | 首次启动原神（prefix 尚未由 Proton 初始化）时，`GameLauncherService.SetGenshinEnableHDR` 捕获 `WinePrefixNotInitializedException`，记录 `Wine prefix is not initialized; skipping HDR setting before launch: "<prefix>"` 后继续启动；Proton 随之创建 `prefixes/hk4e_cn/pfx`（system.reg、drive_c 完整）并拉起原神窗口（2026-12-22 隔离数据实测）。新前缀目录名由 `GamePrefixName.For(GameBiz)` 决定（如 `hk4e_cn`、`nap_cn`、`hyg_cn`），不再使用商店 ID；旧目录不迁移。 |
@@ -136,6 +136,7 @@
 | F116 | 验收清账与包装层补验（2026-12-22）：N2 的 `gamescope`/`gamemoderun` 真机验证（隔离 `/tmp/sw-n2-2035`，完成后清理）：gamescope 进程 `gamescope -- dwproton/proton waitforexitandrun .../PetitPlanet.exe` 出现「星布谷地」嵌套窗口并显示协议页；gamemoderun 启动后游戏进程环境含 `LD_PRELOAD=libgamemodeauto.so.0`/`WINE_LD_PRELOAD=libgamemodeauto.so.0`；同 prefix 残留进程时正确抛 `PrefixBusyException`。验收表行 1 Background、行 9 GameSelector、行 19 Setting 改 ✅（行 9：2026-12-22 隔离真机「查找已安装游戏」快速查找无记录提示、选择 `/home/qie2035/Games` 后列出 `nap_cn`/`hyg_cn`/`hk4e_cn` 版本与体积，关闭未添加；`LauncherConfigView.xaml.cs` 新增 `HasUsableInstallPath` 过滤空白/相对/根目录 `InstallPath`，避免全盘扫描。行 19：九个分区均为上游 XAML、上游无 JSON 配置导入/导出入口，原缺口删除）。验收表现存 18 ✅ / 8 🟡；全量测试 433/433（并行偶发 `RunningGameProcessTests.Paused_process_still_counts_as_running` 单跑通过） |
 | F117 | B12 资源窗口关闭崩溃（2026-12-22）：Uno fork `QiE2035/uno@63eee8d7`（P40）在 `X11XamlRootHost.Close` 的渲染线程 Join 之后、`_closed.SetResult()` 之前同步调用 `DisposeAccessibility()`，并在 `X11Accessibility.QueueTreeBuild` 的回调中增加 `_host.Closed.IsCompleted` 守卫；重新打包并发布 6 个 Uno nupkg（`linux-fixes-7.0.65`），`forks.lock.json`、AUR PKGBUILD 哈希同步，Starward 重新构建 0 errors、全量测试 433/433。隔离数据真机（`/tmp/sw-b12-2035`，AT-SPI IsEnabled=true，完成后清理）：设置对话框保持打开时连续 3 次关闭资源窗口（两次 Alt+F4、一次标题栏 X），主进程均存活，每次都释放该窗口的 AT-SPI 连接，日志无 `BuildTree`/AccessViolation/未处理异常，截图 `screenshots/cutscene-close-fixed.png`。稳定包 `_commit` 指向 `d83d5eb`、`pkgrel=4`，`starward-git` `pkgrel=2` |
 | F118 | 界面交互重构（2026-12-23，按用户 13045「先做好UI，具体功能不用测」）：`RuntimeEnvironmentPage` 重构为摘要卡（当前方案+诊断入口）、安装进度卡（可取消）、运行时卡片（使用中/推荐/不可用徽章，`⋯` 菜单复制命令/移除）、组件常驻区（DXVK/VKD3D 当前使用、安装、版本设为使用/停用/移除）、启动选项、前缀卡片（游戏名/ID/状态/明细/目录、`⋯` 重建/删除，运行中禁用）、高级折叠（来源地址/诊断/打开日志目录）；新增 58 个 `RuntimeEnvironmentPage_*` 语言键，来源/自定义 runner/添加自定义 runner 改为对话框；构建 0 errors（提交 `835bf04`）。`GameLauncherSettingDialog` 由单一「Linux 选项」拆为「兼容启动」（包装层下拉+条件字段）与「附加程序」（空状态、列表行、添加卡片与文件/文件夹选择器）两页，新增 `CompatibilityHint`、`ExtraProgramTiming`、`ExtraProgramEnabled` 3 键（提交 `d1184d8`）。`GameLauncherPage` 右侧栏改为卡片风格 chip：区服 chip（图标+官服/B 服文字），调试 shell chip（图标+文字，仅 `GameIsRunning` 显示）（提交 `421f10d`）。三次隔离界面检查通过（运行环境页滚动逐区检查、添加 runner 对话框、游戏设置两页与游戏页 chip）；`dotnet build Starward.slnx` 0 错误，全量测试 435/435 通过（并行偶发 3 项单跑/复跑通过）。按用户要求未做安装/下载等功能测试；旧验收清账未变 |
+| F119 | 视频背景播放偶发整窗闪烁修复（2026-12-26）：现象=视频壁纸播放时约每 20–60 s 出现 10–20 ms 整窗全零（透明），X11 父窗与 GL 子窗同时采样确认（`xprobe3` 连续采样父窗与 GL 子窗；pbuffer 对照 180 s 出现 2 次）。根因=Uno fork `X11OpenGLGraphicsContext.MakeCurrentExternal()` 在 UI 线程（`SKCanvasVisual.Paint` 取「当前上下文」时）把共享 GLX context 临时绑到 pbuffer drawable；NVIDIA 620.85.02 GLX + XWayland 下随后某次 `glXSwapBuffers` 偶发呈现空 back buffer。排除=retained FBO 读回非零/Blit 后默认 FB 读回全零（排除内容丢失与 Blit）、GL 无错误、强制全量重绘仍现、direct 模式（不绑 retained FBO）仍现、独立 GLX 压力测试无全零、X11 Expose 不清窗。修复=Uno fork `eb9b7a7b`（P34 修订）：`MakeCurrent()` 改绑窗口 drawable（`MakeCurrentRaw()`）并删除 pbuffer 路径；窗口默认 FBO 对该 context 完整（`0x8CD5`），mpv 渲染上下文正常创建。Starward 侧只更新 `forks.lock.json` 与两个 AUR PKGBUILD 哈希（提交 `f0bb245`）。验证（本机实测）：同诊断构建 `UNO_X11_NOPBUFFER=1` 240 s 0 次全零；最终官方构建（无诊断代码）300 s `xprobe3` 采样 2,955,519 次 0 次全零、`mpv: render context ready` 且视频帧在刷新（两帧截图差分 54.3）；`dotnet build Starward.slnx` 0 错误、`dotnet test` 435/435。未验：其它 GPU/驱动/Wayland 直接后端与 AUR 二进制包 |
 
 ## 6. 文档维护
 

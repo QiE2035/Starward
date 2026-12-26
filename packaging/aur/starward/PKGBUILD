@@ -5,8 +5,8 @@
 
 pkgname=starward
 pkgver=0.1.0
-pkgrel=4
-_commit=d83d5ebc24f143b9e8fdad185f6b657d0adec9ad
+pkgrel=5
+_commit=f0bb245aac547ff98fd907fbc1849ba6ae1898b3
 pkgdesc="HoYoPlay 游戏启动器（Linux 移植，Uno + Skia）"
 arch=('x86_64')
 url="https://github.com/QiE2035/Starward"
